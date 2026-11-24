@@ -1,0 +1,131 @@
+{
+  "source": "reference/index.html",
+  "sourceLines": 2674,
+  "ranges": [
+    {
+      "start": 1,
+      "end": 10,
+      "target": "src/renderer/index.html"
+    },
+    {
+      "start": 11,
+      "end": 215,
+      "target": "src/renderer/styles/app.css"
+    },
+    {
+      "start": 216,
+      "end": 216,
+      "target": "src/renderer/index.html"
+    },
+    {
+      "start": 217,
+      "end": 222,
+      "target": "package.json"
+    },
+    {
+      "start": 223,
+      "end": 224,
+      "target": "src/renderer/index.html"
+    },
+    {
+      "start": 225,
+      "end": 343,
+      "target": "src/renderer/index.html"
+    },
+    {
+      "start": 344,
+      "end": 345,
+      "target": "src/renderer/index.html"
+    },
+    {
+      "start": 346,
+      "end": 384,
+      "target": "src/renderer/core/i18n.ts"
+    },
+    {
+      "start": 385,
+      "end": 504,
+      "target": "src/renderer/core/data.ts"
+    },
+    {
+      "start": 505,
+      "end": 554,
+      "target": "src/renderer/core/defaults.ts"
+    },
+    {
+      "start": 555,
+      "end": 560,
+      "target": "src/renderer/core/env.ts"
+    },
+    {
+      "start": 561,
+      "end": 562,
+      "target": "src/renderer/plan/dom.ts"
+    },
+    {
+      "start": 563,
+      "end": 579,
+      "target": "src/renderer/core/state.ts"
+    },
+    {
+      "start": 580,
+      "end": 592,
+      "target": "src/renderer/core/geometry.ts"
+    },
+    {
+      "start": 593,
+      "end": 615,
+      "target": "src/renderer/plan/defs.ts"
+    },
+    {
+      "start": 616,
+      "end": 724,
+      "target": "src/renderer/plan/icons.ts"
+    },
+    {
+      "start": 725,
+      "end": 874,
+      "target": "src/renderer/plan/app.ts"
+    },
+    {
+      "start": 875,
+      "end": 878,
+      "target": "src/renderer/core/html.ts"
+    },
+    {
+      "start": 879,
+      "end": 1056,
+      "target": "src/renderer/plan/app.ts"
+    },
+    {
+      "start": 1057,
+      "end": 1140,
+      "target": "src/renderer/plan/app.ts"
+    },
+    {
+      "start": 1141,
+      "end": 1164,
+      "target": "src/renderer/core/geometry.ts"
+    },
+    {
+      "start": 1165,
+      "end": 1507,
+      "target": "src/renderer/plan/app.ts"
+    },
+    {
+      "start": 1508,
+      "end": 1508,
+      "target": "src/renderer/index.html"
+    },
+    {
+      "start": 1509,
+      "end": 2672,
+      "target": "src/renderer/scene3d/index.ts"
+    },
+    {
+      "start": 2673,
+      "end": 2674,
+      "target": "src/renderer/index.html"
+    }
+  ]
+}

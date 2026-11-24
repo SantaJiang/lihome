@@ -1,0 +1,147 @@
+import { app, BrowserWindow, dialog, Menu, type MenuItemConstructorOptions } from 'electron'
+import { IPC } from '../shared/ipc'
+import { MENU_STRINGS } from '../shared/menu-strings'
+import type { Lang, MenuAction } from '../shared/types'
+import { getVersion } from './settings'
+
+const isMac = process.platform === 'darwin'
+const mod = isMac ? '⌘' : 'Ctrl+'
+const shift = isMac ? '⇧' : 'Shift+'
+
+function send(win: BrowserWindow | null, action: MenuAction){
+  if (win && !win.isDestroyed()) win.webContents.send(IPC.menuAction, action)
+}
+
+
+function about(win: BrowserWindow, lang: Lang){
+  const s = MENU_STRINGS[lang]
+  void dialog.showMessageBox(win, {
+    type: 'info',
+    title: s.about.title,
+    message: s.about.title,
+    detail: s.about.detail.replace('{version}', getVersion()),
+    buttons: [s.about.ok]
+  })
+}
+
+function license(win: BrowserWindow, lang: Lang){
+  const s = MENU_STRINGS[lang]
+  void dialog.showMessageBox(win, {
+    type: 'info',
+    title: s.about.licenseTitle,
+    message: s.about.licenseTitle,
+    detail: s.about.licenseDetail,
+    buttons: [s.about.ok]
+  })
+}
+
+export function buildMenu(win: BrowserWindow, lang: Lang){
+  const s = MENU_STRINGS[lang]
+  const template: MenuItemConstructorOptions[] = []
+
+  if (isMac){
+    template.push({
+      label: s.appName,
+      submenu: [
+        { role: 'about', label: s.help.about },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit', label: s.file.quit }
+      ]
+    })
+  }
+
+  template.push(
+    {
+      label: s.file.menu,
+      submenu: [
+        { label: s.file.open, accelerator: 'CmdOrCtrl+O', click: () => send(win, 'file.open') },
+        { label: s.file.save, accelerator: 'CmdOrCtrl+S', click: () => send(win, 'file.save') },
+        { label: s.file.exportPng, click: () => send(win, 'file.exportPng') },
+        { type: 'separator' },
+        { label: s.file.reset, click: () => send(win, 'file.reset') },
+        { type: 'separator' },
+        isMac ? { role: 'close' } : { role: 'quit', label: s.file.quit }
+      ]
+    },
+    {
+      label: s.edit.menu,
+      submenu: [
+        {
+          label: `${s.edit.undo}    ${mod}Z`,
+          click: () => send(win, 'edit.undo')
+        },
+        {
+          label: `${s.edit.redo}    ${mod}${shift}Z`,
+          click: () => send(win, 'edit.redo')
+        },
+        { type: 'separator' },
+        { label: `${s.edit.duplicate}    ${mod}D`, click: () => send(win, 'edit.duplicate') },
+        { label: s.edit.delete, click: () => send(win, 'edit.delete') },
+        { type: 'separator' },
+        { role: 'cut', label: s.edit.cut },
+        { role: 'copy', label: s.edit.copy },
+        { role: 'paste', label: s.edit.paste },
+        { role: 'selectAll', label: s.edit.selectAll }
+      ]
+    },
+    {
+      label: s.view.menu,
+      submenu: [
+        { label: `${s.view.toggle}    T`, click: () => send(win, 'view.toggle2d3d') },
+        { type: 'separator' },
+        { label: s.view.orbit, click: () => send(win, 'mode.orbit') },
+        { label: s.view.walk, click: () => send(win, 'mode.walk') },
+        { label: s.view.iso, click: () => send(win, 'view.iso') },
+        { label: s.view.top, click: () => send(win, 'view.top') },
+        { type: 'separator' },
+        { label: `${s.view.fit}    F`, click: () => send(win, 'view.fit') },
+        { label: `${s.view.zoomIn}    +`, click: () => send(win, 'view.zoomIn') },
+        { label: `${s.view.zoomOut}    −`, click: () => send(win, 'view.zoomOut') },
+        { label: s.view.ratio60, click: () => send(win, 'view.ratio60') },
+        { label: s.view.ratio100, click: () => send(win, 'view.ratio100') },
+        { type: 'separator' },
+        { label: `${s.view.library}    [`, click: () => send(win, 'view.toggleLib') },
+        { label: `${s.view.properties}    ]`, click: () => send(win, 'view.togglePanel') },
+        { label: `${s.view.fullscreen}    ${shift}F`, click: () => send(win, 'view.fullscreen') },
+        ...(!app.isPackaged
+          ? ([
+              { type: 'separator' },
+              { label: s.view.reload, role: 'reload' },
+              { label: s.view.devtools, role: 'toggleDevTools' }
+            ] as MenuItemConstructorOptions[])
+          : [])
+      ]
+    },
+    {
+      label: s.tools.menu,
+      submenu: [
+        { label: `${s.tools.select}    V`, click: () => send(win, 'tool.select') },
+        { label: `${s.tools.measure}    M`, click: () => send(win, 'tool.measure') },
+        { label: `${s.tools.demolish}    X`, click: () => send(win, 'tool.demolish') }
+      ]
+    },
+    {
+      label: s.language.menu,
+      submenu: [
+        { label: s.language.zh, type: 'radio', checked: lang === 'zh', click: () => send(win, 'lang.zh') },
+        { label: s.language.zht, type: 'radio', checked: lang === 'zht', click: () => send(win, 'lang.zht') },
+        { label: s.language.en, type: 'radio', checked: lang === 'en', click: () => send(win, 'lang.en') }
+      ]
+    },
+    {
+      label: s.help.menu,
+      submenu: [
+        { label: s.help.about, click: () => about(win, lang) },
+        { label: s.help.license, click: () => license(win, lang) }
+      ]
+    }
+  )
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}

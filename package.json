@@ -1,0 +1,59 @@
+{
+  "name": "floorcraft",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Floor Plan Designer — a 1:1 desktop port of the floorplan-3d HTML app",
+  "productName": "Floor Plan Designer",
+  "author": "Floorcraft contributors",
+  "license": "MIT",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "build:web": "vite build --config vite.web.config.ts",
+    "preview:web": "node tools/serve.mjs out/web",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:parity": "pnpm build:web && playwright test -c playwright.parity.config.ts",
+    "test:electron": "pnpm build && playwright test -c playwright.electron.config.ts",
+    "check:reference": "node scripts/check-reference.mjs",
+    "check:parity-map": "node scripts/check-parity-map.mjs",
+    "package:mac": "electron-builder --mac",
+    "package:win": "electron-builder --win",
+    "package:linux": "electron-builder --linux",
+    "check": "pnpm check:reference && pnpm check:parity-map && pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "electron-log": "5.4.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@swc/core": "1.16.22",
+    "@types/node": "24.10.1",
+    "@types/pixelmatch": "7.1.0",
+    "@types/pngjs": "6.0.5",
+    "@types/three": "0.160.0",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "eslint": "10.15.0",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
+    "prettier": "3.10.1",
+    "three": "0.160.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  },
+  "homepage": "https://github.com/wy51ai/floorplan-3d",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wy51ai/floorplan-3d.git"
+  },
+  "desktopName": "floor-plan-designer"
+}

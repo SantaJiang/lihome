@@ -1,0 +1,48 @@
+# Releasing
+
+## Local build
+
+```bash
+pnpm install
+pnpm check:reference && pnpm check:parity-map
+pnpm typecheck && pnpm test
+pnpm test:parity
+pnpm build && pnpm test:electron
+pnpm package:mac     # dmg + zip (arm64 + x64)
+pnpm package:win     # NSIS + portable (x64; typically run on Windows/CI)
+pnpm package:linux   # AppImage + deb (x64; typically run on Linux/CI)
+```
+
+Artifacts are written to `release/`. Configuration lives in `electron-builder.yml`;
+`appId` is `com.floorcraft.desktop` and the product name is `Floor Plan Designer`.
+
+## CI
+
+`.github/workflows/ci.yml` runs:
+
+- baseline hash + parity-map coverage
+- lint, typecheck, unit tests
+- web build + full parity suite (Chromium/SwiftShader)
+- Electron build + native tests (Linux under `xvfb`)
+- installer builds on macOS, Windows and Ubuntu as artifacts
+
+`.github/workflows/release.yml` builds installers for all three platforms on a tag
+`v*` and attaches them to a draft GitHub release. No remote is pushed automatically.
+
+## Signing and notarization
+
+This initial release is intentionally unsigned and has no auto-updater. The
+configuration supports later signing:
+
+- macOS: set `CSC_LINK` / `CSC_KEY_PASSWORD`, remove `mac.identity: null`, enable
+  notarization with `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`.
+- Windows: set `CSC_LINK` / `CSC_KEY_PASSWORD` for an Authenticode certificate.
+- Linux packages are unsigned by default.
+
+Until signing is configured, macOS Gatekeeper and Windows SmartScreen will warn on
+first launch. Document the exact warning in release notes.
+
+## Versioning
+
+Update `package.json` version and `CHANGELOG.md`, rerun the full verification suite,
+tag locally (`git tag v1.0.0`) and push only when explicitly requested.
