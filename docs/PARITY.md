@@ -64,6 +64,11 @@ with zero pixel difference on the same machine.
 - Logging/crash reporting and renderer error forwarding.
 - Local Three.js bundle instead of the CDN.
 
+Source-level check: the ported 3D module body differs from the reference module only
+in the import prelude, `shot()` (native save instead of an anchor download), and the
+removed `<script>` wrapper. A `diff` against `reference/index.html` lines 1510–2671
+shows no other changes.
+
 ## Known behavioral differences
 
 None in the application view or editing logic. The only differences are the desktop
