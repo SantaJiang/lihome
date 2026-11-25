@@ -1,4 +1,5 @@
 import type { ShellDoc } from '../../shared/project'
+import { tr } from './i18n'
 import { arcInfo, normalAt, pointAt, sampleWallPoints, tangentAt, wallLength } from './wall-geometry'
 
 /** Dimension layer for custom/edited shells: overall extents + per-wall length/radius. */
@@ -12,8 +13,8 @@ export function autoDims(shell: ShellDoc): string {
   const DC = '#7d7160'
   const LS = `stroke="${DC}" stroke-width="1" vector-effect="non-scaling-stroke"`
   const TK = `stroke="${DC}" stroke-width="2" vector-effect="non-scaling-stroke"`
-  const txt = (x: number, y: number, v: number | string, rot = 0) =>
-    `<text x="${x}" y="${y}" font-size="180" text-anchor="middle" fill="${DC}" ${rot ? `transform="rotate(${rot} ${x} ${y})"` : ''}>${v}</text>`
+  const txt = (x: number, y: number, v: number | string, rot = 0, extra = '') =>
+    `<text x="${x}" y="${y}" font-size="180" text-anchor="middle" fill="${DC}" ${rot ? `transform="rotate(${rot} ${x} ${y})"` : ''} ${extra}>${v}</text>`
   let s = ''
   // overall width (top) and height (left)
   const wy = y0 - 700, hx = x0 - 700
@@ -33,7 +34,10 @@ export function autoDims(shell: ShellDoc): string {
     if (ang > 90 || ang < -90) ang += 180
     const label = Math.round(len)
     const arc = arcInfo(w)
-    s += txt(p[0] + n[0] * off, p[1] + n[1] * off, arc ? `${label} R${Math.round(arc.r)}` : String(label), ang)
+    const chord = Math.round(Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]))
+    const extra = `class="dim-edit" data-dim-wall="${w.id}" data-dim-chord="${chord}"`
+    const value = `<title>${tr('点击修改墙长','Click to edit wall length')}</title>${arc ? `${label} R${Math.round(arc.r)}` : label}`
+    s += txt(p[0] + n[0] * off, p[1] + n[1] * off, value, ang, extra)
   }
   return s
 }

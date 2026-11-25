@@ -94,7 +94,7 @@ single demo-shell floor; v2 `{ plan, shell }` files are upgraded to one floor.
 
 - The desktop left sidebar has **Architecture** and **Furniture** tabs. Architecture
   contains exterior/bearing/partition/half walls, a room rectangle, door, window,
-  slider, archway, staircase, column and floor opening. A blank floor opens on the
+  slider, doorway (no leaf), archway/passage, staircase, column and floor opening. A blank floor opens on the
   Architecture tab with Exterior wall selected, the grid on, the library pane visible
   and an onboarding card + guide.
 - Walls are centrelines (`a`, `b`) with thickness, height and an optional circular-arc

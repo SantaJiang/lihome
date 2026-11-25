@@ -128,6 +128,94 @@ async function launchSample(){
   return { app, page, errors, dir }
 }
 
+test('dimension labels edit wall length and opening tools cancel cleanly', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-dim-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+
+    // click the first dimension label, type a new length, Enter
+    expect(await ctx.page.locator('#gDims .dim-edit').count()).toBeGreaterThan(0)
+    await ctx.page.locator('#gDims .dim-edit').first().click()
+    await ctx.page.waitForSelector('.dim-input')
+    await ctx.page.locator('.dim-input').fill('5000')
+    await ctx.page.locator('.dim-input').press('Enter')
+    await ctx.page.waitForTimeout(700)
+    expect(await ctx.page.locator('.dim-input').count()).toBe(0)
+    expect(await ctx.page.locator('#gDims .dim-edit').first().textContent()).toContain('5000')
+
+    // opening tool: same card toggles off, Done also closes, placement auto-exits
+    await ctx.page.locator('[data-libtab="arch"]').click()
+    await ctx.page.locator('#arch-window').click()
+    expect(await ctx.page.locator('#drawOpts').isVisible()).toBe(true)
+    expect(await ctx.page.locator('#drawDone').isVisible()).toBe(true)
+    await ctx.page.locator('#arch-window').click()
+    expect(await ctx.page.locator('#drawOpts').isVisible()).toBe(false)
+    await ctx.page.locator('#arch-door').click()
+    await ctx.page.locator('#drawDone').click()
+    expect(await ctx.page.locator('#drawOpts').isVisible()).toBe(false)
+
+    await ctx.page.locator('#arch-window').click()
+    const wallPt = map(0, -2000)
+    await ctx.page.mouse.click(wallPt.x, wallPt.y)
+    await ctx.page.waitForTimeout(700)
+    expect(await ctx.page.locator('#gOpen [data-opening]').count()).toBe(1)
+    expect(await ctx.page.locator('#drawOpts').isVisible()).toBe(false)
+    expect(await ctx.page.locator('.arch-item.on').count()).toBe(0)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('doorway creates a door-sized gap without a leaf and keeps rooms separate', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-doorway-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+
+    await ctx.page.locator('#arch-doorway').click()
+    const wallPt = map(0, -2000)
+    await ctx.page.mouse.click(wallPt.x, wallPt.y)
+    await ctx.page.waitForTimeout(700)
+    expect(await ctx.page.locator('#gOpen [data-opening]').count()).toBe(1)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+    expect(await ctx.page.locator('#panel input[disabled]').first().inputValue()).toBe('门洞（无门）')
+    expect(await ctx.page.locator('.arch-item.on').count()).toBe(0)
+
+    // toggle the leaf on/off from the opening panel
+    await ctx.page.locator('#oLeaf').click()
+    await ctx.page.waitForTimeout(500)
+    expect(await ctx.page.locator('#panel input[disabled]').first().inputValue()).toBe('门')
+    await ctx.page.locator('#oLeaf').click()
+    await ctx.page.waitForTimeout(500)
+    expect(await ctx.page.locator('#panel input[disabled]').first().inputValue()).toBe('门洞（无门）')
+
+    await ctx.page.keyboard.press('t')
+    await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 20_000 })
+    await ctx.page.waitForTimeout(2200)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('blank project shows onboarding and can generate a starter shell', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-onboard-'))
   const ctx = await launch(dir)
@@ -239,7 +327,7 @@ test('wall endpoint and body dragging work', async () => {
     const top = map(-2000, -2000)
     await ctx.page.mouse.click(top.x, top.y)
     await ctx.page.waitForTimeout(300)
-    const lenBefore = Number((await ctx.page.locator('#panel .form input[disabled]').first().inputValue()).replace(/[^\d.-]/g, ''))
+    const lenBefore = Number(await ctx.page.locator('#wLength').inputValue())
     const handle = await ctx.page.locator('[data-handle="wall-a"]').first().boundingBox()
     if (!handle) throw new Error('no endpoint handle')
     const dest = map(-2400, -2000)
@@ -248,7 +336,7 @@ test('wall endpoint and body dragging work', async () => {
     await ctx.page.mouse.move(dest.x, dest.y, { steps: 10 })
     await ctx.page.mouse.up()
     await ctx.page.waitForTimeout(600)
-    const lenAfter = Number((await ctx.page.locator('#panel .form input[disabled]').first().inputValue()).replace(/[^\d.-]/g, ''))
+    const lenAfter = Number(await ctx.page.locator('#wLength').inputValue())
     expect(Math.abs(lenAfter - lenBefore)).toBeGreaterThan(300)
     expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
 

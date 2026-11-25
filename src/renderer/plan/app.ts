@@ -20,6 +20,7 @@ import {
   setOpeningWidth,
   setWallHeight,
   setWallKind,
+  setWallLength,
   setWallProps,
   wallAtPoint
 } from '../core/shell-edit'
@@ -47,7 +48,7 @@ let libTab: 'arch' | 'furn' = 'furn';
 
 const ARCH_GROUPS: { zh: string; en: string; keys: string[] }[] = [
   { zh: '墙体', en: 'Walls', keys: ['wall-ext', 'wall-bearing', 'wall-partition', 'wall-low'] },
-  { zh: '门窗', en: 'Openings', keys: ['door', 'window', 'slide', 'arch'] },
+  { zh: '门窗', en: 'Openings', keys: ['door', 'doorway', 'window', 'slide', 'arch'] },
   { zh: '空间', en: 'Space', keys: ['room', 'hole'] },
   { zh: '构件', en: 'Components', keys: ['stairs', 'column'] }
 ];
@@ -61,6 +62,7 @@ function archSVG(key: string): string {
     case 'wall-low': return `<rect x="10" y="44" width="80" height="10" fill="#e9e3d8" ${S}/><line x1="10" y1="40" x2="90" y2="40" stroke="#8f897d" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`;
     case 'room': return `<path d="M14 14H70M80 14H86V66H14V14Z" ${S}/><path d="M70 14a10 10 0 0 1 10 10" ${S} stroke-dasharray="4 3"/>`;
     case 'door': return `<path d="M20 62V22H48M52 22H80V62" ${S}/><line x1="20" y1="62" x2="48" y2="22" ${S}/><path d="M48 22a26 26 0 0 1 32 32" ${S} stroke-dasharray="4 3"/>`;
+    case 'doorway': return `<path d="M12 66V14H38M62 14H88V66" ${S}/><path d="M38 14H62M38 66H62" ${S} stroke-dasharray="4 3"/><line x1="50" y1="14" x2="50" y2="66" ${S} opacity=".25"/>`;
     case 'window': return `<rect x="14" y="32" width="72" height="16" fill="#f7fbfd" ${S}/><line x1="14" y1="40" x2="86" y2="40" ${S}/>`;
     case 'slide': return `<rect x="14" y="32" width="42" height="16" fill="#fff" ${S}/><rect x="44" y="32" width="42" height="16" fill="#fff" ${S}/>`;
     case 'arch': return `<path d="M16 66V40a34 34 0 0 1 68 0v26" ${S}/><path d="M28 66V40a22 22 0 0 1 44 0v26" ${S} stroke-dasharray="3 3"/>`;
@@ -190,8 +192,15 @@ function renderCustomOpenings(){
     const open = [hinge[0] + n[0] * o.width * swing, hinge[1] + n[1] * o.width * swing];
     const col = o.entry ? '#b5653a' : '#3d3a34';
     s += `<g data-opening="${id}"><polygon points="${ptsAttr(band)}" fill="#fff" stroke="${col}" stroke-width="${o.entry?1.8:1}" vector-effect="non-scaling-stroke"/>`;
-    s += `<line x1="${hinge[0]}" y1="${hinge[1]}" x2="${open[0]}" y2="${open[1]}" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
-    s += `<path d="M${other[0]} ${other[1]}A${o.width} ${o.width} 0 0 ${swing>0?1:0} ${open[0]} ${open[1]}" fill="none" ${DS} stroke-dasharray="5 3" opacity=".7"/>`;
+    if (o.leaf !== false){
+      s += `<line x1="${hinge[0]}" y1="${hinge[1]}" x2="${open[0]}" y2="${open[1]}" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+      s += `<path d="M${other[0]} ${other[1]}A${o.width} ${o.width} 0 0 ${swing>0?1:0} ${open[0]} ${open[1]}" fill="none" ${DS} stroke-dasharray="5 3" opacity=".7"/>`;
+    } else {
+      const h = w.thickness / 2;
+      const p0 = pointAt(w, g.t0), p1 = pointAt(w, g.t1);
+      s += `<line x1="${p0[0]+n[0]*h}" y1="${p0[1]+n[1]*h}" x2="${p0[0]-n[0]*h}" y2="${p0[1]-n[1]*h}" ${DS} opacity=".45"/>`;
+      s += `<line x1="${p1[0]+n[0]*h}" y1="${p1[1]+n[1]*h}" x2="${p1[0]-n[0]*h}" y2="${p1[1]-n[1]*h}" ${DS} opacity=".45"/>`;
+    }
     s += `</g>`;
   }
   const entry = shell.openings.find(o => o.entry);
@@ -662,7 +671,7 @@ function endDrag(cancel){
 
 /* ======================= 户型结构编辑 ======================= */
 const wallOpts = { thickness: 120, height: 2800, kind: 'n', ortho: true };
-const openingOpts = { kind: 'door', width: 880, entry: false };
+const openingOpts = { kind: 'door', width: 880, entry: false, leaf: true };
 let wallDraft = null;        // { start, end }
 let holeDraft = null;        // { start, end }
 let roomDraft = null;        // { start, end }
@@ -784,9 +793,11 @@ function deleteStructural(kind, id){
 function wallPanel(w){
   const arc = arcInfo(w);
   const len = wallLength(w);
+  const chord = Math.round(Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]));
   return `<section><h3>${tr('墙体属性','Wall')}</h3>
     <div class="form">
-      <label>${tr('长度','Length')}<input value="${Math.round(len)} mm" disabled></label>
+      <label>${tr('长度（弦长）','Length (chord)')} (mm)<input type="number" id="wLength" value="${chord}" min="100" step="10"></label>
+      ${arc ? `<label>${tr('弧长','Arc length')}<input value="${Math.round(len)} mm" disabled></label>` : ''}
       <label>${tr('厚度','Thickness')} (mm)<input type="number" id="wThick" value="${w.thickness}" min="10" step="10"></label>
       <label>${tr('墙高','Height')} (mm)<input type="number" id="wHeight" value="${w.height}" min="200" step="50"></label>
       <label>${tr('类型','Type')}<select id="wKind">
@@ -805,6 +816,7 @@ function wallPanel(w){
     </div></section>`;
 }
 function bindWallPanel(w){
+  $('#wLength').onchange = e => { const v = +e.target.value; if (v >= 100) mutateShell(sh => { setWallLength(sh, w.id, v); }); };
   $('#wThick').onchange = e => { const v = +e.target.value; if (v > 0) mutateShell(sh => { const x = sh.walls.find(y => y.id === w.id); if (x) x.thickness = Math.max(10, Math.round(v)); }); };
   $('#wHeight').onchange = e => { const v = +e.target.value; if (v > 0) mutateShell(sh => { setWallHeight(sh, w.id, v); }); };
   if ($('#wSag')) $('#wSag').onchange = e => { const v = +e.target.value; mutateShell(sh => { setWallProps(sh, w.id, { arcSagitta: v }); }); };
@@ -819,15 +831,21 @@ function bindWallPanel(w){
 
 function openingPanel(o){
   const w = shellNow().walls.find(x => x.id === o.wallId);
+  const kindName = o.kind === 'door'
+    ? (o.leaf === false ? tr('门洞（无门）','Doorway (no leaf)') : tr('门','Door'))
+    : o.kind === 'window' ? tr('窗户','Window')
+      : o.kind === 'slide' ? tr('推拉门','Slider')
+        : tr('拱廊 / 垭口','Archway / Passage');
   return `<section><h3>${tr('门窗属性','Opening')}</h3>
     <div class="form">
-      <label>${tr('类型','Type')}<input value="${o.kind}" disabled></label>
+      <label>${tr('类型','Type')}<input value="${kindName}" disabled></label>
       <label>${tr('宽度','Width')} (mm)<input type="number" id="oWidth" value="${Math.round(o.width)}" min="300" step="10"></label>
       ${o.kind === 'window' ? `<label>${tr('窗台高','Sill')} (mm)<input type="number" id="oSill" value="${Math.round(o.sill ?? 900)}" min="0" step="50"></label>` : ''}
       <label>${tr('洞口高','Head')} (mm)<input type="number" id="oHead" value="${Math.round(o.head ?? 2100)}" min="300" step="50"></label>
     </div>
     <div class="actions">
       ${o.kind === 'door' ? `<button class="btn" id="oEntry">${o.entry ? tr('取消入户','Unset entry') : tr('设为入户门','Set as entry')}</button>
+        <button class="btn" id="oLeaf">${o.leaf === false ? tr('装上门扇','Add door leaf') : tr('去掉门扇（改门洞）','Remove leaf (make doorway)')}</button>
         <button class="btn" id="oHinge">${tr('翻转铰链','Flip hinge')}</button>
         <button class="btn" id="oSwing">${tr('翻转开向','Flip swing')}</button>` : ''}
       <button class="btn danger" id="oDel">${tr('删除','Delete')}</button>
@@ -841,6 +859,7 @@ function bindOpeningPanel(o){
   if ($('#oSill')) $('#oSill').onchange = e => upd({ sill: +e.target.value });
   $('#oHead').onchange = e => upd({ head: +e.target.value });
   if ($('#oEntry')) $('#oEntry').onclick = () => upd({ entry: !o.entry });
+  if ($('#oLeaf')) $('#oLeaf').onclick = () => upd({ leaf: o.leaf === false ? true : false });
   if ($('#oHinge')) $('#oHinge').onclick = () => upd({ hinge: o.hinge === 'end' ? 'start' : 'end' });
   if ($('#oSwing')) $('#oSwing').onclick = () => upd({ swing: (o.swing ?? 1) === 1 ? -1 : 1 });
   $('#oDel').onclick = () => deleteStructural('opening', o.id);
@@ -850,13 +869,16 @@ function bindOpeningPanel(o){
 function syncDrawOpts(){
   const bar = $('#drawOpts');
   if (!bar) return;
-  const show = ui.tool === 'wall' || ui.tool === 'opening' || ui.tool === 'hole';
+  const show = ui.tool === 'wall' || ui.tool === 'opening' || ui.tool === 'hole' || ui.tool === 'room';
   bar.style.display = show ? 'flex' : 'none';
   if (!show) return;
+  const done = `<button class="btn draw-done" id="drawDone">${tr('完成','Done')}</button>`;
+  const bindDone = () => { const b = $('#drawDone'); if (b) b.onclick = () => setTool('select'); };
   if (ui.tool === 'hole' || ui.tool === 'room'){
-    bar.innerHTML = ui.tool === 'hole'
-      ? `<b>${tr('楼板开洞','Floor opening')}</b><span class="muted">${tr('拖拽矩形；删除：撤销即可','Drag a rectangle; undo to remove')}</span>`
-      : `<b>${tr('房间','Room')}</b><span class="muted">${tr('拖拽一个矩形，生成四面墙并自动形成房间','Drag a rectangle to create four walls and a room')}</span>`;
+    bar.innerHTML = (ui.tool === 'hole'
+      ? `<b>${tr('楼板开洞','Floor opening')}</b><span class="muted">${tr('拖拽矩形；Esc 或「完成」退出','Drag a rectangle; Esc or Done to exit')}</span>`
+      : `<b>${tr('房间','Room')}</b><span class="muted">${tr('拖拽矩形生成四面墙；Esc 或「完成」退出','Drag a rectangle to create four walls; Esc or Done to exit')}</span>`) + done;
+    bindDone();
     syncArchActive();
     return;
   }
@@ -867,24 +889,34 @@ function syncDrawOpts(){
           .map(([k,n]) => `<option value="${k}" ${wallOpts.kind===k?'selected':''}>${n}</option>`).join('')}
       </select>
       <label><input type="checkbox" id="dwOrtho" ${wallOpts.ortho?'checked':''}> ${tr('正交','Ortho')}</label>
-      <span class="muted">${tr('拖拽或点两点；Shift 临时自由角度','Drag or click two points; Shift for free angle')}</span>`;
+      <span class="muted">${tr('拖拽或点两点；Shift 自由角度；Esc 取消','Drag or click two points; Shift for free angle; Esc cancels')}</span>${done}`;
     $('#dwKind').onchange = e => { wallOpts.kind = e.target.value; wallOpts.thickness = (e.target.value === 'b' || e.target.value === 'e') ? 240 : 120; wallOpts.height = e.target.value === 'low' ? 1000 : 2800; syncArchActive(); };
     $('#dwOrtho').onchange = e => { wallOpts.ortho = e.target.checked; };
+    bindDone();
     syncArchActive();
   } else {
+    const openSel = openingOpts.kind === 'door' ? ((openingOpts.leaf ?? true) ? 'door' : 'doorway') : openingOpts.kind === 'passage' ? 'passage' : openingOpts.kind;
     bar.innerHTML = `<b>${tr('门窗','Opening')}</b>
       <select id="doKind">
-        <option value="door" ${openingOpts.kind==='door'?'selected':''}>${tr('门','Door')}</option>
-        <option value="window" ${openingOpts.kind==='window'?'selected':''}>${tr('窗','Window')}</option>
-        <option value="slide" ${openingOpts.kind==='slide'?'selected':''}>${tr('推拉门','Slider')}</option>
-        <option value="passage" ${openingOpts.kind==='passage'?'selected':''}>${tr('垭口','Passage')}</option>
+        <option value="door" ${openSel==='door'?'selected':''}>${tr('门','Door')}</option>
+        <option value="doorway" ${openSel==='doorway'?'selected':''}>${tr('门洞（无门）','Doorway (no leaf)')}</option>
+        <option value="window" ${openSel==='window'?'selected':''}>${tr('窗','Window')}</option>
+        <option value="slide" ${openSel==='slide'?'selected':''}>${tr('推拉门','Slider')}</option>
+        <option value="passage" ${openSel==='passage'?'selected':''}>${tr('拱廊 / 垭口','Archway / Passage')}</option>
       </select>
       <label>${tr('宽','W')} <input type="number" id="doWidth" value="${openingOpts.width}" min="300" step="10" style="width:76px"></label>
       <label><input type="checkbox" id="doEntry" ${openingOpts.entry?'checked':''}> ${tr('入户','Entry')}</label>
-      <span class="muted">${tr('点击墙体放置','Click a wall')}</span>`;
-    $('#doKind').onchange = e => { openingOpts.kind = e.target.value; openingOpts.width = e.target.value === 'window' ? 1200 : e.target.value === 'slide' ? 1600 : e.target.value === 'passage' ? 1400 : 880; syncDrawOpts(); syncArchActive(); };
+      <span class="muted">${tr('点击墙体放置；放完自动退出','Click a wall; exits after placing')}</span>${done}`;
+    $('#doKind').onchange = e => {
+      const v = e.target.value;
+      openingOpts.kind = v === 'doorway' ? 'door' : v === 'passage' ? 'passage' : v;
+      openingOpts.leaf = v !== 'doorway';
+      openingOpts.width = v === 'window' ? 1200 : v === 'slide' ? 1600 : v === 'passage' ? 1400 : v === 'doorway' ? 1000 : 880;
+      syncDrawOpts(); syncArchActive();
+    };
     $('#doWidth').oninput = e => { openingOpts.width = Math.max(300, +e.target.value || 880); };
     $('#doEntry').onchange = e => { openingOpts.entry = e.target.checked; };
+    bindDone();
     syncArchActive();
   }
 }
@@ -951,14 +983,18 @@ function renderFloorBar(){
       const lv = addLevel(project, 'duplicate');
       activateProjectLevel(lv);
     } else if (act === 'rename'){
-      const name = prompt(tr('楼层名称','Floor name'), level.name);
-      if (name && name.trim()){ level.name = name.trim().slice(0, 30); renderFloorBar(); effects.persist?.(); }
+      openEditorPrompt(tr('楼层名称','Floor name'), level.name, 'text', (name) => {
+        if (!name.trim()) return;
+        level.name = name.trim().slice(0, 30);
+        renderFloorBar(); effects.persist?.();
+      });
     } else if (act === 'height'){
-      const v = +prompt(tr('层高（mm）','Storey height (mm)'), String(level.storeyHeight));
-      if (v >= 2000 && v <= 6000){
+      openEditorPrompt(tr('层高（mm）','Storey height (mm)'), String(level.storeyHeight), 'number', (raw) => {
+        const v = +raw;
+        if (v < 2000 || v > 6000) return toast(tr('层高范围 2000–6000 mm','Storey height must be 2000–6000 mm'));
         level.storeyHeight = Math.round(v);
         recomputeElevations(project); recomputeWorldOrigin(project); setProjectDoc(project); renderFloorBar(); renderAll(); effects.persist?.(); toast(tr('层高已更新','Storey height updated'));
-      }
+      });
     } else if (act === 'del'){
       if (project.levels.length <= 1) return toast(tr('至少保留一层','Keep at least one floor'));
       if (!confirm(tr(`删除楼层「${level.name}」？`, `Delete floor “${level.name}”?`))) return;
@@ -1069,6 +1105,13 @@ svg.addEventListener('pointerdown', e => {
   }
   if (pinch) return;
   const p = toMM(e), t = e.target;
+  const dimEl = t.closest?.('[data-dim-wall]');
+  if (dimEl){
+    const w = shellNow().walls.find(x => x.id === dimEl.dataset.dimWall);
+    // Create the editor after the current pointer gesture so the input keeps focus.
+    if (w) setTimeout(() => editDimensionAt(dimEl, w), 0);
+    return;
+  }
   if (ui.tool === 'measure'){
     const q = snapPoint(p, e.shiftKey);
     if (!ui.mA){ ui.mA = q; ui.mCur = q; drag = {kind:'measure', sx:e.clientX, sy:e.clientY, moved:false}; svg.setPointerCapture(e.pointerId); }
@@ -1086,11 +1129,13 @@ svg.addEventListener('pointerdown', e => {
     const res = mutateShell(sh => {
       const hit = wallAtPoint(sh, [p.x, p.y], 30 / view.s);
       if (!hit) return { error: 'no-wall' };
-      return placeOpening(sh, hit.wall.id, openingOpts.kind, hit.t, openingOpts.width, { entry: openingOpts.entry });
+      return placeOpening(sh, hit.wall.id, openingOpts.kind, hit.t, openingOpts.width, { entry: openingOpts.entry, leaf: openingOpts.leaf });
     });
     if (res?.opening){
-      openingOpts.entry = false; syncDrawOpts();
+      openingOpts.entry = false;
+      setTool('select');
       select({kind:'opening', id:res.opening.id});
+      toast(tr('已放置洞口；可在右侧修改，或再点「门窗」继续', 'Opening placed. Edit it on the right, or pick another opening to continue.'));
     } else if (res?.error === 'no-wall'){
       toast(tr('请点击墙体放置门窗', 'Click a wall to place the opening'));
     } else if (res?.error){
@@ -1260,6 +1305,8 @@ function onPointerEnd(e){
     const y0 = Math.min(d.start.y, d.end.y), y1 = Math.max(d.start.y, d.end.y);
     if ((x1 - x0) * (y1 - y0) >= 200000){
       mutateShell(sh => addFloorHole(sh, [x0, y0, x1, y1]));
+      setTool('select');
+      toast(tr('已开楼板洞，可在 3D 中查看', 'Floor opening created — check it in 3D'));
     }
     return;
   }
@@ -1409,6 +1456,7 @@ function placementCenter(){
 }
 
 function addArchObject(kind: 'stairs' | 'column'){
+  setTool('select');
   const p = placementCenter();
   const it = kind === 'stairs'
     ? ['stairs', '楼梯', 1000, 3000, '#d9c3a3'] as const
@@ -1428,6 +1476,22 @@ function handleArch(key: string){
     'wall-partition': ['n', 120, 2800],
     'wall-low': ['low', 120, 1000]
   };
+  const openMap: Record<string, [any, number, boolean]> = {
+    door: ['door', 880, true],
+    doorway: ['door', 1000, false],
+    window: ['window', 1200, true],
+    slide: ['slide', 1600, true],
+    arch: ['passage', 1400, true]
+  };
+  // Clicking the active card again cancels the tool.
+  if (wallMap[key] && ui.tool === 'wall' && wallOpts.kind === wallMap[key][0]){
+    setTool('select'); toast(tr('已退出墙体工具', 'Wall tool closed')); return;
+  }
+  if (openMap[key] && ui.tool === 'opening' && openingOpts.kind === openMap[key][0] && (openingOpts.leaf ?? true) === openMap[key][2]){
+    setTool('select'); toast(tr('已退出门窗工具', 'Opening tool closed')); return;
+  }
+  if (key === 'room' && ui.tool === 'room'){ setTool('select'); return; }
+  if (key === 'hole' && ui.tool === 'hole'){ setTool('select'); return; }
   if (wallMap[key]){
     const [kind, thickness, height] = wallMap[key];
     wallOpts.kind = kind; wallOpts.thickness = thickness; wallOpts.height = height;
@@ -1435,12 +1499,11 @@ function handleArch(key: string){
     toast(key === 'wall-low' ? tr('矮墙：拖拽画一段矮墙', 'Half wall: drag to draw') : tr('在画布上按住拖动画墙', 'Press and drag on the canvas to draw'));
     return;
   }
-  const openMap: Record<string, [any, number]> = { door: ['door', 880], window: ['window', 1200], slide: ['slide', 1600], arch: ['passage', 1400] };
   if (openMap[key]){
-    const [kind, width] = openMap[key];
-    openingOpts.kind = kind; openingOpts.width = width;
+    const [kind, width, leaf] = openMap[key];
+    openingOpts.kind = kind; openingOpts.width = width; openingOpts.leaf = leaf;
     setTool('opening');
-    toast(tr('点击一面墙放置洞口', 'Click a wall to place the opening'));
+    toast(tr('点击一面墙放置洞口；再次点击同一卡片可取消', 'Click a wall to place; click the same card again to cancel'));
     return;
   }
   if (key === 'room'){ setTool('room'); toast(tr('拖拽一个矩形生成四面墙', 'Drag a rectangle to create four walls')); return; }
@@ -1449,13 +1512,71 @@ function handleArch(key: string){
   if (key === 'column'){ addArchObject('column'); return; }
 }
 
+function openEditorPrompt(title: string, value: string, mode: 'text' | 'number', onOk: (v: string) => void){
+  $('#editPrompt')?.remove();
+  const el = document.createElement('div');
+  el.id = 'editPrompt';
+  el.className = 'edit-prompt-backdrop';
+  el.innerHTML = `<div class="edit-prompt"><h3>${esc(title)}</h3>
+    <input id="editPromptInput" type="${mode === 'number' ? 'number' : 'text'}" value="">
+    <div class="actions"><button class="btn" id="editPromptCancel">${tr('取消','Cancel')}</button><button class="btn primary" id="editPromptOk">${tr('确定','OK')}</button></div></div>`;
+  document.body.appendChild(el);
+  const input = el.querySelector<HTMLInputElement>('#editPromptInput')!;
+  input.value = value;
+  const close = () => el.remove();
+  const ok = () => {
+    const v = input.value.trim();
+    if (!v) return;
+    close();
+    onOk(v);
+  };
+  input.focus(); input.select();
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter'){ e.preventDefault(); ok(); }
+    if (e.key === 'Escape'){ e.preventDefault(); close(); }
+  });
+  el.querySelector('#editPromptCancel')?.addEventListener('click', close);
+  el.querySelector('#editPromptOk')?.addEventListener('click', ok);
+  el.addEventListener('pointerdown', (e) => { if (e.target === el) close(); });
+}
+
+function editDimensionAt(el: Element, w: WallSeg){
+  const rect = el.getBoundingClientRect();
+  const input = document.createElement('input');
+  input.className = 'dim-input';
+  input.type = 'number';
+  input.min = '100';
+  input.step = '10';
+  input.value = String(Math.round(Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])));
+  input.style.left = `${rect.left + rect.width / 2}px`;
+  input.style.top = `${rect.top + rect.height / 2}px`;
+  document.body.appendChild(input);
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; input.remove(); };
+  const commit = () => {
+    if (closed) return;
+    const v = parseFloat(input.value);
+    close();
+    if (Number.isFinite(v) && v >= 100) mutateShell(sh => { setWallLength(sh, w.id, v); });
+  };
+  input.focus(); input.select();
+  input.addEventListener('pointerdown', (e) => e.stopPropagation());
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter'){ e.preventDefault(); commit(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); close(); }
+  });
+  input.addEventListener('blur', commit);
+}
+
 function syncArchActive(){
   document.querySelectorAll('.arch-item').forEach(el => el.classList.remove('on'));
   let key: string | null = null;
   if (ui.tool === 'wall'){
     key = wallOpts.kind === 'e' ? 'wall-ext' : wallOpts.kind === 'b' ? 'wall-bearing' : wallOpts.kind === 'low' ? 'wall-low' : 'wall-partition';
   } else if (ui.tool === 'opening'){
-    key = openingOpts.kind === 'door' ? 'door' : openingOpts.kind === 'window' ? 'window' : openingOpts.kind === 'slide' ? 'slide' : 'arch';
+    key = openingOpts.kind === 'door'
+      ? ((openingOpts.leaf ?? true) ? 'door' : 'doorway')
+      : openingOpts.kind === 'window' ? 'window' : openingOpts.kind === 'slide' ? 'slide' : 'arch';
   } else if (ui.tool === 'room') key = 'room';
   else if (ui.tool === 'hole') key = 'hole';
   if (key) $('#arch-' + key)?.classList.add('on');

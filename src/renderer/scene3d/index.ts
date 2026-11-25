@@ -1066,7 +1066,7 @@ function buildFurniture(f){
       break;
     }
     case 'column': {
-      const h = 2.8, m = woodM(c);
+      const h = 2.8;
       g.add(box(w, .1, d, mat('#8d7258', {roughness:.6}), 0, 0, 0), box(w*.88, h - .2, d*.88, mat(c, {roughness:.62}), 0, .1, 0), box(w, .1, d, mat('#8d7258', {roughness:.6}), 0, h - .1, 0));
       break;
     }
@@ -1155,7 +1155,7 @@ function buildCustomStructure(shell, target = archUp, withColliders = true){
         extrudeWallInterval(thin, g.t0, g.t1, sill, head, glassMat, target);
       } else if (o.kind === 'slide'){
         extrudeWallInterval(thin, g.t0, g.t1, 0, head, glassMat, target);
-      } else if (o.kind === 'door'){
+      } else if (o.kind === 'door' && o.leaf !== false){
         extrudeWallInterval(thin, g.t0, g.t1, 0, head, doorMat, target);
       }
     }

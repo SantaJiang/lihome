@@ -39,10 +39,11 @@ Desktop additions:
 - **3D all-floor view** — stack every floor at its elevation (upper floor slabs are
   cut away so lower levels stay visible), plus manual floor openings and automatic
   stairwell openings derived from staircases on the floor below.
-- **108 furniture items + a 12-item Architecture palette** — the original 60 plus 48
+- **108 furniture items + a 13-item Architecture palette** — the original 60 plus 48
   new furniture items, and a dedicated “建筑 / Architecture” tab containing exterior/
-  bearing/partition/half walls, room rectangle, door, window, slider, archway,
-  staircase, column and floor opening. All use the existing procedural 2D/3D style.
+  bearing/partition/half walls, room rectangle, door, doorway (no leaf), window,
+  slider, archway/passage, staircase, column and floor opening. All use the existing
+  procedural 2D/3D style.
   The Web/parity build still shows exactly the original 60 furniture items.
 - Native menus (three languages), native open/save dialogs
 - Window position/size/maximized restore

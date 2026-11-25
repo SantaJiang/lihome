@@ -50,7 +50,7 @@ export function removeWall(shell: ShellDoc, id: string): boolean {
   return true
 }
 
-export function placeOpening(shell: ShellDoc, wallId: string, kind: OpeningKind, t: number, width: number, opts: { entry?: boolean; sill?: number; head?: number } = {}): { opening?: Opening; error?: string } {
+export function placeOpening(shell: ShellDoc, wallId: string, kind: OpeningKind, t: number, width: number, opts: { entry?: boolean; leaf?: boolean; sill?: number; head?: number } = {}): { opening?: Opening; error?: string } {
   const wall = shell.walls.find((w) => w.id === wallId)
   if (!wall) return { error: 'no-wall' }
   const len = wallLength(wall)
@@ -77,6 +77,7 @@ export function placeOpening(shell: ShellDoc, wallId: string, kind: OpeningKind,
     ...(sill !== undefined ? { sill } : {}),
     head,
     ...(opts.entry ? { entry: true } : {}),
+    ...(kind === 'door' && opts.leaf === false ? { leaf: false } : {}),
     ...(kind === 'door' ? { hinge: 'start' as const, swing: 1 as const } : {})
   }
   if (opening.entry){
@@ -177,6 +178,22 @@ export function moveJoint(shell: ShellDoc, at: Point, dx: number, dy: number): n
     }
   }
   return moved
+}
+
+/** Change a wall's chord length by moving its end joint (adjacent walls follow). */
+export function setWallLength(shell: ShellDoc, id: string, length: number): boolean {
+  const w = shell.walls.find((x) => x.id === id)
+  if (!w) return false
+  const next = Math.max(100, Math.round(length))
+  const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1]
+  const cur = Math.hypot(dx, dy)
+  if (cur < 1) return false
+  const oldB: Point = [...w.b]
+  const nx = w.a[0] + dx / cur * next
+  const ny = w.a[1] + dy / cur * next
+  moveJoint(shell, oldB, nx - oldB[0], ny - oldB[1])
+  clampOpenings(shell)
+  return true
 }
 
 export function moveWall(shell: ShellDoc, id: string, dx: number, dy: number): boolean {

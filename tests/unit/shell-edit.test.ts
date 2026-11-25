@@ -12,6 +12,7 @@ import {
   setOpeningProps,
   setOpeningWidth,
   setWallHeight,
+  setWallLength,
   setWallProps
 } from '../../src/renderer/core/shell-edit'
 import { wallLength } from '../../src/renderer/core/wall-geometry'
@@ -73,6 +74,16 @@ describe('shell editing', () => {
     moveWall(s, walls[2].id, 0, 100)
     expect(s.walls[2].a[1]).toBe(2100)
     expect(s.walls[1].b[1]).toBe(2100) // shared corner follows
+  })
+
+  it('resizes a wall by chord length and moves the shared joint', () => {
+    const { s, walls } = rect()
+    const top = walls[0]
+    expect(setWallLength(s, top.id, 5000)).toBe(true)
+    expect(Math.hypot(top.b[0] - top.a[0], top.b[1] - top.a[1])).toBeCloseTo(5000, 3)
+    expect(walls[1].a[0]).toBe(top.b[0])
+    expect(setWallLength(s, top.id, 50)).toBe(true)
+    expect(Math.hypot(top.b[0] - top.a[0], top.b[1] - top.a[1])).toBeCloseTo(100, 3)
   })
 
   it('supports sagitta and arc length', () => {

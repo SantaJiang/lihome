@@ -37,8 +37,8 @@ removed, renamed, reordered or "fixed". Native menus and dialogs are additive.
 | Data/areas | 13 rooms, 46 furniture, 48 walls, 12 windows, 6 doors, 2 sliders, 60 library items, 87.18 m² | unit + `default.spec.ts` |
 
 > Desktop adds a project library, structural editor, multi-floor support, 48 extra
-> furniture items (→ 108) and a 12-item Architecture palette (walls, room, doors/
-> windows, archway, staircase, column, floor opening). These are gated by
+> furniture items (→ 108) and a 13-item Architecture palette (walls, room, doors/
+> windows, doorway without a leaf, archway, staircase, column, floor opening). These are gated by
 > `window.desktop`; the Web/parity build still renders exactly the 60 items and the
 > original demo.
 | Library | Tap-to-add, drag ghost, wall push-out, rug ordering | `interactions.spec.ts`, fuzz |

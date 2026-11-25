@@ -55,7 +55,7 @@ test('architecture palette places stairs and columns', async () => {
   try {
     await ctx.page.locator('[data-libtab="arch"]').click()
     await ctx.page.waitForTimeout(300)
-    expect(await ctx.page.locator('.arch-item').count()).toBe(12)
+    expect(await ctx.page.locator('.arch-item').count()).toBe(13)
     const before = await ctx.page.locator('#gFurn .furn').count()
     await ctx.page.locator('#arch-stairs').click()
     await ctx.page.waitForTimeout(300)

@@ -30,7 +30,7 @@ describe('floor plan data', () => {
     expect(LIB.reduce((n, c) => n + c.items.length, 0)).toBe(60)
     expect(DESKTOP_LIB.reduce((n, c) => n + c.items.length, 0)).toBe(48)
     expect(ALL_LIB.reduce((n, c) => n + c.items.length, 0)).toBe(108)
-    expect(ARCH_LIB).toHaveLength(12)
+    expect(ARCH_LIB).toHaveLength(13)
   })
 
   it('desktop additions have unique type + name pairs', () => {

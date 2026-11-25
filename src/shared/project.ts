@@ -90,6 +90,8 @@ export interface Opening {
   /** Opening head height in mm. */
   head?: number
   entry?: boolean
+  /** Door leaf. false = door-sized opening without a leaf (doorway). */
+  leaf?: boolean
   hinge?: 'start' | 'end'
   swing?: 1 | -1
 }
