@@ -35,6 +35,12 @@ removed, renamed, reordered or "fixed". Native menus and dialogs are additive.
 | Default 2D plan | SVG `outerHTML` identical; pixel-identical screenshot | `default.spec.ts` |
 | Controls/layers | Full interactive-element inventory identical | `default.spec.ts` |
 | Data/areas | 13 rooms, 46 furniture, 48 walls, 12 windows, 6 doors, 2 sliders, 60 library items, 87.18 m² | unit + `default.spec.ts` |
+
+> Desktop adds a project library, structural editor, multi-floor support, 48 extra
+> furniture items (→ 108) and a 12-item Architecture palette (walls, room, doors/
+> windows, archway, staircase, column, floor opening). These are gated by
+> `window.desktop`; the Web/parity build still renders exactly the 60 items and the
+> original demo.
 | Library | Tap-to-add, drag ghost, wall push-out, rug ordering | `interactions.spec.ts`, fuzz |
 | Furniture editing | Move, rotate, Shift rotation, resize, duplicate, delete, z-order, nudge | `interactions.spec.ts` |
 | History | Undo/redo, 150-entry cap behavior, button disabled/opacity state | `interactions.spec.ts` |
@@ -64,10 +70,12 @@ with zero pixel difference on the same machine.
 - Logging/crash reporting and renderer error forwarding.
 - Local Three.js bundle instead of the CDN.
 
-Source-level check: the ported 3D module body differs from the reference module only
-in the import prelude, `shot()` (native save instead of an anchor download), and the
-removed `<script>` wrapper. A `diff` against `reference/index.html` lines 1510–2671
-shows no other changes.
+Source-level check: the demo branch of the 3D module still produces the original
+geometry/material order and values; the module now also contains desktop-only custom
+wall/opening builders and the 49 added furniture cases. The parity gate is the Web
+build (60 items, demo shell, legacy dimensions/entry arrow/3D poses), verified
+pixel/DOM-identical by `test:parity`; Electron-specific additions are covered by the
+Electron suites (`gallery`, `editor`, `library`).
 
 ## Known behavioral differences
 

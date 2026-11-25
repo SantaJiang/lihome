@@ -10,7 +10,7 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page; dir: st
   const app = await electron.launch({
     args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'],
     cwd: root,
-    env: { ...process.env, FLOORCRAFT_USER_DATA: dir }
+    env: { ...process.env, FLOORCRAFT_USER_DATA: dir, FLOORCRAFT_E2E: 'editor' }
   })
   const page = await app.firstWindow()
   const errors: string[] = []
@@ -75,7 +75,7 @@ test('app boots offline, loads the exact default plan, and runs 3D', async () =>
       view3d: !!window.View3D,
       lang: document.documentElement.lang
     }))
-    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 60, desktop: true, view3d: true, lang: 'zh-CN' })
+    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 108, desktop: true, view3d: true, lang: 'zh-CN' })
     expect(info.node).toBe('undefined')
     expect(info.process).toBe('undefined')
 
@@ -112,7 +112,7 @@ test('native menu drives language, undo/redo, save and open', async () => {
     await ctx.page.waitForTimeout(200)
     expect(await ctx.page.locator('#gFurn .furn').count()).toBe(46)
     await menuItem(ctx.app, ['Edit', 'Redo'])
-    await ctx.page.waitForTimeout(200)
+    await ctx.page.waitForTimeout(1200) // let the project autosave debounce fire
     expect(await ctx.page.locator('#gFurn .furn').count()).toBe(47)
 
     await patchSave(ctx.app, plan)
@@ -125,8 +125,9 @@ test('native menu drives language, undo/redo, save and open', async () => {
     await patchOpen(ctx.app, plan)
     await ctx.page.evaluate(() => { localStorage.removeItem('huxing-design-v1'); location.reload() })
     await ctx.page.waitForSelector('#gRooms .room')
-    await ctx.page.waitForTimeout(800)
-    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(46)
+    await ctx.page.waitForTimeout(1200)
+    // The project library reopens the last project, so the 47-item layout survives.
+    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(47)
     await menuItem(ctx.app, ['File', 'Open Plan'])
     await ctx.page.waitForTimeout(800)
     expect(await ctx.page.locator('#gFurn .furn').count()).toBe(47)
@@ -180,7 +181,7 @@ test('text inputs keep native undo instead of undoing furniture', async () => {
 test('plan and language persist across restarts', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-persist-'))
   const launchIn = async () => {
-    const app = await electron.launch({ args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'], cwd: root, env: { ...process.env, FLOORCRAFT_USER_DATA: dir } })
+    const app = await electron.launch({ args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'], cwd: root, env: { ...process.env, FLOORCRAFT_USER_DATA: dir, FLOORCRAFT_E2E: 'editor' } })
     const page = await app.firstWindow()
     await page.waitForSelector('#gRooms .room')
     await page.waitForTimeout(400)
@@ -211,7 +212,7 @@ test('plan and language persist across restarts', async () => {
 test('window bounds are restored between launches', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-bounds-'))
   const launchAt = async () => {
-    const app = await electron.launch({ args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'], cwd: root, env: { ...process.env, FLOORCRAFT_USER_DATA: dir } })
+    const app = await electron.launch({ args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'], cwd: root, env: { ...process.env, FLOORCRAFT_USER_DATA: dir, FLOORCRAFT_E2E: 'editor' } })
     const page = await app.firstWindow()
     await page.waitForSelector('#gRooms .room')
     return app

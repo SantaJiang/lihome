@@ -1,16 +1,16 @@
 # Floorcraft — Floor Plan Designer
 
 A cross-platform desktop edition of **floorplan-3d**, the single-file floor-plan and
-interior-design app. The goal is not a redesign: the desktop client is a strict 1:1 port
-of the original's logic, behavior, strings, shortcuts, storage keys and visual output,
-packaged as a mature Electron application for Windows, macOS and Linux.
+interior-design app. The original editor remains a strict 1:1 port (logic, behavior,
+strings, shortcuts, storage keys, visual output); desktop-only features are layered on
+top and are gated so the untouched Web/parity build stays identical.
 
 The untouched upstream file lives at [`reference/index.html`](reference/index.html) and is
 used as the automated regression baseline.
 
 ## Features
 
-Everything in the original is preserved:
+Everything in the original is preserved in the Web/parity build:
 
 - 2D SVG floor plan at 1:60 / 1:100, dimensions in mm
 - 60 furniture/appliance items across six categories, drag or tap to place
@@ -29,11 +29,35 @@ Everything in the original is preserved:
 
 Desktop additions:
 
+- **Project library** — welcome screen, thumbnail grid, search/sort, new/open/close,
+  rename, duplicate, delete, import/export, auto-save, last-project auto-open,
+  thumbnails, migration from the legacy localStorage plan.
+- **Free structural editor** — draw straight, diagonal and circular-arc walls
+  (centreline + thickness + per-wall height + sagitta), place doors/windows/sliders/
+  passages, auto-generate rooms, drag walls, endpoints and arc midpoints, multi-floor
+  with a floor switcher, duplicate/delete floors and per-floor storey height.
+- **3D all-floor view** — stack every floor at its elevation (upper floor slabs are
+  cut away so lower levels stay visible), plus manual floor openings and automatic
+  stairwell openings derived from staircases on the floor below.
+- **108 furniture items + a 12-item Architecture palette** — the original 60 plus 48
+  new furniture items, and a dedicated “建筑 / Architecture” tab containing exterior/
+  bearing/partition/half walls, room rectangle, door, window, slider, archway,
+  staircase, column and floor opening. All use the existing procedural 2D/3D style.
+  The Web/parity build still shows exactly the original 60 furniture items.
 - Native menus (three languages), native open/save dialogs
 - Window position/size/maximized restore
 - Fully offline: Three.js is bundled locally (no CDN)
 - Single-instance lock, crash logging, secure Electron sandbox
 - macOS `.dmg`/`.zip`, Windows NSIS/portable, Linux AppImage/`.deb`
+
+## Current structural-editor limitations
+
+- Wall drawing is centreline-based; one circular arc (sagitta) per wall. Multi-arc
+  chains can be built from several walls.
+- Floors share the same world coordinates; all-floor 3D is an overview (upper slabs
+  are cut away) and editing/picking is limited to the active floor.
+- The sample plan converts to an editable shell on first structural edit; bay windows
+  simplify to regular windows and passages.
 
 ## Development
 
@@ -68,23 +92,25 @@ See [`docs/PARITY.md`](docs/PARITY.md) for the feature checklist and
 ## Migrating plans
 
 Browser and desktop storage do not share origins. In the Web version choose
-**File → Export plan JSON**, then **File → Open Plan…** in the desktop app. Import
-keeps the original validation, normalization and undo behavior. Plans are then
-auto-saved locally by the desktop app.
+**File → Export plan JSON**, then **File → Import Plan File…** in the desktop app.
+The import creates a new project using the demo shell; existing v2 project files are
+upgraded to the multi-floor format. Projects are auto-saved under the app `userData`
+folder and can also be exported as JSON.
 
 ## Project layout
 
 ```
-src/main/        Electron main process, native menus, dialogs, security
+src/main/        Electron main process, project store, native menus, dialogs, security
 src/preload/     contextBridge surface (no Node objects exposed)
-src/shared/      IPC types, menu strings
+src/shared/      project schema/validators, IPC types, menu strings
 src/renderer/    the ported application
-  core/          data, i18n, state/history, geometry, defaults
-  plan/          SVG rendering, icons, panels, interactions, I/O
+  core/          data, shell/levels, wall geometry, rooms, i18n, state/history
+  plan/          SVG rendering, icons, panels, structural editor, I/O
+  projects/      project library, session/autosave, thumbnails, startup
   scene3d/       Three.js scene, furniture models, architecture, walk mode
 reference/       byte-identical upstream baseline
 tests/           unit, parity and Electron suites
-docs/            parity checklist, architecture, performance, releasing
+docs/            parity checklist, architecture, projects, furniture sources
 ```
 
 ## License

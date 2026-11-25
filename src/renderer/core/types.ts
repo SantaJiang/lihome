@@ -1,7 +1,22 @@
-export type WallKind = 'b' | 'e' | 'n' | 'low'
+import type {
+  MeasurePoint,
+  Rect,
+  WallKind
+} from '../../shared/project'
+
+export type {
+  Furniture,
+  Measure,
+  MeasurePoint,
+  PlanState,
+  Point,
+  Rect,
+  RoomDef,
+  RoomState,
+  WallKind
+} from '../../shared/project'
+
 export type Wall = [number, number, number, number, WallKind]
-export type Rect = [number, number, number, number]
-export type Point = [number, number]
 
 export interface Door {
   name: string
@@ -18,15 +33,6 @@ export interface Slide {
   v: boolean
 }
 
-export interface RoomDef {
-  id: string
-  name: string
-  poly: [number, number][]
-  mat: string
-  at?: [number, number]
-  counted?: boolean
-}
-
 export interface MatDef {
   name: string
   price: number
@@ -40,41 +46,7 @@ export interface LibCategory {
   items: LibItem[]
 }
 
-export interface RoomState {
-  name: string
-  mat: string
-}
-
-export interface Furniture {
-  id: string
-  type: string
-  name: string
-  cx: number
-  cy: number
-  w: number
-  d: number
-  rot: number
-  color: string
-}
-
-export interface MeasurePoint {
-  x: number
-  y: number
-}
-
-export interface Measure {
-  a: MeasurePoint
-  b: MeasurePoint
-}
-
-export interface PlanState {
-  furniture: Furniture[]
-  rooms: Record<string, RoomState>
-  demolished: string[]
-  measures: Measure[]
-}
-
-export type Tool = 'select' | 'measure' | 'demolish'
+export type Tool = 'select' | 'measure' | 'demolish' | 'wall' | 'opening' | 'hole' | 'room'
 export type LayerKey = 'dims' | 'labels' | 'furn' | 'grid' | 'bearing' | 'wallSnap'
 
 export interface Layers {
@@ -86,7 +58,9 @@ export interface Layers {
   wallSnap: boolean
 }
 
-export type Selection = { kind: 'furn' | 'room'; id: string } | null
+export type Selection =
+  | { kind: 'furn' | 'room' | 'wall' | 'opening'; id: string }
+  | null
 
 export interface UIState {
   tool: Tool
@@ -117,6 +91,8 @@ export interface View3DAPI {
   groundAt(x: number, y: number): GroundPoint | null
   flyToRoom(id: string): void
   walking(): boolean
+  setAllFloors(v: boolean): void
+  allFloors(): boolean
 }
 
 export type MenuAction =

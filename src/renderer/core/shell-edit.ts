@@ -1,0 +1,239 @@
+import type {
+  Opening,
+  OpeningKind,
+  Point,
+  ShellDoc,
+  WallKind,
+  WallSeg
+} from '../../shared/project'
+import { openingRange, pointAt, projectToWall, wallLength } from './wall-geometry'
+
+const MIN_WALL = 100
+const MIN_OPENING = 300
+const PIER = 50
+
+export interface AddWallOptions {
+  arcSagitta?: number
+  thickness?: number
+  height?: number
+  kind?: WallKind
+}
+
+function nextId(shell: ShellDoc, prefix: string): string {
+  const n = shell.nextId++
+  return `${prefix}-${n.toString(36)}`
+}
+
+export function addWall(shell: ShellDoc, a: Point, b: Point, opts: AddWallOptions = {}): WallSeg | null {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  if (len < MIN_WALL) return null
+  const wall: WallSeg = {
+    id: nextId(shell, 'w'),
+    a: [Math.round(a[0]), Math.round(a[1])],
+    b: [Math.round(b[0]), Math.round(b[1])],
+    arcSagitta: Math.abs(opts.arcSagitta ?? 0) < 5 ? undefined : (opts.arcSagitta as number),
+    thickness: Math.max(10, opts.thickness ?? 120),
+    height: Math.max(200, opts.height ?? 2800),
+    kind: opts.kind ?? 'n'
+  }
+  shell.walls.push(wall)
+  shell.edited = true
+  return wall
+}
+
+export function removeWall(shell: ShellDoc, id: string): boolean {
+  const i = shell.walls.findIndex((w) => w.id === id)
+  if (i < 0) return false
+  shell.walls.splice(i, 1)
+  shell.openings = shell.openings.filter((o) => o.wallId !== id)
+  shell.edited = true
+  return true
+}
+
+export function placeOpening(shell: ShellDoc, wallId: string, kind: OpeningKind, t: number, width: number, opts: { entry?: boolean; sill?: number; head?: number } = {}): { opening?: Opening; error?: string } {
+  const wall = shell.walls.find((w) => w.id === wallId)
+  if (!wall) return { error: 'no-wall' }
+  const len = wallLength(wall)
+  if (len < MIN_OPENING + PIER * 2) return { error: 'wall-too-short' }
+  const w = Math.max(MIN_OPENING, Math.min(width, len - PIER * 2))
+  const half = w / 2 / len
+  const tt = Math.max(half + PIER / len, Math.min(1 - half - PIER / len, t))
+  if (tt !== tt) return { error: 'bad-position' }
+  const [nt0, nt1] = [tt - half, tt + half]
+  for (const o of shell.openings.filter((x) => x.wallId === wallId)){
+    const [ot0, ot1] = openingRange(wall, o)
+    if (nt1 > ot0 + 0.0005 && nt0 < ot1 - 0.0005) return { error: 'overlap' }
+  }
+  const defaults = defaultsFor(kind)
+  let head = Math.min(opts.head ?? defaults.head, wall.height - 20)
+  let sill = opts.sill ?? defaults.sill
+  if (sill !== undefined) sill = Math.max(0, Math.min(sill, head - 100))
+  const opening: Opening = {
+    id: nextId(shell, 'o'),
+    wallId,
+    t: tt,
+    width: w,
+    kind,
+    ...(sill !== undefined ? { sill } : {}),
+    head,
+    ...(opts.entry ? { entry: true } : {}),
+    ...(kind === 'door' ? { hinge: 'start' as const, swing: 1 as const } : {})
+  }
+  if (opening.entry){
+    for (const o of shell.openings) o.entry = false
+  }
+  shell.openings.push(opening)
+  shell.edited = true
+  return { opening }
+}
+
+function defaultsFor(kind: OpeningKind){
+  switch (kind){
+    case 'window': return { sill: 900, head: 2400 }
+    case 'slide': return { sill: undefined, head: 2400 }
+    case 'passage': return { sill: undefined, head: 2100 }
+    default: return { sill: undefined, head: 2100 }
+  }
+}
+
+export function removeOpening(shell: ShellDoc, id: string): boolean {
+  const n = shell.openings.length
+  shell.openings = shell.openings.filter((o) => o.id !== id)
+  shell.edited = true
+  return shell.openings.length !== n
+}
+
+export function setOpeningWidth(shell: ShellDoc, id: string, width: number): boolean {
+  const o = shell.openings.find((x) => x.id === id)
+  if (!o) return false
+  const wall = shell.walls.find((w) => w.id === o.wallId)
+  if (!wall) return false
+  const len = wallLength(wall)
+  o.width = Math.max(MIN_OPENING, Math.min(Math.round(width), len - PIER * 2))
+  const half = o.width / 2 / len
+  o.t = Math.max(half + PIER / len, Math.min(1 - half - PIER / len, o.t))
+  return true
+}
+
+export function setOpeningProps(shell: ShellDoc, id: string, patch: Partial<Opening>): boolean {
+  const o = shell.openings.find((x) => x.id === id)
+  if (!o) return false
+  const wall = shell.walls.find((w) => w.id === o.wallId)
+  if (!wall) return false
+  Object.assign(o, patch)
+  const maxHead = Math.max(300, wall.height - 20)
+  if (o.head !== undefined) o.head = Math.max(300, Math.min(o.head, maxHead))
+  if (o.sill !== undefined){
+    o.sill = Math.max(0, Math.min(o.sill, (o.head ?? maxHead) - 100))
+  }
+  if (o.entry){
+    for (const x of shell.openings) if (x !== o) x.entry = false
+  }
+  return true
+}
+
+export function setWallHeight(shell: ShellDoc, id: string, height: number): boolean {
+  const w = shell.walls.find((x) => x.id === id)
+  if (!w) return false
+  w.height = Math.max(200, Math.min(Math.round(height), 6000))
+  for (const o of shell.openings.filter((x) => x.wallId === id)){
+    o.head = Math.min(o.head ?? w.height, w.height - 20)
+    if (o.sill !== undefined) o.sill = Math.min(o.sill, (o.head ?? w.height) - 100)
+  }
+  return true
+}
+
+export function setWallKind(shell: ShellDoc, id: string, kind: WallKind): boolean {
+  const w = shell.walls.find((x) => x.id === id)
+  if (!w) return false
+  w.kind = kind
+  return true
+}
+
+export function setWallProps(shell: ShellDoc, id: string, patch: Partial<WallSeg>): boolean {
+  const w = shell.walls.find((x) => x.id === id)
+  if (!w) return false
+  if (patch.kind) w.kind = patch.kind
+  if (patch.thickness) w.thickness = Math.max(10, patch.thickness)
+  if (patch.height) setWallHeight(shell, id, patch.height)
+  if (patch.arcSagitta !== undefined){
+    const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1])
+    const max = len * 1.5
+    w.arcSagitta = Math.abs(patch.arcSagitta) < 5 ? undefined : Math.max(-max, Math.min(max, patch.arcSagitta))
+  }
+  return true
+}
+
+export function moveJoint(shell: ShellDoc, at: Point, dx: number, dy: number): number {
+  let moved = 0
+  for (const w of shell.walls){
+    if (Math.hypot(w.a[0] - at[0], w.a[1] - at[1]) < 1.5){
+      w.a = [Math.round(w.a[0] + dx), Math.round(w.a[1] + dy)]
+      moved++
+    }
+    if (Math.hypot(w.b[0] - at[0], w.b[1] - at[1]) < 1.5){
+      w.b = [Math.round(w.b[0] + dx), Math.round(w.b[1] + dy)]
+      moved++
+    }
+  }
+  return moved
+}
+
+export function moveWall(shell: ShellDoc, id: string, dx: number, dy: number): boolean {
+  const w = shell.walls.find((x) => x.id === id)
+  if (!w) return false
+  const a: Point = [...w.a], b: Point = [...w.b]
+  moveJoint(shell, a, dx, dy)
+  moveJoint(shell, b, dx, dy)
+  return true
+}
+
+export function wallsAt(shell: ShellDoc, at: Point, tol = 2): WallSeg[] {
+  return shell.walls.filter((w) =>
+    Math.hypot(w.a[0] - at[0], w.a[1] - at[1]) <= tol || Math.hypot(w.b[0] - at[0], w.b[1] - at[1]) <= tol)
+}
+
+export function openingAtPoint(shell: ShellDoc, p: Point, tol = 80): Opening | null {
+  let best: { o: Opening; d: number } | null = null
+  for (const o of shell.openings){
+    const w = shell.walls.find((x) => x.id === o.wallId)
+    if (!w) continue
+    const [t0, t1] = openingRange(w, o)
+    const tm = (t0 + t1) / 2
+    const c = pointAt(w, tm)
+    const d = Math.hypot(c[0] - p[0], c[1] - p[1])
+    if (d < tol + o.width / 2 && (!best || d < best.d)) best = { o, d }
+  }
+  return best?.o ?? null
+}
+
+export function wallAtPoint(shell: ShellDoc, p: Point, tol = 220): { wall: WallSeg; t: number; dist: number } | null {
+  let best: { wall: WallSeg; t: number; dist: number } | null = null
+  for (const w of shell.walls){
+    const hit = projectToWall(w, p)
+    if (!best || hit.dist < best.dist) best = { wall: w, t: hit.t, dist: hit.dist }
+  }
+  if (!best) return null
+  return best.dist <= tol + best.wall.thickness / 2 ? best : null
+}
+
+export function addFloorHole(shell: ShellDoc, rect: [number, number, number, number]){
+  shell.floorHoles.push({ id: nextId(shell, 'h'), rect })
+  shell.edited = true
+}
+
+export function removeFloorHole(shell: ShellDoc, id: string){
+  shell.floorHoles = shell.floorHoles.filter((h) => h.id !== id)
+}
+
+export function clampOpenings(shell: ShellDoc){
+  for (const w of shell.walls){
+    const len = wallLength(w)
+    for (const o of shell.openings.filter((x) => x.wallId === w.id)){
+      o.width = Math.max(MIN_OPENING, Math.min(o.width, Math.max(MIN_OPENING, len - PIER * 2)))
+      const half = o.width / 2 / len
+      o.t = Math.max(half, Math.min(1 - half, o.t))
+      o.head = Math.min(o.head ?? w.height, Math.max(300, w.height - 20))
+    }
+  }
+}

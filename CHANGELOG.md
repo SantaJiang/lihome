@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — project library & free structural editor
+
+- **Project library**: welcome screen, thumbnail grid, search/sort, new/open/close,
+  rename, duplicate, delete, import/export; auto-save, last-project auto-open,
+  thumbnails and migration from the legacy localStorage plan. Projects live under
+  `userData/projects` with atomic writes, `.bak` backups and a trash fallback.
+- **Free structural editor**: straight/diagonal walls and circular-arc walls
+  (centreline + thickness + per-wall height + sagitta), doors/windows/sliders/
+  passages, automatic room detection, wall/endpoint/arc-midpoint dragging, and
+  conversion of the sample plan to the editable model.
+- **Multi-floor**: independent floor shells/plans, floor switcher, add/duplicate/
+  delete floors, per-floor storey height, shared world origin, and a 3D “All floors”
+  overview that stacks levels at their elevations. Floor-hole tool plus automatic
+  stairwell openings derived from staircases on the floor below.
+- **48 new furniture items** (desktop library 108) plus a dedicated **Architecture**
+  tab with exterior/bearing/partition/half walls, room rectangle, door, window, slider,
+  archway, staircase, column and floor opening. All procedural and in the existing
+  visual style; the Web/parity build remains at the original 60 furniture items.
+- New documentation: project/file format (`docs/PROJECTS.md`) and furniture dimensions
+  with GB/T 3326/3327/3328 and Dimensions.com sources
+  (`docs/FURNITURE_DIMENSIONS.md`).
+- Web/parity build remains pixel/DOM identical to the original reference; the parity
+  suite and Electron suites were extended (gallery, editor, library, multi-floor).
+
 ## 1.0.0
 
 - First desktop release of **Floor Plan Designer** (project codename: Floorcraft).

@@ -18,7 +18,16 @@ export const rendererViteConfig = defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/three')) return 'three'
+          const p = id.replace(/\\/g, '/')
+          if (p.includes('node_modules/three')) return 'three'
+          // Mutable singletons (live structural views, bounds/origin, boot state)
+          // must exist in exactly one chunk; otherwise dynamic imports duplicate
+          // them and setProject/applyLevel updates a different copy.
+          if (p.includes('/src/renderer/core/') && !p.endsWith('/core/state.ts') && !p.endsWith('/core/geometry.ts')) {
+            return 'core'
+          }
+          if (p.endsWith('/core/state.ts') || p.endsWith('/core/geometry.ts')) return 'state'
+          if (p.includes('/src/shared/project.ts') || p.includes('/src/shared/types.ts')) return 'core'
           return undefined
         }
       }

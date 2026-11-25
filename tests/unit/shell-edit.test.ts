@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import { emptyShell } from '../../src/shared/project'
+import {
+  addFloorHole,
+  addWall,
+  moveJoint,
+  moveWall,
+  placeOpening,
+  removeFloorHole,
+  removeOpening,
+  removeWall,
+  setOpeningProps,
+  setOpeningWidth,
+  setWallHeight,
+  setWallProps
+} from '../../src/renderer/core/shell-edit'
+import { wallLength } from '../../src/renderer/core/wall-geometry'
+
+function shell(){ return emptyShell({ x: -4000, y: -3000, w: 8000, h: 6000 }) }
+function rect(){
+  const s = shell()
+  const a = addWall(s, [-3000, -2000], [3000, -2000], { thickness: 120, height: 2800 })
+  const b = addWall(s, [3000, -2000], [3000, 2000], { thickness: 120, height: 2800 })
+  const c = addWall(s, [3000, 2000], [-3000, 2000], { thickness: 120, height: 2800 })
+  const d = addWall(s, [-3000, 2000], [-3000, -2000], { thickness: 120, height: 2800 })
+  return { s, walls: [a, b, c, d] as NonNullable<(typeof a)>[] }
+}
+
+describe('shell editing', () => {
+  it('adds walls with stable ids and rejects tiny walls', () => {
+    const s = shell()
+    const w = addWall(s, [0, 0], [2000, 0], { thickness: 240, height: 2800, kind: 'e' })!
+    expect(w.id).toMatch(/^w-/)
+    expect(w.thickness).toBe(240)
+    expect(w.kind).toBe('e')
+    expect(addWall(s, [0, 0], [50, 0])).toBeNull()
+    expect(s.walls).toHaveLength(1)
+  })
+
+  it('places, clamps, resizes and removes openings', () => {
+    const { s } = rect()
+    const top = s.walls[0]
+    const r = placeOpening(s, top.id, 'door', .5, 900)
+    expect(r.opening).toBeTruthy()
+    expect(r.opening!.head).toBe(2100)
+    expect(placeOpening(s, top.id, 'door', .5, 900).error).toBe('overlap')
+    const nearEnd = placeOpening(s, top.id, 'window', .01, 1200)
+    expect(nearEnd.opening).toBeTruthy()
+    expect(nearEnd.opening!.t).toBeGreaterThan(0.1)
+    expect(setOpeningWidth(s, nearEnd.opening!.id, 2000)).toBe(true)
+    expect(s.openings.find(o => o.id === nearEnd.opening!.id)!.width).toBe(2000)
+    expect(removeOpening(s, r.opening!.id)).toBe(true)
+    expect(s.openings).toHaveLength(1)
+  })
+
+  it('clamps opening heads to wall height', () => {
+    const { s } = rect()
+    const top = s.walls[0]
+    const r = placeOpening(s, top.id, 'window', .5, 1200)!
+    setWallHeight(s, top.id, 2000)
+    const o = s.openings.find(x => x.id === r.opening!.id)!
+    expect(o.head!).toBeLessThanOrEqual(1980)
+    setOpeningProps(s, o.id, { entry: true })
+    expect(o.entry).toBe(true)
+  })
+
+  it('moves walls and shared joints', () => {
+    const { s, walls } = rect()
+    const corner = [...walls[0].b] as [number, number]
+    moveJoint(s, corner, 100, 100)
+    expect(s.walls[0].b).toEqual([3100, -1900])
+    expect(s.walls[1].a).toEqual([3100, -1900])
+    moveWall(s, walls[2].id, 0, 100)
+    expect(s.walls[2].a[1]).toBe(2100)
+    expect(s.walls[1].b[1]).toBe(2100) // shared corner follows
+  })
+
+  it('supports sagitta and arc length', () => {
+    const s = shell()
+    const w = addWall(s, [0, 0], [2000, 0], { thickness: 120 })!
+    setWallProps(s, w.id, { arcSagitta: 300 })
+    expect(w.arcSagitta).toBe(300)
+    expect(wallLength(w)).toBeGreaterThan(2000)
+    setWallProps(s, w.id, { arcSagitta: 0 })
+    expect(w.arcSagitta).toBeUndefined()
+    expect(wallLength(w)).toBeCloseTo(2000, 5)
+  })
+
+  it('removes walls and their openings', () => {
+    const { s } = rect()
+    const top = s.walls[0]
+    placeOpening(s, top.id, 'door', .5, 900)
+    expect(removeWall(s, top.id)).toBe(true)
+    expect(s.walls).toHaveLength(3)
+    expect(s.openings).toHaveLength(0)
+  })
+
+  it('adds and removes floor holes', () => {
+    const s = shell()
+    addFloorHole(s, [0, 0, 1200, 800])
+    expect(s.floorHoles).toHaveLength(1)
+    const id = s.floorHoles[0].id
+    removeFloorHole(s, id)
+    expect(s.floorHoles).toHaveLength(0)
+  })
+})

@@ -1,4 +1,4 @@
-import { WALLS, WINS } from './data'
+import { WALLS, WALL_IDS, WINS } from './data'
 import { state, ui, view } from './state'
 import type { Furniture, MeasurePoint, Rect } from './types'
 
@@ -15,7 +15,7 @@ export function aabb(f: Furniture){ const a = f.rot*Math.PI/180, c = Math.abs(Ma
 export const fmt = (n: number, d=2): string => n.toFixed(d);
 export const norm = (a: number): number => ((Math.round(a) % 360) + 360) % 360;
 export function snapRects(): Rect[] {
-  return WALLS.filter((w,i) => !state.demolished.includes('w'+i))
+  return WALLS.filter((w,i) => !state.demolished.includes(WALL_IDS[i] ?? 'w'+i))
     .map(w => [w[0], w[1], w[2], w[3]] as Rect)
     .concat(WINS);
 }

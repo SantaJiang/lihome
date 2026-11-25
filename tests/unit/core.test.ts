@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { WALLS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, F, uid, typeColor } from '../../src/renderer/core/data'
+import { WALLS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ALL_LIB, DESKTOP_LIB, ARCH_LIB, F, uid, typeColor } from '../../src/renderer/core/data'
 import { defaultFurniture, defaultState, fixState } from '../../src/renderer/core/defaults'
 import { area, perim, bbox, aabb, fmt, norm, shade, hex2rgb, snapMove, snapPoint, pushOut } from '../../src/renderer/core/geometry'
 import { ui, view, replaceState, undoStack, redoStack } from '../../src/renderer/core/state'
@@ -28,6 +28,16 @@ describe('floor plan data', () => {
     expect(SLIDES).toHaveLength(2)
     expect(LIB).toHaveLength(6)
     expect(LIB.reduce((n, c) => n + c.items.length, 0)).toBe(60)
+    expect(DESKTOP_LIB.reduce((n, c) => n + c.items.length, 0)).toBe(48)
+    expect(ALL_LIB.reduce((n, c) => n + c.items.length, 0)).toBe(108)
+    expect(ARCH_LIB).toHaveLength(12)
+  })
+
+  it('desktop additions have unique type + name pairs', () => {
+    const all = ALL_LIB.flatMap((c) => c.items)
+    const keys = all.map((i) => `${i[0]}|${i[1]}`)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(typeColor('bunkbed')).toBe('#e8d5b5')
   })
 
   it('computes the original room areas and net total', () => {

@@ -9,7 +9,7 @@ import type { Wall, Rect, Door, Slide, RoomDef, MatDef, LibCategory, Furniture }
  *  右：3370/240/2760/240/3950 = 10560
  * ============================================================ */
 // 墙体：[x0,y0,x1,y1,类型]  b=承重(黑) e=外墙 n=可拆非承重 low=矮墙
-export const WALLS: Wall[] = [
+const DEMO_WALLS: Wall[] = [
   // 顶部外墙
   [1580,-240,2120,0,'b'],[1580,0,1820,300,'b'],[2120,-240,4580,0,'e'],[4580,-240,5140,0,'e'],
   [5760,-240,6050,0,'e'],[6050,-240,6600,0,'b'],[6360,0,6600,300,'b'],[6600,-240,9960,0,'e'],
@@ -37,7 +37,7 @@ export const WALLS: Wall[] = [
   [6083,4600,6323,6610,'n'],[6323,6370,9960,6610,'n'],
 ];
 // 窗
-export const WINS: Rect[] = [
+const DEMO_WINS: Rect[] = [
   [5140,-240,5760,0],[1580,300,1820,3370],[-240,3370,1580,3610],[2180,3825,2420,4430],
   [10510,6370,12090,6610],[11850,6610,12090,9960],
   // 飘窗（主卧 / 子女房）
@@ -45,7 +45,7 @@ export const WINS: Rect[] = [
   [10510,4110,11130,4210],[11030,4210,11130,5785],[10510,5785,11130,5885],
 ];
 // 平开门：洞口、铰点、关闭方向、开启方向、门宽
-export const DOORS: Door[] = [
+const DEMO_DOORS: Door[] = [
   {name:'小孩房门',rect:[4580,2400,4820,3280],h:[4580,3280],c:[0,-1],o:[-1,0],len:880},
   {name:'主卧门',rect:[6360,2400,6600,3280],h:[6600,3280],c:[0,-1],o:[1,0],len:880},
   {name:'主卫门',rect:[6360,1198,6600,1983],h:[6360,1198],c:[0,1],o:[-1,0],len:785},
@@ -54,12 +54,12 @@ export const DOORS: Door[] = [
   {name:'入户门',rect:[4580,8310,4820,9200],h:[4820,9200],c:[0,-1],o:[1,0],len:890,entry:true},
 ];
 // 推拉门
-export const SLIDES: Slide[] = [
+const DEMO_SLIDES: Slide[] = [
   {rect:[10270,7400,10510,9770],v:true},
   {rect:[1275,4950,2090,5190],v:false},
 ];
 export const R = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
-export const ROOMS: RoomDef[] = [
+const DEMO_ROOMS: RoomDef[] = [
   {id:'master', name:'主卧室', poly:R(6600,0,10270,3370), mat:'wood', at:[8435,2420]},
   {id:'mbath', name:'主卫浴', poly:R(4820,0,6360,2080), mat:'antislip', at:[5980,1780]},
   {id:'kid', name:'小孩房', poly:R(1820,0,4580,3370), mat:'wood', at:[3380,2330]},
@@ -74,6 +74,79 @@ export const ROOMS: RoomDef[] = [
   {id:'bay1', name:'主卧飘窗', poly:[[10270,800],[10510,800],[10510,760],[11030,760],[11030,2650],[10510,2650],[10510,2600],[10270,2600]], mat:'marble', counted:false},
   {id:'bay2', name:'子女房飘窗', poly:[[10270,4260],[10510,4260],[10510,4210],[11030,4210],[11030,5785],[10510,5785],[10510,5740],[10270,5740]], mat:'marble', counted:false},
 ];
+
+/* ============================================================
+ *  Live structural views
+ *  The demo (Web/Parity) path always points at the pristine DEMO_* arrays.
+ *  Electron applies the active level's derived arrays through setDataViews().
+ * ============================================================ */
+export interface WinMeta { id: string; sill: number; head: number; bay?: boolean }
+
+export interface DataViews {
+  walls: Wall[]
+  wallIds: string[]
+  wins: Rect[]
+  winIds: string[]
+  winMeta: WinMeta[]
+  doors: Door[]
+  slides: Slide[]
+  rooms: RoomDef[]
+}
+
+export const DEMO_WALL_IDS: string[] = DEMO_WALLS.map((_, i) => 'w' + i)
+export const DEMO_WIN_IDS: string[] = DEMO_WINS.map((_, i) => 'win' + i)
+export const DEMO_WIN_META: WinMeta[] = DEMO_WINS.map((_, i) => ({
+  id: 'win' + i,
+  // 与旧 3D 的 i===0 / i>=6 规则一致
+  sill: i === 0 ? 1.4 : i >= 6 ? .45 : .9,
+  head: 2.4,
+  bay: i >= 6
+}))
+
+const DEMO_VIEWS: DataViews = {
+  walls: DEMO_WALLS,
+  wallIds: DEMO_WALL_IDS,
+  wins: DEMO_WINS,
+  winIds: DEMO_WIN_IDS,
+  winMeta: DEMO_WIN_META,
+  doors: DEMO_DOORS,
+  slides: DEMO_SLIDES,
+  rooms: DEMO_ROOMS
+}
+
+export let WALLS: Wall[] = DEMO_WALLS
+export let WALL_IDS: string[] = DEMO_WALL_IDS
+export let WINS: Rect[] = DEMO_WINS
+export let WIN_IDS: string[] = DEMO_WIN_IDS
+export let WIN_META: WinMeta[] = DEMO_WIN_META
+export let DOORS: Door[] = DEMO_DOORS
+export let SLIDES: Slide[] = DEMO_SLIDES
+export let ROOMS: RoomDef[] = DEMO_ROOMS
+
+/** Incremented whenever the active structural views change; 3D sync keys off it. */
+export let LEVEL_REVISION = 0
+
+export function setDataViews(v: DataViews){
+  WALLS = v.walls
+  WALL_IDS = v.wallIds
+  WINS = v.wins
+  WIN_IDS = v.winIds
+  WIN_META = v.winMeta
+  DOORS = v.doors
+  SLIDES = v.slides
+  ROOMS = v.rooms
+  LEVEL_REVISION++
+}
+
+export function resetDataViewsToDemo(){ setDataViews(DEMO_VIEWS) }
+export function demoDataViews(): DataViews { return DEMO_VIEWS }
+
+export const DEMO_ROOM_DEFS: RoomDef[] = DEMO_ROOMS
+export const DEMO_DOOR_DEFS: Door[] = DEMO_DOORS
+export const DEMO_SLIDE_DEFS: Slide[] = DEMO_SLIDES
+export const DEMO_WALL_RECTS: Wall[] = DEMO_WALLS
+export const DEMO_WINDOW_RECTS: Rect[] = DEMO_WINS
+
 export const MATS: Record<string, MatDef> = {
   wood:    {name:'橡木地板', price:320, sw:'#d8b88a'},
   walnut:  {name:'胡桃木地板', price:380, sw:'#9b7250'},
@@ -114,7 +187,59 @@ export const LIB: LibCategory[] = [
     ['desk','长书桌',1600,700,'#d8c2a2'],['officechair','办公椅',620,620,'#4a4f55'],['bookshelf','大书架',1600,350,'#e2cfb4'],
     ['piano','立式钢琴',1500,600,'#1f1d1b'],['treadmill','跑步机',800,1800,'#3a3a3c'],['armchair','阅读椅',750,800,'#c9a98a']]},
 ];
-export const typeColor = (t: string): string => { for (const c of LIB) for (const i of c.items) if (i[0]===t) return i[4]; return '#eee'; };
+/* Desktop-only additions: 48 furniture items + a staircase for multi-floor.
+ * Web/Parity keeps using LIB (60) so the untouched reference stays exact. */
+export const DESKTOP_LIB: LibCategory[] = [
+  {cat:'卧室', items:[
+    ['bunkbed','上下铺',1000,2000,'#e8d5b5'],['sofabed','沙发床',1900,900,'#c3cbd6'],['tatami','榻榻米',2000,1500,'#e7dccd'],
+    ['bedbench','床尾凳',1200,450,'#e2cfb4'],['chest','五斗柜',800,450,'#efe6d8'],['mirror','穿衣镜',500,350,'#e6ebee'],
+    ['clothesrack','落地衣架',1000,450,'#b9b3a8'],['changingtable','婴儿护理台',900,600,'#efe3d0']]},
+  {cat:'客厅', items:[
+    ['chaise','贵妃榻',1600,700,'#c9a98a'],['screen','屏风',1600,400,'#d8c2a2'],['fireplace','壁炉',1200,400,'#cfc6b8'],
+    ['pouf','坐墩',500,500,'#e0b98f'],['laddershelf','梯形置物架',800,350,'#e2cfb4'],['aquarium','鱼缸',1200,450,'#cfe3ea'],
+    ['grandfatherclock','落地钟',500,350,'#6b5d4c'],['magazinerack','杂志架',400,300,'#d9c3a3']]},
+  {cat:'餐厨', items:[
+    ['winecab','酒柜',1000,400,'#efe6d8'],['wallcab','吊柜',1000,350,'#e9e5de'],['coffeemachine','咖啡机',350,450,'#c9ced3'],
+    ['banquette','卡座',1600,600,'#c9a98a'],['cart','备餐车',800,450,'#e2cfb4'],['highchair','儿童餐椅',550,550,'#efe3d0'],
+    ['kitchenshelf','厨房置物架',800,300,'#d9c3a3'],['potrack','锅具挂架',1000,400,'#3a3a3c']]},
+  {cat:'卫浴', items:[
+    ['mirrorcab','镜柜',800,150,'#eef1f3'],['towelrack','毛巾架',600,120,'#dfe4e8'],['showerbench','浴室凳',500,350,'#e7dccd'],
+    ['squattoilet','蹲便器',600,500,'#ffffff'],['urinal','小便器',350,400,'#fbfbf9'],['mopsink','拖把池',500,450,'#e1e6ea'],
+    ['bathheater','浴霸',300,300,'#f6f7f8'],['bathshelf','浴室置物架',400,150,'#eef1f3']]},
+  {cat:'家电', items:[
+    ['microwave','微波炉',500,400,'#c9ced3'],['oven','嵌入式烤箱',600,600,'#2f2f2f'],['hood','抽油烟机',900,500,'#cfd2d4'],
+    ['ricecooker','电饭煲',350,300,'#f4f4f2'],['waterdispenser','饮水机',350,350,'#e6ebee'],['dehumidifier','除湿机',350,300,'#f4f4f2'],
+    ['fan','落地扇',450,450,'#e6ebee'],['robotvacuum','扫地机器人',350,350,'#3a3a3c']]},
+  {cat:'书房 · 休闲', items:[
+    ['filecab','文件柜',900,450,'#c9ced3'],['printer','打印机',500,450,'#e6ebee'],['gamingchair','电竞椅',700,700,'#4a4f55'],
+    ['easel','画架',600,500,'#d9c3a3'],['yogamat','瑜伽垫',1800,600,'#c9a98a'],['dumbbellrack','哑铃架',1000,500,'#3a3a3c'],
+    ['pooltable','台球桌',2400,1300,'#2f5d62'],['digitalpiano','数码钢琴',1300,400,'#1f1d1b']]}
+];
+
+export const ALL_LIB: LibCategory[] = LIB
+  .map(c => {
+    const extra = DESKTOP_LIB.find(d => d.cat === c.cat);
+    return extra ? { cat: c.cat, items: c.items.concat(extra.items) } : c;
+  })
+  .concat(DESKTOP_LIB.filter(d => !LIB.some(c => c.cat === d.cat)));
+
+/** Architecture palette definitions used by the desktop left sidebar. */
+export const ARCH_LIB: { key: string; zh: string; en: string; hintZh: string; hintEn: string }[] = [
+  { key: 'wall-ext', zh: '外墙', en: 'Exterior wall', hintZh: '240 mm', hintEn: '240 mm' },
+  { key: 'wall-bearing', zh: '承重墙', en: 'Load-bearing', hintZh: '240 mm', hintEn: '240 mm' },
+  { key: 'wall-partition', zh: '隔墙', en: 'Partition', hintZh: '120 mm', hintEn: '120 mm' },
+  { key: 'wall-low', zh: '矮墙', en: 'Half wall', hintZh: '1000 mm', hintEn: '1000 mm' },
+  { key: 'room', zh: '房间', en: 'Room', hintZh: '拖矩形', hintEn: 'drag rect' },
+  { key: 'door', zh: '门', en: 'Door', hintZh: '点击墙', hintEn: 'click wall' },
+  { key: 'window', zh: '窗户', en: 'Window', hintZh: '点击墙', hintEn: 'click wall' },
+  { key: 'slide', zh: '推拉门', en: 'Slider', hintZh: '点击墙', hintEn: 'click wall' },
+  { key: 'arch', zh: '拱廊', en: 'Archway', hintZh: '点击墙', hintEn: 'click wall' },
+  { key: 'stairs', zh: '楼梯', en: 'Staircase', hintZh: '点击放置', hintEn: 'click to place' },
+  { key: 'column', zh: '柱子', en: 'Column', hintZh: '点击放置', hintEn: 'click to place' },
+  { key: 'hole', zh: '楼板洞', en: 'Floor hole', hintZh: '拖矩形', hintEn: 'drag rect' }
+];
+
+export const typeColor = (t: string): string => { for (const c of ALL_LIB) for (const i of c.items) if (i[0]===t) return i[4]; return '#eee'; };
 
 let _n = 1;
 export const uid = (): string => 'f' + Date.now().toString(36) + (_n++);

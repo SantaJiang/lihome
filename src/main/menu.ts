@@ -60,13 +60,20 @@ export function buildMenu(win: BrowserWindow, lang: Lang){
     {
       label: s.file.menu,
       submenu: [
-        { label: s.file.open, accelerator: 'CmdOrCtrl+O', click: () => send(win, 'file.open') },
-        { label: s.file.save, accelerator: 'CmdOrCtrl+S', click: () => send(win, 'file.save') },
+        { label: s.file.newProject, accelerator: 'CmdOrCtrl+N', click: () => send(win, 'file.newProject') },
+        { label: s.file.gallery, accelerator: 'CmdOrCtrl+O', click: () => send(win, 'file.gallery') },
+        { label: s.file.closeProject, accelerator: 'CmdOrCtrl+W', click: () => send(win, 'file.closeProject') },
+        { label: s.file.saveNow, accelerator: 'CmdOrCtrl+S', click: () => send(win, 'file.saveNow') },
+        { type: 'separator' },
+        { label: s.file.open, accelerator: 'CmdOrCtrl+Shift+O', click: () => send(win, 'file.open') },
+        { label: s.file.save, accelerator: 'CmdOrCtrl+Shift+S', click: () => send(win, 'file.save') },
+        { label: s.file.importProject, click: () => send(win, 'file.importProject') },
+        { label: s.file.exportProject, click: () => send(win, 'file.exportProject') },
         { label: s.file.exportPng, click: () => send(win, 'file.exportPng') },
         { type: 'separator' },
         { label: s.file.reset, click: () => send(win, 'file.reset') },
         { type: 'separator' },
-        isMac ? { role: 'close' } : { role: 'quit', label: s.file.quit }
+        { role: 'quit', label: s.file.quit }
       ]
     },
     {

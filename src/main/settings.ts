@@ -5,9 +5,11 @@ import type { Lang } from '../shared/types'
 
 interface Settings {
   language: Lang
+  lastProjectId: string | null
+  migratedLocalStorage: boolean
 }
 
-const DEFAULTS: Settings = { language: 'zh' }
+const DEFAULTS: Settings = { language: 'zh', lastProjectId: null, migratedLocalStorage: false }
 let cached: Settings | null = null
 
 const file = () => join(app.getPath('userData'), 'settings.json')
@@ -30,6 +32,24 @@ export function getLanguage(): Lang {
 
 export function setLanguage(lang: Lang){
   cached = { ...readSettings(), language: lang }
+  try { writeFileSync(file(), JSON.stringify(cached, null, 2), 'utf8') } catch {}
+}
+
+export function getLastProjectId(): string | null {
+  return readSettings().lastProjectId ?? null
+}
+
+export function setLastProjectId(id: string | null){
+  cached = { ...readSettings(), lastProjectId: id }
+  try { writeFileSync(file(), JSON.stringify(cached, null, 2), 'utf8') } catch {}
+}
+
+export function getMigratedLocalStorage(): boolean {
+  return !!readSettings().migratedLocalStorage
+}
+
+export function setMigratedLocalStorage(v: boolean){
+  cached = { ...readSettings(), migratedLocalStorage: v }
   try { writeFileSync(file(), JSON.stringify(cached, null, 2), 'utf8') } catch {}
 }
 

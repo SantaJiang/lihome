@@ -1,0 +1,371 @@
+import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const root = process.cwd()
+
+async function launch(dir: string): Promise<{ app: ElectronApplication; page: Page; errors: string[] }> {
+  const app = await electron.launch({
+    args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'],
+    cwd: root,
+    env: { ...process.env, FLOORCRAFT_USER_DATA: dir }
+  })
+  const page = await app.firstWindow()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
+  await page.waitForSelector('#pj, #pjChrome')
+  return { app, page, errors }
+}
+
+async function createBlank(page: Page){
+  await page.locator('.pj-template[data-template="blank"]').click()
+  await page.waitForSelector('#pjNameInput')
+  await page.locator('#pjConfirm').click()
+  await page.waitForSelector('#pjChrome')
+  await page.waitForTimeout(500)
+}
+
+function mapper(box: { x: number; y: number; width: number; height: number }){
+  const bounds = { x: -4000, y: -3000, w: 8000, h: 6000 }
+  const scale = Math.min(box.width / bounds.w, box.height / bounds.h)
+  const ox = box.x + (box.width - bounds.w * scale) / 2
+  const oy = box.y + (box.height - bounds.h * scale) / 2
+  return (x: number, y: number) => ({ x: ox + (x - bounds.x) * scale, y: oy + (y - bounds.y) * scale })
+}
+
+const wallIds = (page: Page) => page.evaluate(() =>
+  new Set([...document.querySelectorAll('#gWalls .wall')].map((e) => (e as HTMLElement).dataset.wall)).size)
+
+async function dragPlan(page: Page, map: ReturnType<typeof mapper>, a: [number, number], b: [number, number]){
+  const p = map(...a), q = map(...b)
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  await page.mouse.move(q.x, q.y, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(250)
+}
+
+test('blank project: draw walls, auto rooms, place a door, change height, persist', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-editor-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+
+    expect(await wallIds(ctx.page)).toBe(4)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+
+    // place a door on the top wall's left half
+    await ctx.page.locator('#arch-door').click()
+    const doorPt = map(-1500, -2000)
+    await ctx.page.mouse.click(doorPt.x, doorPt.y)
+    await ctx.page.waitForTimeout(500)
+    expect(await ctx.page.locator('#gOpen [data-opening]').count()).toBe(1)
+
+    // select a solid part of the top wall and change its height
+    await ctx.page.locator('[data-tool="select"]').click()
+    const wallPt = map(-2500, -2000)
+    await ctx.page.mouse.click(wallPt.x, wallPt.y)
+    await ctx.page.waitForTimeout(300)
+    expect(await ctx.page.locator('#wHeight').count()).toBe(1)
+    await ctx.page.locator('#wHeight').fill('2400')
+    await ctx.page.locator('#wHeight').blur()
+    await ctx.page.waitForTimeout(500)
+    expect(await ctx.page.locator('#wHeight').inputValue()).toBe('2400')
+
+    // 3D renders without errors
+    await ctx.page.keyboard.press('t')
+    await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 15_000 })
+    await ctx.page.waitForTimeout(2500)
+    expect(await ctx.page.evaluate(() => document.body.classList.contains('m3d'))).toBe(true)
+    await ctx.page.keyboard.press('t')
+    await ctx.page.waitForTimeout(1500)
+
+    // close to gallery, thumbnail + persisted document
+    await ctx.page.locator('#pjBack').click()
+    await ctx.page.waitForSelector('.pj-card')
+    await ctx.page.waitForTimeout(600)
+    const projectsDir = join(dir, 'projects')
+    const ids = readdirSync(projectsDir).filter((n) => !n.startsWith('.'))
+    expect(ids.length).toBe(1)
+    expect(existsSync(join(projectsDir, ids[0], 'thumb.png'))).toBe(true)
+
+    // reopen from the card
+    await ctx.page.locator('.pj-card').first().click()
+    await ctx.page.waitForSelector('#pjChrome')
+    await ctx.page.waitForTimeout(600)
+    expect(await wallIds(ctx.page)).toBe(4)
+    expect(await ctx.page.locator('#gOpen [data-opening]').count()).toBe(1)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+async function launchSample(){
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-sample-'))
+  const app = await electron.launch({
+    args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'],
+    cwd: root,
+    env: { ...process.env, FLOORCRAFT_USER_DATA: dir, FLOORCRAFT_E2E: 'editor' }
+  })
+  const page = await app.firstWindow()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
+  await page.waitForSelector('#gRooms .room')
+  await page.waitForTimeout(500)
+  return { app, page, errors, dir }
+}
+
+test('blank project shows onboarding and can generate a starter shell', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-onboard-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    expect(await ctx.page.locator('#onboard').count()).toBe(1)
+    await ctx.page.locator('#onboardRect').click()
+    await ctx.page.waitForTimeout(1200)
+    expect(await wallIds(ctx.page)).toBe(4)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+    expect(await ctx.page.locator('#onboard').count()).toBe(0)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the sample template converts to an editable shell on first structural edit', async () => {
+  const ctx = await launchSample()
+  try {
+    ctx.page.on('dialog', (d) => void d.accept())
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const bounds = { x: -1850, y: -1750, w: 15600, h: 14100 }
+    const scale = Math.min(box.width / bounds.w, box.height / bounds.h)
+    const ox = box.x + (box.width - bounds.w * scale) / 2
+    const oy = box.y + (box.height - bounds.h * scale) / 2
+    const map = (x: number, y: number) => ({ x: ox + (x - bounds.x) * scale, y: oy + (y - bounds.y) * scale })
+    await ctx.page.locator('[data-libtab="arch"]').click()
+    await ctx.page.locator('#arch-wall-ext').click()
+    const a = map(5200, 5600), b = map(6800, 5600)
+    await ctx.page.mouse.move(a.x, a.y)
+    await ctx.page.mouse.down()
+    await ctx.page.mouse.move(b.x, b.y, { steps: 8 })
+    await ctx.page.mouse.up()
+    await ctx.page.waitForTimeout(1200)
+    expect(await wallIds(ctx.page)).toBeGreaterThan(4)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBeGreaterThan(0)
+    expect(await ctx.page.locator('#gOpen [data-opening]').count()).toBeGreaterThan(0)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir, { recursive: true, force: true })
+  }
+})
+
+test('multiple floors keep independent walls and persist the active floor', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-floors-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    expect(await wallIds(ctx.page)).toBe(4)
+
+    await ctx.page.locator('#floorAdd').click()
+    await ctx.page.waitForTimeout(500)
+    expect(await ctx.page.locator('.floor-tab').count()).toBe(2)
+    expect(await ctx.page.locator('.floor-tab.on').textContent()).toContain('2F')
+    expect(await wallIds(ctx.page)).toBe(0)
+
+    await ctx.page.locator('.floor-tab').first().click()
+    await ctx.page.waitForTimeout(500)
+    expect(await wallIds(ctx.page)).toBe(4)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+
+    await ctx.page.locator('.floor-tab').nth(1).click()
+    await ctx.page.waitForTimeout(400)
+    expect(await wallIds(ctx.page)).toBe(0)
+
+    await ctx.page.locator('#pjBack').click()
+    await ctx.page.waitForSelector('.pj-card')
+    await ctx.page.waitForTimeout(600)
+    await ctx.page.locator('.pj-card').first().click()
+    await ctx.page.waitForSelector('#pjChrome')
+    await ctx.page.waitForTimeout(600)
+    expect(await ctx.page.locator('.floor-tab').count()).toBe(2)
+    expect(await ctx.page.locator('.floor-tab.on').textContent()).toContain('2F')
+    await ctx.page.locator('.floor-tab').first().click()
+    await ctx.page.waitForTimeout(500)
+    expect(await wallIds(ctx.page)).toBe(4)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('wall endpoint and body dragging work', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-drag-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+
+    await ctx.page.locator('[data-tool="select"]').click()
+    const top = map(-2000, -2000)
+    await ctx.page.mouse.click(top.x, top.y)
+    await ctx.page.waitForTimeout(300)
+    const lenBefore = Number((await ctx.page.locator('#panel .form input[disabled]').first().inputValue()).replace(/[^\d.-]/g, ''))
+    const handle = await ctx.page.locator('[data-handle="wall-a"]').first().boundingBox()
+    if (!handle) throw new Error('no endpoint handle')
+    const dest = map(-2400, -2000)
+    await ctx.page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+    await ctx.page.mouse.down()
+    await ctx.page.mouse.move(dest.x, dest.y, { steps: 10 })
+    await ctx.page.mouse.up()
+    await ctx.page.waitForTimeout(600)
+    const lenAfter = Number((await ctx.page.locator('#panel .form input[disabled]').first().inputValue()).replace(/[^\d.-]/g, ''))
+    expect(Math.abs(lenAfter - lenBefore)).toBeGreaterThan(300)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+
+    const roomBefore = await ctx.page.locator('#gRooms .room').first().getAttribute('points')
+    const right = map(3000, 0)
+    await ctx.page.mouse.click(right.x, right.y)
+    await ctx.page.waitForTimeout(250)
+    // Body drag: grab the selected wall along its length, away from the midpoint handle.
+    await ctx.page.mouse.move(right.x, right.y + 60)
+    await ctx.page.mouse.down()
+    await ctx.page.mouse.move(right.x + 40, right.y + 60, { steps: 8 })
+    await ctx.page.mouse.up()
+    await ctx.page.waitForTimeout(600)
+    const roomAfter = await ctx.page.locator('#gRooms .room').first().getAttribute('points')
+    expect(roomAfter).not.toBe(roomBefore)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('stairs cut the floor above and the all-floor 3D view works', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-allfloors-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+
+    await ctx.page.locator('#floorAdd').click()
+    await ctx.page.waitForTimeout(400)
+    expect(await ctx.page.locator('.floor-tab.on').textContent()).toContain('2F')
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+
+    await ctx.page.locator('.floor-tab').first().click()
+    await ctx.page.waitForTimeout(500)
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+
+    // place a staircase on 1F
+    await ctx.page.locator('[data-libtab="arch"]').click()
+    await ctx.page.locator('#arch-stairs').click()
+    await ctx.page.waitForTimeout(300)
+    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(1)
+
+    // 2F now shows the derived stairwell opening
+    await ctx.page.locator('.floor-tab').nth(1).click()
+    await ctx.page.waitForTimeout(600)
+    expect(await ctx.page.locator('#gRooms rect[stroke-dasharray]').count()).toBeGreaterThan(0)
+
+    await ctx.page.keyboard.press('t')
+    await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 20_000 })
+    await ctx.page.waitForTimeout(2200)
+    await ctx.page.locator('#allFloorsBtn').click()
+    await ctx.page.waitForTimeout(1800)
+    expect(await ctx.page.locator('#allFloorsBtn').evaluate((el) => el.classList.contains('on'))).toBe(true)
+    expect(ctx.errors).toEqual([])
+    await ctx.page.keyboard.press('t')
+    await ctx.page.waitForTimeout(2600)
+    expect(await ctx.page.evaluate(() => document.body.classList.contains('m3d'))).toBe(false)
+    expect(await ctx.page.locator('#allFloorsBtn').evaluate((el) => el.classList.contains('on'))).toBe(false)
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('diagonal walls and the arc midpoint handle work', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-arc-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+
+    // Free-angle diagonal wall
+    await ctx.page.locator('#dwOrtho').uncheck()
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -1000])
+    expect(await wallIds(ctx.page)).toBe(1)
+
+    // Close the rest of the shell with orthogonal walls
+    await ctx.page.locator('#dwOrtho').check()
+    await dragPlan(ctx.page, map, [3000, -1000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    expect(await wallIds(ctx.page)).toBe(4)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+
+    // select the horizontal bottom wall and bow it via the midpoint handle
+    await ctx.page.locator('[data-tool="select"]').click()
+    const p = map(0, 2000)
+    await ctx.page.mouse.click(p.x, p.y)
+    await ctx.page.waitForTimeout(300)
+    const handle = await ctx.page.locator('[data-handle="wall-mid"]').first().boundingBox()
+    if (!handle) throw new Error('no midpoint handle')
+    const q = map(0, 2500)
+    await ctx.page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+    await ctx.page.mouse.down()
+    await ctx.page.mouse.move(q.x, q.y, { steps: 10 })
+    await ctx.page.mouse.up()
+    await ctx.page.waitForTimeout(600)
+    expect(await ctx.page.locator('#wSag').count()).toBe(1)
+    expect(Math.abs(Number(await ctx.page.locator('#wSag').inputValue()))).toBeGreaterThan(300)
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

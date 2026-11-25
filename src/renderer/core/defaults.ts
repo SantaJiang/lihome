@@ -1,5 +1,5 @@
-import { F, ROOMS } from './data'
-import type { Furniture, PlanState, RoomState } from './types'
+import { DEMO_ROOM_DEFS, F } from './data'
+import type { Furniture, PlanState, RoomDef, RoomState } from './types'
 
 export function defaultFurniture(): Furniture[] { return [
   // 主卧
@@ -34,19 +34,53 @@ export function defaultFurniture(): Furniture[] { return [
   F('armchair','休闲椅',11180,8880,750,750,180,'#d6b99a'), F('plant','绿植',11550,10250,500,500),
 ];}
 
+function roomsFromDefs(defs: RoomDef[]): Record<string, RoomState> {
+  const rooms: Record<string, RoomState> = {}
+  for (const r of defs) rooms[r.id] = { name: r.name, mat: r.mat }
+  return rooms
+}
+
 export function defaultState(): PlanState {
-  const rooms: Record<string, RoomState> = {}; ROOMS.forEach(r => rooms[r.id] = {name:r.name, mat:r.mat});
-  return {furniture:defaultFurniture(), rooms, demolished:[], measures:[]};
+  return { furniture: defaultFurniture(), rooms: roomsFromDefs(DEMO_ROOM_DEFS), demolished: [], measures: [] }
+}
+
+export function emptyState(defs: RoomDef[] = []): PlanState {
+  return { furniture: [], rooms: roomsFromDefs(defs), demolished: [], measures: [] }
+}
+
+/** Reset the active floor's layout while keeping its structural shell. */
+export function resetStateForShell(template: 'demo' | 'custom', defs: RoomDef[]): PlanState {
+  return template === 'demo' ? defaultState() : emptyState(defs)
 }
 
 export const STORE = 'huxing-design-v1';
+
 export function loadState(): PlanState | null {
-  try { const raw = localStorage.getItem(STORE); if (!raw) return null; const s = JSON.parse(raw); if (s && Array.isArray(s.furniture)) return fixState(s); } catch(e) {}
-  return null;
+  try {
+    const raw = localStorage.getItem(STORE)
+    if (!raw) return null
+    const s = JSON.parse(raw)
+    if (s && Array.isArray(s.furniture)) return fixState(s, DEMO_ROOM_DEFS)
+  } catch (e) {}
+  return null
 }
-export function fixState(s: any): PlanState {
-  const d = defaultState();
-  s.rooms = Object.assign(d.rooms, s.rooms || {});
-  s.demolished = s.demolished || []; s.measures = s.measures || [];
-  return s;
+
+export function fixState(s: any, roomDefs: RoomDef[] = DEMO_ROOM_DEFS): PlanState {
+  const rooms = roomsFromDefs(roomDefs)
+  const src = s && typeof s.rooms === 'object' ? s.rooms : {}
+  // Only keep states for rooms that exist in the active shell (prevents
+  // phantom demo rooms leaking into custom floors).
+  for (const def of roomDefs) {
+    const st = src[def.id]
+    if (!st) continue
+    if (typeof st.name === 'string' && st.name.trim()) rooms[def.id].name = st.name
+    if (typeof st.mat === 'string' && st.mat) rooms[def.id].mat = st.mat
+  }
+  const list = Array.isArray(s?.furniture) ? s.furniture : []
+  return {
+    furniture: list.filter((f: any) => f && typeof f.id === 'string' && typeof f.type === 'string'),
+    rooms,
+    demolished: Array.isArray(s?.demolished) ? s.demolished.filter((x: unknown) => typeof x === 'string') : [],
+    measures: Array.isArray(s?.measures) ? s.measures.filter((m: any) => m && m.a && m.b) : []
+  }
 }

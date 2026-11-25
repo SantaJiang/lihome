@@ -2,7 +2,21 @@ import type { Lang } from './types'
 
 interface MenuStrings {
   appName: string
-  file: { menu: string; open: string; save: string; exportPng: string; reset: string; close: string; quit: string }
+  file: {
+    menu: string
+    open: string
+    save: string
+    exportPng: string
+    reset: string
+    close: string
+    quit: string
+    newProject: string
+    gallery: string
+    closeProject: string
+    saveNow: string
+    importProject: string
+    exportProject: string
+  }
   edit: {
     menu: string
     undo: string
@@ -54,7 +68,13 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       exportPng: '导出图片…',
       reset: '重置为默认方案',
       close: '关闭窗口',
-      quit: '退出 Floor Plan Designer'
+      quit: '退出 Floor Plan Designer',
+      newProject: '新建项目',
+      gallery: '项目库…',
+      closeProject: '关闭项目',
+      saveNow: '立即保存',
+      importProject: '导入方案文件…',
+      exportProject: '导出项目文件…'
     },
     edit: {
       menu: '编辑',
@@ -106,7 +126,13 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       exportPng: '匯出圖片…',
       reset: '重設為預設方案',
       close: '關閉視窗',
-      quit: '結束 Floor Plan Designer'
+      quit: '結束 Floor Plan Designer',
+      newProject: '新增專案',
+      gallery: '專案庫…',
+      closeProject: '關閉專案',
+      saveNow: '立即儲存',
+      importProject: '匯入方案檔案…',
+      exportProject: '匯出專案檔案…'
     },
     edit: {
       menu: '編輯',
@@ -157,7 +183,13 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       exportPng: 'Export Image…',
       reset: 'Reset to Default Plan',
       close: 'Close Window',
-      quit: 'Quit Floor Plan Designer'
+      quit: 'Quit Floor Plan Designer',
+      newProject: 'New Project',
+      gallery: 'Project Library…',
+      closeProject: 'Close Project',
+      saveNow: 'Save Now',
+      importProject: 'Import Plan File…',
+      exportProject: 'Export Project File…'
     },
     edit: {
       menu: 'Edit',

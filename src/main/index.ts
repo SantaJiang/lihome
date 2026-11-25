@@ -14,6 +14,7 @@ import type { Lang, SaveKind } from '../shared/types'
 import { openPlanFile, saveFile } from './files'
 import { initLogging, log } from './logging'
 import { buildMenu } from './menu'
+import { initProjectStore, installProjectIpc } from './projects'
 import { getLanguage, getVersion, setLanguage } from './settings'
 import { loadWindowState, trackWindowState } from './window-state'
 
@@ -36,7 +37,24 @@ if (!gotLock) {
   app.quit()
 } else {
   let mainWindow: BrowserWindow | null = null
+  let projectOpen = false
+  let allowClose = false
+  let quitting = false
+  let closeTimer: NodeJS.Timeout | null = null
   const devUrl = process.env.ELECTRON_RENDERER_URL
+
+  function requestClose(){
+    const win = mainWindow
+    if (!win || win.isDestroyed() || closeTimer) return
+    win.webContents.send(IPC.appBeforeClose)
+    closeTimer = setTimeout(() => {
+      closeTimer = null
+      allowClose = true
+      log.warn('close-flush-timeout')
+      if (quitting) app.quit()
+      else if (!win.isDestroyed()) win.close()
+    }, 2000)
+  }
 
   app.on('second-instance', () => {
     if (!mainWindow) return
@@ -48,6 +66,8 @@ if (!gotLock) {
     registerProtocol()
     installSecurity()
     installIpc()
+    await initProjectStore()
+    installProjectIpc(trusted)
 
     app.setAboutPanelOptions({
       applicationName: 'Floor Plan Designer',
@@ -64,6 +84,13 @@ if (!gotLock) {
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
+  })
+
+  app.on('before-quit', (e) => {
+    if (!projectOpen || allowClose) return
+    e.preventDefault()
+    quitting = true
+    requestClose()
   })
 
   function createWindow(){
@@ -91,12 +118,23 @@ if (!gotLock) {
     })
 
     mainWindow = win
+    projectOpen = false
+    allowClose = false
     trackWindowState(win)
     if (state.maximized) win.maximize()
     buildMenu(win, getLanguage())
 
+    win.on('close', (e) => {
+      if (allowClose || !projectOpen || win.isDestroyed()) return
+      e.preventDefault()
+      requestClose()
+    })
     win.once('ready-to-show', () => win.show())
-    win.on('closed', () => { if (mainWindow === win) mainWindow = null })
+    win.on('closed', () => {
+      if (mainWindow === win) mainWindow = null
+      projectOpen = false
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = null }
+    })
     win.webContents.on('render-process-gone', (_e, details) => {
       log.error('render-process-gone', details)
       void dialog.showMessageBox(win, {
@@ -114,8 +152,11 @@ if (!gotLock) {
       log.error('did-fail-load', code, description, url)
     })
 
-    if (devUrl) void win.loadURL(devUrl)
-    else void win.loadURL('app://floorcraft/index.html')
+    const e2e = process.env.FLOORCRAFT_E2E === 'editor' ? 'e2e=editor' : ''
+    const url = devUrl
+      ? devUrl + (e2e ? (devUrl.includes('?') ? '&' : '?') + e2e : '')
+      : 'app://floorcraft/index.html' + (e2e ? '?' + e2e : '')
+    void win.loadURL(url)
   }
 
   function registerProtocol(){
@@ -206,6 +247,25 @@ if (!gotLock) {
     ipcMain.on(IPC.rendererError, (event, info: unknown) => {
       if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return
       log.error('renderer-error', info)
+    })
+
+    ipcMain.on(IPC.appProjectState, (event, open: unknown) => {
+      if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return
+      projectOpen = !!open
+    })
+
+    ipcMain.on(IPC.appCloseHandled, (event, stayOpen: unknown) => {
+      if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return
+      if (closeTimer) { clearTimeout(closeTimer); closeTimer = null }
+      if (stayOpen) return
+      allowClose = true
+      if (quitting) app.quit()
+      else if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close()
+    })
+
+    ipcMain.on(IPC.appCloseWindow, (event) => {
+      if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return
+      mainWindow?.close()
     })
   }
 
