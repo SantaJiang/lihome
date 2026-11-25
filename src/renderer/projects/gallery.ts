@@ -139,7 +139,6 @@ export class Gallery {
       <div class="pj-main">
         ${this.projects.length === 0 ? this.hero() : this.grid(list)}
       </div>
-      <div class="pj-foot">${esc(tr('项目保存在本机应用数据目录中；可通过“导入 / 导出方案文件”备份。', 'Projects are stored in the app data folder. Use Import / Export to back up a plan.'))}</div>
       <div class="pj-modal ${this.modal ? 'show' : ''}" id="pjModal">${this.modalHTML()}</div>`
     this.bind()
     void this.hydrateThumbs(token)
@@ -149,17 +148,14 @@ export class Gallery {
     return `
       <div class="pj-hero">
         <h1>${esc(tr('欢迎使用 Floor Plan Designer', 'Welcome to Floor Plan Designer'))}</h1>
-        <p>${esc(tr('从空白户型开始画墙，或打开示例户型快速体验。', 'Start from a blank plan, or open the sample apartment.'))}</p>
         <div class="pj-templates">
           <button class="pj-template" data-template="blank">
             <span class="pj-ico">◫</span>
             <b>${esc(tr('空白户型', 'Blank plan'))}</b>
-            <small>${esc(tr('从画墙、开门窗开始，支持斜墙、弧墙和多层。', 'Draw walls, doors and windows. Diagonal, curved and multi-floor are supported.'))}</small>
           </button>
           <button class="pj-template" data-template="sample">
             <span class="pj-ico">⌂</span>
             <b>${esc(tr('示例户型', 'Sample plan'))}</b>
-            <small>${esc(tr('三室两厅两卫，含完整家具布置。', 'A furnished 3-bedroom apartment.'))}</small>
           </button>
         </div>
         <p style="margin-top:22px"><button class="btn" id="pjImport">${esc(tr('导入方案文件…', 'Import plan file…'))}</button></p>
@@ -204,8 +200,8 @@ export class Gallery {
           <input type="text" id="pjNameInput" maxlength="80" value="${esc(tr('未命名户型', 'Untitled plan'))}">
         </label>
         <div class="pj-tpl-row">
-          <button class="pj-tpl ${this.modal.template === 'blank' ? 'on' : ''}" data-template="blank"><b>${esc(tr('空白户型', 'Blank plan'))}</b><small>${esc(tr('从画墙开始', 'Start from walls'))}</small></button>
-          <button class="pj-tpl ${this.modal.template === 'sample' ? 'on' : ''}" data-template="sample"><b>${esc(tr('示例户型', 'Sample plan'))}</b><small>${esc(tr('三室两厅', '3-bedroom'))}</small></button>
+          <button class="pj-tpl ${this.modal.template === 'blank' ? 'on' : ''}" data-template="blank"><b>${esc(tr('空白户型', 'Blank plan'))}</b></button>
+          <button class="pj-tpl ${this.modal.template === 'sample' ? 'on' : ''}" data-template="sample"><b>${esc(tr('示例户型', 'Sample plan'))}</b></button>
         </div>
         <div class="pj-actions"><button class="btn" id="pjCancel">${esc(tr('取消', 'Cancel'))}</button><button class="btn primary" id="pjConfirm">${esc(tr('创建', 'Create'))}</button></div>
       </div>`
@@ -293,22 +289,20 @@ export class Gallery {
     } else if (m.kind === 'rename'){
       const name = (input?.value || '').trim()
       if (name){
-        const meta = await window.desktop!.projects.rename(m.id, name)
-        if (meta) toast(tr('已重命名', 'Renamed'))
+        await window.desktop!.projects.rename(m.id, name)
       }
       this.modal = null
       await this.refresh()
     } else {
       const ok = await window.desktop!.projects.remove(m.id)
-      toast(ok ? tr('已删除项目', 'Project deleted') : tr('删除失败', 'Could not delete'))
+      if (!ok) toast(tr('删除失败', 'Could not delete'))
       this.modal = null
       await this.refresh()
     }
   }
 
   private async duplicate(id: string){
-    const meta = await window.desktop!.projects.duplicate(id)
-    if (meta) toast(tr('已创建副本', 'Duplicated'))
+    await window.desktop!.projects.duplicate(id)
     await this.refresh()
   }
 
@@ -320,8 +314,7 @@ export class Gallery {
       const bytes = new TextEncoder().encode(JSON.stringify(file, null, 2))
       const name = `${doc.meta.name || 'floor-plan'}.json`
       const res = await window.desktop!.saveFile(name, bytes, 'json')
-      if (res.saved) toast(tr('已导出', 'Exported'))
-      else if (res.error) toast(tr('导出失败', 'Export failed'))
+      if (!res.saved && res.error) toast(tr('导出失败', 'Export failed'))
     } catch {
       toast(tr('导出失败', 'Export failed'))
     }

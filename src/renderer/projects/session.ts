@@ -208,8 +208,7 @@ export async function exportProjectFile(){
     const file = projectFileOf(current)
     const bytes = new TextEncoder().encode(JSON.stringify(file, null, 2))
     const res = await desktop().saveFile(`${current.meta.name || 'floor-plan'}.json`, bytes, 'json')
-    if (res.saved) toast(tr('已导出', 'Exported'))
-    else if (res.error) toast(tr('导出失败', 'Export failed'))
+    if (!res.saved && res.error) toast(tr('导出失败', 'Export failed'))
   } catch {
     toast(tr('导出失败', 'Export failed'))
   }

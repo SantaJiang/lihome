@@ -13,13 +13,11 @@ body.pj-mode #pj{display:block}
 .pj-main{max-width:1240px;margin:0 auto;padding:26px 22px 60px}
 .pj-hero{padding:46px 8px 32px;text-align:center}
 .pj-hero h1{margin:0 0 10px;font-size:30px;letter-spacing:.5px}
-.pj-hero p{margin:0 0 26px;color:var(--muted)}
 .pj-templates{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:760px;margin:0 auto}
 .pj-template{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:22px;text-align:left;cursor:pointer;
   transition:transform .15s,border-color .15s,box-shadow .15s}
 .pj-template:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 30px rgba(40,30,20,.10)}
 .pj-template b{display:block;font-size:16px;margin-bottom:6px}
-.pj-template small{color:var(--muted);line-height:1.5}
 .pj-template .pj-ico{font-size:26px;display:block;margin-bottom:12px}
 .pj-section-head{display:flex;align-items:baseline;gap:10px;margin:6px 0 16px}
 .pj-section-head h2{margin:0;font-size:18px}
@@ -37,7 +35,6 @@ body.pj-mode #pj{display:block}
 .pj-card:hover .pj-card-actions,.pj-card:focus-within .pj-card-actions{opacity:1}
 .pj-card-actions .btn{background:rgba(255,253,249,.95);border:1px solid var(--line);padding:3px 7px;font-size:11px}
 .pj-empty{color:var(--muted);text-align:center;padding:60px 20px;border:1px dashed var(--line);border-radius:14px}
-.pj-foot{max-width:1240px;margin:0 auto;padding:0 22px 30px;color:var(--muted);font-size:12px}
 .pj-modal{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(30,25,20,.32)}
 .pj-modal.show{display:flex}
 .pj-dialog{width:min(520px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;
@@ -65,20 +62,6 @@ body.pj-mode #pj{display:block}
 
 /* Structural editor affordances */
 #stage{position:relative}
-#onboard{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:7;pointer-events:none;width:min(720px,calc(100% - 48px))}
-.onboard-card{pointer-events:auto;display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap;
-  background:rgba(255,253,249,.97);border:1px solid var(--line);border-radius:14px;padding:14px 18px;
-  box-shadow:0 14px 38px rgba(40,30,20,.16)}
-.onboard-copy{display:flex;flex-direction:column;gap:3px;min-width:220px;flex:1}
-.onboard-copy b{font-size:15px}
-.onboard-copy span{font-size:12.5px;color:var(--ink);line-height:1.45}
-.onboard-copy small{font-size:11px;color:var(--muted)}
-.onboard-actions{display:flex;gap:8px;flex-wrap:wrap}
-.onboard-actions .btn{border:1px solid var(--line);background:#fff;padding:7px 12px;border-radius:8px}
-.onboard-actions .btn.primary{border-color:var(--accent);background:var(--accent);color:#fff}
-.onboard-actions .btn.primary:hover{background:#9f5530}
-@keyframes onboardPulse{0%,100%{box-shadow:0 0 0 0 rgba(181,101,58,.35)}50%{box-shadow:0 0 0 6px rgba(181,101,58,0)}}
-.arch-item.onboard-pulse{border-color:var(--accent);animation:onboardPulse 1.8s infinite}
 .lib-tabs{display:flex;gap:4px;padding:8px 10px 6px;position:sticky;top:42px;z-index:5;background:var(--panel)}
 .lib-tab{flex:1;border:1px solid var(--line);background:#fff;padding:5px 8px;border-radius:7px;font-size:12px}
 .lib-tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -92,11 +75,8 @@ body.pj-mode #pj{display:block}
 .arch-item b{font-size:11.5px;font-weight:500}
 .arch-item small{font-size:10px;color:var(--muted)}
 .arch-item.on small{color:var(--accent)}
-.arch-guide{margin:4px 10px 10px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
-.arch-guide b{font-size:13px}
-.arch-guide ol{margin:6px 0 9px 17px;padding:0;color:var(--muted);font-size:11.5px;line-height:1.6}
-.arch-guide .btn.primary{border:0;background:var(--accent);color:#fff;padding:6px 10px;border-radius:7px;font-size:12px}
-.arch-tip{margin:4px 12px 10px;color:var(--muted);font-size:11.5px;line-height:1.5}
+.arch-starter{margin:8px 10px 4px;border:0;background:var(--accent);color:#fff;padding:7px 10px;border-radius:7px;font-size:12px;width:calc(100% - 20px)}
+.arch-starter:hover{background:#9f5530}
 #gDims .dim-edit{pointer-events:all;cursor:pointer}
 #gDims .dim-edit:hover{fill:var(--accent)}
 .dim-input{position:fixed;z-index:90;width:88px;transform:translate(-50%,-50%);padding:4px 6px;border:1px solid var(--accent);

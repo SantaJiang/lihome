@@ -230,13 +230,13 @@ export const ARCH_LIB: { key: string; zh: string; en: string; hintZh: string; hi
   { key: 'wall-partition', zh: '隔墙', en: 'Partition', hintZh: '120 mm', hintEn: '120 mm' },
   { key: 'wall-low', zh: '矮墙', en: 'Half wall', hintZh: '1000 mm', hintEn: '1000 mm' },
   { key: 'room', zh: '房间', en: 'Room', hintZh: '拖矩形', hintEn: 'drag rect' },
-  { key: 'door', zh: '门', en: 'Door', hintZh: '点击墙', hintEn: 'click wall' },
-  { key: 'doorway', zh: '门洞（无门）', en: 'Doorway', hintZh: '不装门扇', hintEn: 'no leaf' },
-  { key: 'window', zh: '窗户', en: 'Window', hintZh: '点击墙', hintEn: 'click wall' },
-  { key: 'slide', zh: '推拉门', en: 'Slider', hintZh: '点击墙', hintEn: 'click wall' },
-  { key: 'arch', zh: '拱廊 / 垭口', en: 'Archway', hintZh: '连通空间', hintEn: 'open connection' },
-  { key: 'stairs', zh: '楼梯', en: 'Staircase', hintZh: '点击放置', hintEn: 'click to place' },
-  { key: 'column', zh: '柱子', en: 'Column', hintZh: '点击放置', hintEn: 'click to place' },
+  { key: 'door', zh: '门', en: 'Door', hintZh: '', hintEn: '' },
+  { key: 'doorway', zh: '门洞', en: 'Doorway', hintZh: '无门', hintEn: 'no leaf' },
+  { key: 'window', zh: '窗户', en: 'Window', hintZh: '', hintEn: '' },
+  { key: 'slide', zh: '推拉门', en: 'Slider', hintZh: '', hintEn: '' },
+  { key: 'arch', zh: '拱廊', en: 'Archway', hintZh: '连通', hintEn: 'open' },
+  { key: 'stairs', zh: '楼梯', en: 'Staircase', hintZh: '', hintEn: '' },
+  { key: 'column', zh: '柱子', en: 'Column', hintZh: '', hintEn: '' },
   { key: 'hole', zh: '楼板洞', en: 'Floor hole', hintZh: '拖矩形', hintEn: 'drag rect' }
 ];
 

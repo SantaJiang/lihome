@@ -31,9 +31,19 @@ export function snapMove(f: Furniture, cx: number, cy: number): [number, number]
   if (!ui.layers.wallSnap) return [nx, ny];
   const {hw, hh} = aabb(f), tol = 10/view.s;
   let bx = tol, by = tol;
-  for (const r of snapRects()){
+  const apply = (r: Rect) => {
     if (!(r[3] < cy-hh-tol || r[1] > cy+hh+tol)) for (const ex of [r[0], r[2]]) for (const c of [ex+hw, ex-hw]) if (Math.abs(c-cx) < bx){ bx = Math.abs(c-cx); nx = c; }
     if (!(r[2] < cx-hw-tol || r[0] > cx+hw+tol)) for (const ey of [r[1], r[3]]) for (const c of [ey+hh, ey-hh]) if (Math.abs(c-cy) < by){ by = Math.abs(c-cy); ny = c; }
+  };
+  for (const r of snapRects()) apply(r);
+  // Desktop-only: furniture also snaps to neighbouring furniture (tables/chairs, beds/nightstands).
+  // Gated so the Web/parity build keeps the original wall+grid behaviour.
+  if (typeof window !== 'undefined' && window.desktop){
+    for (const o of state.furniture){
+      if (o.id === f.id) continue;
+      const b = aabb(o);
+      apply([o.cx-b.hw, o.cy-b.hh, o.cx+b.hw, o.cy+b.hh]);
+    }
   }
   return [nx, ny];
 }

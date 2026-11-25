@@ -131,7 +131,6 @@ test('native menu drives language, undo/redo, save and open', async () => {
     await menuItem(ctx.app, ['File', 'Open Plan'])
     await ctx.page.waitForTimeout(800)
     expect(await ctx.page.locator('#gFurn .furn').count()).toBe(47)
-    expect(await ctx.page.locator('#toast').textContent()).toBe('Plan imported')
     expect(ctx.errors).toEqual([])
   } finally {
     await close(ctx)

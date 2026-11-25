@@ -102,9 +102,11 @@ function init(){
   // 在父元素上用捕获阶段监听，赶在 OrbitControls 之前关掉它，避免同时旋转镜头
   let fdrag = null;
   host.addEventListener('pointerdown', e => {
-    if (e.target !== cv || !e.isPrimary || anim || opt.mode !== 'orbit' || ui.sel?.kind !== 'furn') return;
-    const h = pick(e), f = h?.fid === ui.sel.id && getF(h.fid), g = f && groundAt(e.clientX, e.clientY);
-    if (!g) return;
+    if (e.target !== cv || !e.isPrimary || anim || opt.mode !== 'orbit') return;
+    const h = pick(e), f = h?.fid && getF(h.fid), g = f && groundAt(e.clientX, e.clientY);
+    if (!f || !g) return;
+    // Selecting and dragging can be one gesture in 3D (no need to click twice).
+    if (ui.sel?.kind !== 'furn' || ui.sel.id !== f.id) window.select?.({kind:'furn', id:f.id});
     fdrag = {id:f.id, pid:e.pointerId, sx:e.clientX, sy:e.clientY, ox:g.x - f.cx, oy:g.y - f.cy, before:snap(), moved:false};
     orbit.enabled = false; fly = null; cv.setPointerCapture(e.pointerId);
   }, true);
@@ -1664,7 +1666,7 @@ function bindUI(){
   $('#vIso').onclick = () => { if (opt.mode === 'walk') setMode('orbit'); else flyTo(isoWhole()); };
   $('#vTop').onclick = () => { if (opt.mode === 'walk') setMode('orbit'); flyTo(topWhole()); };
   document.querySelectorAll('[data-cut]').forEach(b => b.onclick = () => { if (opt.mode === 'walk') return; opt.cut = +b.dataset.cut; syncCutBtns(); sync(); });
-  document.querySelectorAll('#toggles3d .btn').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#toggles3d .btn[data-t]').forEach(b => b.onclick = () => {
     const k = b.dataset.t; opt[k] = !opt[k]; b.classList.toggle('on', opt[k]);
     if (k === 'furn'){ furnG.visible = opt.furn; if (!opt.furn && ui.sel?.kind === 'furn') window.select(null); }
     if (k === 'labels') showLabels(opt.labels && opt.mode === 'orbit' && !anim);

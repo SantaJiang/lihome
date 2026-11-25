@@ -97,6 +97,26 @@ function defaultsFor(kind: OpeningKind){
   }
 }
 
+/** Slide an opening along its host wall, keeping piers and avoiding other openings. */
+export function moveOpeningTo(shell: ShellDoc, id: string, t: number): boolean {
+  const o = shell.openings.find((x) => x.id === id)
+  if (!o) return false
+  const w = shell.walls.find((x) => x.id === o.wallId)
+  if (!w) return false
+  const len = wallLength(w)
+  const half = o.width / 2 / len
+  const tt = Math.max(half + PIER / len, Math.min(1 - half - PIER / len, t))
+  const n0 = tt - half, n1 = tt + half
+  for (const other of shell.openings){
+    if (other.id === id || other.wallId !== o.wallId) continue
+    const [a, b] = openingRange(w, other)
+    if (n1 > a + 0.0005 && n0 < b - 0.0005) return false
+  }
+  o.t = tt
+  shell.edited = true
+  return true
+}
+
 export function removeOpening(shell: ShellDoc, id: string): boolean {
   const n = shell.openings.length
   shell.openings = shell.openings.filter((o) => o.id !== id)

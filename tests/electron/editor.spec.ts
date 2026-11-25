@@ -87,6 +87,13 @@ test('blank project: draw walls, auto rooms, place a door, change height, persis
     await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 15_000 })
     await ctx.page.waitForTimeout(2500)
     expect(await ctx.page.evaluate(() => document.body.classList.contains('m3d'))).toBe(true)
+    const snapBtn = ctx.page.locator('#snap3dBtn')
+    expect(await snapBtn.count()).toBe(1)
+    expect(await snapBtn.evaluate((el) => el.classList.contains('on'))).toBe(true)
+    await snapBtn.click()
+    expect(await snapBtn.evaluate((el) => el.classList.contains('on'))).toBe(false)
+    await snapBtn.click()
+    expect(await snapBtn.evaluate((el) => el.classList.contains('on'))).toBe(true)
     await ctx.page.keyboard.press('t')
     await ctx.page.waitForTimeout(1500)
 
@@ -176,6 +183,50 @@ test('dimension labels edit wall length and opening tools cancel cleanly', async
   }
 })
 
+test('placed openings can be re-selected and dragged along their wall', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-opening-drag-'))
+  const ctx = await launch(dir)
+  try {
+    await createBlank(ctx.page)
+    const box = await ctx.page.locator('#plan').boundingBox()
+    if (!box) throw new Error('no plan box')
+    const map = mapper(box)
+    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
+    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await ctx.page.locator('#arch-window').click()
+    const wallPt = map(0, -2000)
+    await ctx.page.mouse.click(wallPt.x, wallPt.y)
+    await ctx.page.waitForTimeout(600)
+
+    // deselect via the room, then click the window band again
+    const roomPt = map(0, 0)
+    await ctx.page.mouse.click(roomPt.x, roomPt.y)
+    await ctx.page.waitForTimeout(300)
+    await ctx.page.locator('#gOpen [data-opening]').click()
+    await ctx.page.waitForTimeout(300)
+    expect(await ctx.page.locator('#panel input[disabled]').first().inputValue()).toBe('窗户')
+
+    const before = await ctx.page.locator('#gOpen [data-opening]').boundingBox()
+    if (!before) throw new Error('no opening box')
+    await ctx.page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+    await ctx.page.mouse.down()
+    await ctx.page.mouse.move(before.x + before.width / 2 + 100, before.y + before.height / 2, { steps: 10 })
+    await ctx.page.mouse.up()
+    await ctx.page.waitForTimeout(700)
+    const after = await ctx.page.locator('#gOpen [data-opening]').boundingBox()
+    if (!after) throw new Error('opening disappeared')
+    expect(Math.abs(after.x - before.x)).toBeGreaterThan(20)
+    expect(await ctx.page.locator('#panel input[disabled]').first().inputValue()).toBe('窗户')
+    expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('doorway creates a door-sized gap without a leaf and keeps rooms separate', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-doorway-'))
   const ctx = await launch(dir)
@@ -216,17 +267,15 @@ test('doorway creates a door-sized gap without a leaf and keeps rooms separate',
   }
 })
 
-test('blank project shows onboarding and can generate a starter shell', async () => {
+test('blank project can generate a starter shell from the architecture tab', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-onboard-'))
   const ctx = await launch(dir)
   try {
     await createBlank(ctx.page)
-    expect(await ctx.page.locator('#onboard').count()).toBe(1)
-    await ctx.page.locator('#onboardRect').click()
+    await ctx.page.locator('#archGuideRect').click()
     await ctx.page.waitForTimeout(1200)
     expect(await wallIds(ctx.page)).toBe(4)
     expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
-    expect(await ctx.page.locator('#onboard').count()).toBe(0)
     expect(ctx.errors).toEqual([])
   } finally {
     await ctx.app.close()

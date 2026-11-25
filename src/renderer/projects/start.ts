@@ -70,7 +70,6 @@ async function importFile(){
   await desktop().projects.setLast(meta.id)
   await gallery?.refresh()
   await openDoc(withMeta(doc, meta))
-  toast(tr('方案已导入', 'Plan imported'))
 }
 
 async function migrateLegacy(){
@@ -151,7 +150,7 @@ function bindMenu(){
       }
       if (action === 'file.exportProject'){ await session?.exportProjectFile(); return }
       if (action === 'file.saveNow'){
-        if (session?.hasProject()){ await session.saveNow(true); toast(tr('已保存', 'Saved')) }
+        if (session?.hasProject()){ await session.saveNow(true) }
         return
       }
       if (action === 'lang.zh' || action === 'lang.zht' || action === 'lang.en'){
