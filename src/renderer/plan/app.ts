@@ -33,7 +33,8 @@ import {
   pointAt,
   projectToWall,
   wallLength,
-  wallSegmentOutline
+  wallSegmentOutline,
+  wallCornerJoins
 } from '../core/wall-geometry'
 import { DEFAULT_STOREY_HEIGHT, type ProjectDoc, type ShellDoc, type WallSeg } from '../../shared/project'
 import { $, svg } from './dom'
@@ -150,6 +151,10 @@ function renderCustomWalls(){
       const ex = w.kind==='low' ? 'stroke="#8f897d" stroke-width="1" vector-effect="non-scaling-stroke"' : '';
       s += `<polygon class="wall" data-wall="${w.id}" points="${ptsAttr(poly)}" fill="${wallFill(w.kind)}" ${ex}/>`;
     }
+  }
+  for (const {walls,outline} of wallCornerJoins(shell.walls)){
+    const wall = walls[0].height <= walls[1].height ? walls[0] : walls[1];
+    s += `<polygon class="wall wall-join" data-wall="${wall.id}" points="${ptsAttr(outline)}" fill="${wallFill(wall.kind)}"/>`;
   }
   $('#gWalls').innerHTML = s;
 }

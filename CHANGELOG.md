@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 — 2026-11-26
+
+- Close gaps at connected wall corners in 2D and 3D.
+- Compute the starting position and heading for walkthroughs from the active floor.
+
 ## 1.0.2 — 2026-11-26
 
 - Simplified the desktop header and moved contextual tools, display options and zoom onto the canvas.

@@ -8,6 +8,7 @@ import {
   sampleWallPoints,
   tangentAt,
   wallLength,
+  wallCornerJoins,
   wallSegmentOutline
 } from '../../src/renderer/core/wall-geometry'
 import type { WallSeg } from '../../src/shared/project'
@@ -44,6 +45,18 @@ describe('wall geometry', () => {
     const poly = wallSegmentOutline(arc(), .25, .75)
     expect(poly.length).toBeGreaterThan(6)
     expect(polygonArea(poly)).toBeGreaterThan(1000)
+  })
+
+  it('fills all four outside corners of a rectangle and keeps wall endpoints intact', () => {
+    const corners: WallSeg['a'][] = [[0,0],[1000,0],[1000,800],[0,800]]
+    const walls = corners.map((a,i) => ({ ...straight(), id:'w'+i,a,b:corners[(i+1)%4] }))
+    const joins = wallCornerJoins(walls)
+    expect(joins).toHaveLength(4)
+    expect(joins.every(join => polygonArea(join.outline) === 3600)).toBe(true)
+    expect(joins.flatMap(join => join.outline)).toEqual(expect.arrayContaining([
+      [-60,-60],[1060,-60],[1060,860],[-60,860]
+    ]))
+    expect(wallCornerJoins([straight(),{ ...straight(),id:'w2',a:[1000,0],b:[2000,0] }])).toEqual([])
   })
 
   it('projects points and computes opening ranges', () => {

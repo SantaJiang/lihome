@@ -212,3 +212,38 @@ export function openingGeometry(w: WallSeg, o: Opening){
   const tan = tangentAt(w, mid)
   return { t0, t1, p0, p1, mid, normal: n, tangent: tan }
 }
+/** Fill the outside corner between connected wall ends without changing their centrelines. */
+export function wallCornerJoins(walls: WallSeg[]): { walls: [WallSeg, WallSeg]; outline: Point[] }[] {
+  const joints = new Map<string, { point: Point; ends: { wall: WallSeg; direction: Point; angle: number }[] }>()
+  for (const wall of walls){
+    for (const end of [0,1]){
+      const point = end === 0 ? wall.a : wall.b
+      const key = point.join(',')
+      const [x,y] = tangentAt(wall,end)
+      const direction: Point = end === 0 ? [x,y] : [-x,-y]
+      const joint = joints.get(key) ?? { point, ends:[] }
+      joint.ends.push({ wall, direction, angle:Math.atan2(direction[1],direction[0]) })
+      joints.set(key,joint)
+    }
+  }
+
+  const joins: ReturnType<typeof wallCornerJoins> = []
+  for (const { point, ends } of joints.values()){
+    if (ends.length < 2) continue
+    ends.sort((a,b) => a.angle-b.angle)
+    for (let i=0;i<ends.length;i++){
+      const a = ends[i], b = ends[(i+1)%ends.length]
+      const gap = b.angle-a.angle+(i === ends.length-1 ? TAU : 0)
+      if (gap <= Math.PI+EPS || gap >= TAU-EPS) continue
+      const [ax,ay] = a.direction, [bx,by] = b.direction
+      const ha = a.wall.thickness/2, hb = b.wall.thickness/2
+      const p: Point = [-ay*ha, ax*ha], q: Point = [by*hb, -bx*hb]
+      const cross = ax*by-ay*bx
+      const along = ((q[0]-p[0])*by-(q[1]-p[1])*bx)/cross
+      const miter: Point = [p[0]+along*ax,p[1]+along*ay]
+      const offsets = Math.hypot(...miter) <= 3*Math.max(ha,hb) ? [p,miter,q] : [p,q]
+      joins.push({ walls:[a.wall,b.wall], outline:[point,...offsets.map(([x,y]): Point => [point[0]+x,point[1]+y])] })
+    }
+  }
+  return joins
+}

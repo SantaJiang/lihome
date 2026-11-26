@@ -5,8 +5,9 @@ import { $ } from '../plan/dom'
 import { ROOMS, WALLS, WALL_IDS, WINS, DOORS, SLIDES, LEVEL_REVISION, DEMO_WALL_RECTS } from '../core/data'
 import { WORLD_ORIGIN } from '../core/env'
 import { getLevel, getLevels, getProject } from '../core/shell'
+import { walkStart } from '../core/walk-start'
 import { effectiveFloorHoles } from '../core/levels'
-import { openingGeometry, pointInPolygon, pointAt as samplePoint, wallLength, wallSegmentOutline } from '../core/wall-geometry'
+import { openingGeometry, pointInPolygon, pointAt as samplePoint, wallLength, wallSegmentOutline, wallCornerJoins } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit } from '../core/state'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
@@ -1143,7 +1144,11 @@ function solidIntervals(w, ops){
 
 function extrudeWallInterval(w, t0, t1, y0, y1, material, target = archUp){
   if (t1 - t0 < 1e-5 || y1 - y0 <= .002) return;
-  const poly = wallSegmentOutline(w, t0, t1);
+  extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target);
+}
+
+function extrudeWallOutline(poly, y0, y1, material, target){
+  if (y1-y0 <= .002) return;
   const geo = new THREE.ExtrudeGeometry(shapeOf(poly), { depth: y1 - y0, bevelEnabled: false });
   geo.rotateX(-Math.PI/2);
   geo.translate(0, y0, 0);
@@ -1200,6 +1205,10 @@ function buildCustomStructure(shell, target = archUp, withColliders = true, cut 
         }
       }
     }
+  }
+  for (const {walls,outline} of wallCornerJoins(shell.walls)){
+    const top = Math.min(cut,walls[0].height/1000,walls[1].height/1000);
+    extrudeWallOutline(outline,0,top,wallMats,target);
   }
 }
 
@@ -1628,7 +1637,16 @@ function setMode(m){
     window.select(null);
     if (opt.cut !== FULL_CUT){ opt.cut = FULL_CUT; syncCutBtns(); sync(); }
     orbit.enabled = false; fly = null;
-    camera.position.set(wx(4200), 1.6, wz(8755)); camera.lookAt(wx(7000), 1.5, wz(8755));   // 入户门外
+    const level = getLevel();
+    if (level.shell.template === 'demo' && !level.shell.edited){
+      camera.position.set(wx(4200),1.6,wz(8755)); camera.lookAt(wx(7000),1.5,wz(8755));
+    } else {
+      const holes = effectiveFloorHoles(getProject(),level.id).map(h => h.rect);
+      const { position, target } = walkStart(level,([x,y]) => blocked(wx(x),wz(y)),holes);
+      const eye = Math.min(1.6,storeyMetres(level)-.25);
+      camera.position.set(wx(position[0]),eye,wz(position[1]));
+      camera.lookAt(wx(target[0]),eye-.10,wz(target[1]));
+    }
     $('#walkOverlay').style.display = 'flex';
     syncHint3d();
   } else {
@@ -1681,6 +1699,7 @@ function syncWalkTexts(){
     : [tr('点击开始，从入户门进入', 'Click to start at the front door'),
        tr('<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 移动 · 鼠标转向 · <kbd>Shift</kbd> 快走', '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move · mouse looks · <kbd>Shift</kbd> runs'),
        tr('<kbd>E</kbd> 开关正前方的门 · <kbd>Esc</kbd> 暂停', '<kbd>E</kbd> opens the door ahead · <kbd>Esc</kbd> pauses')];
+  if (window.desktop) t[0] = COARSE ? tr('点按开始漫游','Tap to start walking') : tr('点击开始漫游','Click to start walking');
   t.forEach((h, i) => $('#wo' + (i + 1)).innerHTML = h);
   syncHint3d();
 }
