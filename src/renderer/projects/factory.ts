@@ -1,4 +1,5 @@
 import {
+  DEFAULT_STOREY_HEIGHT,
   PROJECT_FORMAT,
   PROJECT_VERSION,
   emptyShell,
@@ -31,7 +32,7 @@ export function makeBlankProject(name: string): ProjectDoc {
     id,
     name: '1F',
     elevation: 0,
-    storeyHeight: 2800,
+    storeyHeight: DEFAULT_STOREY_HEIGHT,
     shell,
     plan: emptyState([])
   }
@@ -50,7 +51,7 @@ export function makeSampleProject(name: string): ProjectDoc {
     id: levelId(),
     name: '1F',
     elevation: 0,
-    storeyHeight: 2800,
+    storeyHeight: DEFAULT_STOREY_HEIGHT,
     shell: structuredClone(DEMO_SHELL),
     plan: defaultState()
   }

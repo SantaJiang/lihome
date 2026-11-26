@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — project library & free structural editor
+## 1.0.1 — 2026-11-26
 
 - **Project library**: welcome screen, thumbnail grid, search/sort, new/open/close,
   rename, duplicate, delete, import/export; auto-save, last-project auto-open,
@@ -14,10 +14,12 @@
   delete floors, per-floor storey height, shared world origin, and a 3D “All floors”
   overview that stacks levels at their elevations. Floor-hole tool plus automatic
   stairwell openings derived from staircases on the floor below.
-- **48 new furniture items** (desktop library 108) plus a dedicated **Architecture**
-  tab with exterior/bearing/partition/half walls, room rectangle, door, window, slider,
-  archway, staircase, column and floor opening. All procedural and in the existing
-  visual style; the Web/parity build remains at the original 60 furniture items.
+- **3D asset library**: 219 furniture and appliance entries and 26 architecture
+  assets and tools, with searchable Furniture, Storage, Appliances and Architecture tabs.
+- **Storage and appliance variants**: 56 storage entries and 65 appliance entries,
+  including distinct refrigerator door layouts and washer configurations.
+- **Residential storey height**: new projects and blank floors default to 3000 mm.
+  Full-height walls, ceilings and stair geometry follow the storey height.
 - New documentation: project/file format (`docs/PROJECTS.md`) and furniture dimensions
   with GB/T 3326/3327/3328 and Dimensions.com sources
   (`docs/FURNITURE_DIMENSIONS.md`).

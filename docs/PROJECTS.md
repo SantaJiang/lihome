@@ -54,11 +54,11 @@ Electron test suite.
   "name": "方案名",
   "levels": [
     {
-      "id": "L-…", "name": "1F", "elevation": 0, "storeyHeight": 2800,
+      "id": "L-…", "name": "1F", "elevation": 0, "storeyHeight": 3000,
       "shell": {
         "template": "custom",
         "edited": true,
-        "walls": [{ "id": "w-…", "a": [0,0], "b": [4000,0], "thickness": 120, "height": 2800, "kind": "n" }],
+        "walls": [{ "id": "w-…", "a": [0,0], "b": [4000,0], "thickness": 120, "height": 3000, "kind": "n" }],
         "openings": [{ "id": "o-…", "wallId": "w-…", "t": 0.5, "width": 900, "kind": "door", "head": 2100 }],
         "rooms": [{ "id": "r-1", "name": "房间 1", "poly": [[…]], "mat": "wood", "at": [2000,1500] }],
         "bounds": { "x": -1500, "y": -1500, "w": 7000, "h": 6000 },
@@ -107,3 +107,8 @@ single demo-shell floor; v2 `{ plan, shell }` files are upgraded to one floor.
   simplifies boundaries, and reconciles names/materials by IoU.
 - The sample template converts to the editable model on first structural edit; bay
   windows simplify to regular windows/passages.
+
+New desktop projects and blank floors default to 3000 mm, following the minimum
+for new residential buildings under [GB 55038-2025](https://www.mohurd.gov.cn/xinwen/gzdt/art/2025/art_33f90d1d6a9a403fa4ecae459b5bf186.html).
+Use the floor menu to enter a project's actual storey height. Duplicated floors
+retain the source floor's height.

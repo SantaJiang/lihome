@@ -2,6 +2,9 @@ import { test, expect, _electron as electron, type ElectronApplication, type Pag
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PNG } from 'pngjs'
+import { APPLIANCE_SECTIONS, applianceTypes } from '../../src/renderer/core/appliances'
+import { ROOM_ASSETS, STORAGE, ARCH_OBJECTS } from '../../src/renderer/core/catalog'
 
 const root = process.cwd()
 
@@ -21,28 +24,26 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page; errors:
   return { app, page, errors, dir }
 }
 
-test('every new furniture model builds in 2D and 3D', async () => {
+test('all added furniture can be placed and rendered in 2D and 3D', async () => {
   const ctx = await launch()
   try {
-    const newKeys = [
-      ...Array.from({ length: 8 }, (_, i) => `0:${12 + i}`),
-      ...Array.from({ length: 8 }, (_, i) => `1:${14 + i}`),
-      ...Array.from({ length: 8 }, (_, i) => `2:${11 + i}`),
-      ...Array.from({ length: 8 }, (_, i) => `3:${8 + i}`),
-      ...Array.from({ length: 8 }, (_, i) => `4:${9 + i}`),
-      ...Array.from({ length: 8 }, (_, i) => `5:${6 + i}`)
-    ]
-    for (const key of newKeys){
-      const item = ctx.page.locator(`.item[data-key="${key}"]`)
-      await item.scrollIntoViewIfNeeded()
-      await item.click()
-      await ctx.page.waitForTimeout(40)
+    const furn = ctx.page.locator('#gFurn .furn')
+    const before = await furn.count()
+    for (const [type] of Object.values(ROOM_ASSETS).flat()){
+      if (!applianceTypes.has(type)) await ctx.page.locator(`.item[data-type="${type}"]`).click()
     }
-    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(46 + newKeys.length)
+    await ctx.page.locator('[data-libtab="appliances"]').click()
+    for (const [type] of Object.values(ROOM_ASSETS).flat().filter(([type]) => applianceTypes.has(type))){
+      await ctx.page.locator(`.item[data-type="${type}"]`).click()
+    }
+    await ctx.page.locator('[data-libtab="storage"]').click()
+    for (const [type] of STORAGE){
+      await ctx.page.locator(`.item[data-type="${type}"]`).click()
+    }
+    await expect(furn).toHaveCount(before + 76)
     await ctx.page.keyboard.press('t')
-    await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 20_000 })
-    await ctx.page.waitForTimeout(3000)
-    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(94)
+    await expect(ctx.page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
+    await expect(ctx.page.locator('#view3d canvas')).toBeVisible()
     expect(ctx.errors).toEqual([])
   } finally {
     await ctx.app.close()
@@ -50,21 +51,30 @@ test('every new furniture model builds in 2D and 3D', async () => {
   }
 })
 
-test('architecture palette places stairs and columns', async () => {
+async function preview(page: Page, selector: string){
+  const card = page.locator(selector)
+  await card.scrollIntoViewIfNeeded()
+  const image = card.locator('img.lib-preview')
+  await expect(image).toBeVisible({ timeout: 15_000 })
+  const imageUrl = await image.getAttribute('src')
+  const png = PNG.sync.read(Buffer.from(imageUrl!.split(',')[1], 'base64'))
+  const opaque = png.data.filter((value, i) => i % 4 === 3 && value > 150).length
+  expect(opaque).toBeGreaterThan(350)
+  return imageUrl
+}
+
+test('architecture has 3D cards and places distinct components', async () => {
   const ctx = await launch()
   try {
     await ctx.page.locator('[data-libtab="arch"]').click()
-    await ctx.page.waitForTimeout(300)
-    expect(await ctx.page.locator('.arch-item').count()).toBe(13)
+    await expect(ctx.page.locator('.arch-item')).toHaveCount(26)
+    await preview(ctx.page,'#arch-wall-ext')
     const before = await ctx.page.locator('#gFurn .furn').count()
-    await ctx.page.locator('#arch-stairs').click()
-    await ctx.page.waitForTimeout(300)
-    await ctx.page.locator('#arch-column').click()
-    await ctx.page.waitForTimeout(300)
-    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(before + 2)
+    for (const [type] of ARCH_OBJECTS) await ctx.page.locator(`#arch-${type}`).click()
+    await expect(ctx.page.locator('#gFurn .furn')).toHaveCount(before + ARCH_OBJECTS.length)
+    await preview(ctx.page,'#arch-glassrail')
     await ctx.page.keyboard.press('t')
-    await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 20_000 })
-    await ctx.page.waitForTimeout(2200)
+    await expect(ctx.page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
     expect(ctx.errors).toEqual([])
   } finally {
     await ctx.app.close()
@@ -72,31 +82,57 @@ test('architecture palette places stairs and columns', async () => {
   }
 })
 
-test('desktop library exposes 108 items and new models render in 2D/3D', async () => {
+test('furniture and dedicated storage cards show distinct 3D models and support search', async () => {
   const ctx = await launch()
   try {
-    expect(await ctx.page.locator('.item').count()).toBe(108)
-
-    const before = await ctx.page.locator('#gFurn .furn').count()
-    // bunk bed (bedroom additions start at index 12)
-    await ctx.page.locator('.item[data-key="0:12"]').click()
-    await ctx.page.waitForTimeout(200)
-    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(before + 1)
-    // stairs (last category, index 0)
-    await ctx.page.locator('.item[data-key="0:13"]').scrollIntoViewIfNeeded()
-    await ctx.page.locator('.item[data-key="0:13"]').click()
-    await ctx.page.waitForTimeout(200)
-    expect(await ctx.page.locator('#gFurn .furn').count()).toBe(before + 2)
-
+    await expect(ctx.page.locator('.item')).toHaveCount(98)
+    await preview(ctx.page,'.item[data-key="0:0"]')
+    await ctx.page.locator('[data-libtab="storage"]').click()
+    await expect(ctx.page.locator('.item')).toHaveCount(56)
+    const wardrobe = await preview(ctx.page,'.item[data-type="slidewardrobe"]')
+    const corner = await preview(ctx.page,'.item[data-type="cornerwardrobe"]')
+    expect(wardrobe).not.toBe(corner)
+    await ctx.page.locator('#libSearch').fill('透明扣盖')
+    await expect(ctx.page.locator('.item')).toHaveCount(1)
+    await preview(ctx.page,'.item[data-type="clearbox"]')
+    await ctx.page.locator('.item[data-type="clearbox"]').click()
+    await expect(ctx.page.locator('#fName')).toHaveValue('透明扣盖收纳箱')
     await ctx.page.locator('#langSel [data-lang="en"]').click()
-    await ctx.page.waitForTimeout(300)
-    const labels = await ctx.page.locator('.item b').allTextContents()
-    expect(labels).toContain('Bunk Bed')
+    await expect(ctx.page.locator('.item b')).toHaveText('Clear Latching Tote')
+    await ctx.page.locator('#libSearch').fill('wire basket')
+    await expect(ctx.page.locator('.item b')).toHaveText('Wire Basket Drawers')
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir, { recursive: true, force: true })
+  }
+})
 
+test('appliance tab contains relocated models and distinct refrigerator and laundry layouts', async () => {
+  const ctx = await launch()
+  try {
+    await expect(ctx.page.locator('.item[data-type="washer"]')).toHaveCount(0)
+    await ctx.page.locator('[data-libtab="appliances"]').click()
+    await expect(ctx.page.locator('.item')).toHaveCount(65)
+    await expect(ctx.page.locator('.item[data-type="coffeemachine"]')).toHaveCount(1)
+    await expect(ctx.page.locator('.item[data-type="printer"]')).toHaveCount(1)
+    const cross = await preview(ctx.page,'.item[data-type="fridgecross"]')
+    const french = await preview(ctx.page,'.item[data-type="fridgefrench"]')
+    expect(cross).not.toBe(french)
+    const before = await ctx.page.locator('#gFurn .furn').count()
+    const additions = APPLIANCE_SECTIONS.flatMap(group => group.additions)
+    for (const [type] of additions) {
+      const card = ctx.page.locator(`.item[data-type="${type}"]`)
+      await card.scrollIntoViewIfNeeded()
+      await expect(card.locator('img.lib-preview')).toBeVisible()
+      await card.click()
+    }
+    await expect(ctx.page.locator('#gFurn .furn')).toHaveCount(before + additions.length)
+    await ctx.page.locator('#libSearch').fill('双桶')
+    await expect(ctx.page.locator('.item b')).toHaveText('双桶洗衣机')
+    await ctx.page.locator('#libSearch').blur()
     await ctx.page.keyboard.press('t')
-    await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 15_000 })
-    await ctx.page.waitForTimeout(2500)
-    expect(await ctx.page.evaluate(() => document.body.classList.contains('m3d'))).toBe(true)
+    await expect(ctx.page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
     expect(ctx.errors).toEqual([])
   } finally {
     await ctx.app.close()

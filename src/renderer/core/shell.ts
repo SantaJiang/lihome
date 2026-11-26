@@ -148,13 +148,13 @@ export function getDemoDataViews() {
  * continuous wall and the gap becomes an Opening. Bay-window panels are kept
  * as short walls without glass (documented simplification).
  */
-export function convertLegacyShell(): ShellDoc {
+export function convertLegacyShell(storeyHeight = DEMO_PROJECT.levels[0].storeyHeight): ShellDoc {
   const walls: WallSeg[] = DEMO_WALL_RECTS.map((r, i) => {
     const [x0, y0, x1, y1, kind] = r
     const width = x1 - x0, height = y1 - y0
     return width >= height
-      ? { id: 'w' + i, a: [x0, (y0 + y1) / 2] as [number, number], b: [x1, (y0 + y1) / 2] as [number, number], thickness: height, height: kind === 'low' ? 1000 : 2800, kind }
-      : { id: 'w' + i, a: [(x0 + x1) / 2, y0] as [number, number], b: [(x0 + x1) / 2, y1] as [number, number], thickness: width, height: kind === 'low' ? 1000 : 2800, kind }
+      ? { id: 'w' + i, a: [x0, (y0 + y1) / 2] as [number, number], b: [x1, (y0 + y1) / 2] as [number, number], thickness: height, height: kind === 'low' ? 1000 : storeyHeight, kind }
+      : { id: 'w' + i, a: [(x0 + x1) / 2, y0] as [number, number], b: [(x0 + x1) / 2, y1] as [number, number], thickness: width, height: kind === 'low' ? 1000 : storeyHeight, kind }
   })
   const openings: Opening[] = []
   let next = 2000

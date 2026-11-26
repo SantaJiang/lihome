@@ -36,11 +36,9 @@ removed, renamed, reordered or "fixed". Native menus and dialogs are additive.
 | Controls/layers | Full interactive-element inventory identical | `default.spec.ts` |
 | Data/areas | 13 rooms, 46 furniture, 48 walls, 12 windows, 6 doors, 2 sliders, 60 library items, 87.18 m² | unit + `default.spec.ts` |
 
-> Desktop adds a project library, structural editor, multi-floor support, 48 extra
-> furniture items (→ 108) and a 13-item Architecture palette (walls, room, doors/
-> windows, doorway without a leaf, archway, staircase, column, floor opening). These are gated by
-> `window.desktop`; the Web/parity build still renders exactly the 60 items and the
-> original demo.
+> The desktop project library, structural editor, multi-floor support, 219-item
+> furniture and appliance library and 26-item architecture palette are gated by `window.desktop`.
+> Web/parity renders the original demo with its 60 furniture items.
 | Library | Tap-to-add, drag ghost, wall push-out, rug ordering | `interactions.spec.ts`, fuzz |
 | Furniture editing | Move, rotate, Shift rotation, resize, duplicate, delete, z-order, nudge | `interactions.spec.ts` |
 | History | Undo/redo, 150-entry cap behavior, button disabled/opacity state | `interactions.spec.ts` |

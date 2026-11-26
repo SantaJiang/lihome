@@ -1,3 +1,4 @@
+import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
 import type {
   Opening,
   OpeningKind,
@@ -33,7 +34,7 @@ export function addWall(shell: ShellDoc, a: Point, b: Point, opts: AddWallOption
     b: [Math.round(b[0]), Math.round(b[1])],
     arcSagitta: Math.abs(opts.arcSagitta ?? 0) < 5 ? undefined : (opts.arcSagitta as number),
     thickness: Math.max(10, opts.thickness ?? 120),
-    height: Math.max(200, opts.height ?? 2800),
+    height: Math.max(200, opts.height ?? DEFAULT_STOREY_HEIGHT),
     kind: opts.kind ?? 'n'
   }
   shell.walls.push(wall)

@@ -1,5 +1,6 @@
+import { stairTypes } from './catalog'
 import { emptyPlan, type Bounds, type Level, type ProjectDoc, type Rect, type ShellDoc } from '../../shared/project'
-import { emptyShell } from '../../shared/project'
+import { DEFAULT_STOREY_HEIGHT, emptyShell } from '../../shared/project'
 import { DEMO_ORIGIN } from './env'
 import { uid } from './data'
 
@@ -9,7 +10,7 @@ function id(): string {
   return 'L-' + r
 }
 
-export function makeLevel(name: string, shell: ShellDoc, plan = emptyPlan(), elevation = 0, storeyHeight = 2800): Level {
+export function makeLevel(name: string, shell: ShellDoc, plan = emptyPlan(), elevation = 0, storeyHeight = DEFAULT_STOREY_HEIGHT): Level {
   return { id: id(), name, elevation, storeyHeight, shell, plan }
 }
 
@@ -86,7 +87,7 @@ export function effectiveFloorHoles(project: ProjectDoc, levelId: string): { id:
   const belowLevel = idx > 0 ? project.levels[idx - 1] : null
   if (belowLevel){
     for (const f of belowLevel.plan.furniture){
-      if (f.type !== 'stairs') continue
+      if (!stairTypes.has(f.type)) continue
       const a = f.rot * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a)
       const hw = f.w / 2, hd = f.d / 2
       const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, y]) => [

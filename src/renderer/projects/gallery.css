@@ -62,10 +62,9 @@ body.pj-mode #pj{display:block}
 
 /* Structural editor affordances */
 #stage{position:relative}
-.lib-tabs{display:flex;gap:4px;padding:8px 10px 6px;position:sticky;top:42px;z-index:5;background:var(--panel)}
+.lib-tabs{display:flex;gap:4px;padding:8px 10px 6px;background:var(--panel)}
 .lib-tab{flex:1;border:1px solid var(--line);background:#fff;padding:5px 8px;border-radius:7px;font-size:12px}
 .lib-tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-#lib h4{top:84px}
 .arch-grid{grid-template-columns:1fr 1fr;gap:6px}
 .arch-item{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 3px 4px;border:1px solid var(--line);
   border-radius:8px;background:#fff;cursor:pointer;transition:border-color .15s,transform .15s,background .15s}
@@ -114,3 +113,13 @@ body.pj-mode #pj{display:block}
   .pj-saved{display:none}
   .pj-card-actions{opacity:1}
 }
+.lib-toolbar{position:sticky;top:0;z-index:5;background:var(--panel);padding-bottom:7px}
+.lib-toolbar .lib-tab{min-width:0;padding-inline:4px}
+#libSearch{display:block;width:calc(100% - 20px);margin:0 10px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
+#lib h4{top:72px}
+#libItems .lib-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#libItems .item,#libItems .arch-item{text-align:center;min-width:0}
+#libItems :is(.item,.arch-item) > :is(.lib-preview,svg){display:block;width:100%;height:64px;object-fit:contain;pointer-events:none}
+
+:lang(en) .lib-toolbar .lib-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+:lang(en) #lib h4{top:106px}

@@ -1,3 +1,6 @@
+import { APPLIANCE_SECTIONS, applianceCard, applianceTypes } from './appliances'
+import { ARCH_OBJECTS, EXTRA_LIB, STORAGE_GROUPS, asLibItem } from './catalog'
+import { DEFAULT_STOREY_HEIGHT, type OpeningKind } from '../../shared/project'
 import type { Wall, Rect, Door, Slide, RoomDef, MatDef, LibCategory, Furniture } from './types'
 
 /* ============================================================
@@ -216,31 +219,76 @@ export const DESKTOP_LIB: LibCategory[] = [
     ['pooltable','台球桌',2400,1300,'#2f5d62'],['digitalpiano','数码钢琴',1300,400,'#1f1d1b']]}
 ];
 
-export const ALL_LIB: LibCategory[] = LIB
-  .map(c => {
-    const extra = DESKTOP_LIB.find(d => d.cat === c.cat);
-    return extra ? { cat: c.cat, items: c.items.concat(extra.items) } : c;
-  })
-  .concat(DESKTOP_LIB.filter(d => !LIB.some(c => c.cat === d.cat)));
+const combined = LIB.map(c => ({
+  cat: c.cat,
+  items: c.items.concat(DESKTOP_LIB.find(d => d.cat === c.cat)?.items ?? [])
+}))
+const legacyFurniture = combined.flatMap(c => c.items)
+const relocated = new Set<LibCategory['items'][number]>()
 
-/** Architecture palette definitions used by the desktop left sidebar. */
-export const ARCH_LIB: { key: string; zh: string; en: string; hintZh: string; hintEn: string }[] = [
-  { key: 'wall-ext', zh: '外墙', en: 'Exterior wall', hintZh: '240 mm', hintEn: '240 mm' },
-  { key: 'wall-bearing', zh: '承重墙', en: 'Load-bearing', hintZh: '240 mm', hintEn: '240 mm' },
-  { key: 'wall-partition', zh: '隔墙', en: 'Partition', hintZh: '120 mm', hintEn: '120 mm' },
-  { key: 'wall-low', zh: '矮墙', en: 'Half wall', hintZh: '1000 mm', hintEn: '1000 mm' },
-  { key: 'room', zh: '房间', en: 'Room', hintZh: '拖矩形', hintEn: 'drag rect' },
-  { key: 'door', zh: '门', en: 'Door', hintZh: '', hintEn: '' },
-  { key: 'doorway', zh: '门洞', en: 'Doorway', hintZh: '无门', hintEn: 'no leaf' },
-  { key: 'window', zh: '窗户', en: 'Window', hintZh: '', hintEn: '' },
-  { key: 'slide', zh: '推拉门', en: 'Slider', hintZh: '', hintEn: '' },
-  { key: 'arch', zh: '拱廊', en: 'Archway', hintZh: '连通', hintEn: 'open' },
-  { key: 'stairs', zh: '楼梯', en: 'Staircase', hintZh: '', hintEn: '' },
-  { key: 'column', zh: '柱子', en: 'Column', hintZh: '', hintEn: '' },
-  { key: 'hole', zh: '楼板洞', en: 'Floor hole', hintZh: '拖矩形', hintEn: 'drag rect' }
-];
+export const STORAGE_LIB = STORAGE_GROUPS.map(group => {
+  const legacy = legacyFurniture.filter(([type, name]) => group.legacyTypes?.includes(type) || group.legacyNames?.includes(name))
+  legacy.forEach(item => relocated.add(item))
+  return { zh: group.zh, en: group.en, items: legacy.concat(group.items.map(asLibItem)) }
+})
 
-export const typeColor = (t: string): string => { for (const c of ALL_LIB) for (const i of c.items) if (i[0]===t) return i[4]; return '#eee'; };
+const roomFurniture = combined.map(c => ({
+  cat: c.cat,
+  items: c.items.filter(item => !relocated.has(item)).concat(EXTRA_LIB.find(d => d.cat === c.cat)?.items ?? [])
+})).concat(EXTRA_LIB.filter(d => !LIB.some(c => c.cat === d.cat)))
+
+const originalAppliances = roomFurniture.flatMap(c => c.items).filter(item => applianceTypes.has(item[0]))
+export const APPLIANCE_LIB = APPLIANCE_SECTIONS.map(section => ({
+  zh: section.zh,
+  en: section.en,
+  items: originalAppliances.filter(item => section.existing.includes(item[0])).map(applianceCard)
+    .concat(section.additions.map(asLibItem))
+}))
+
+export const ALL_LIB: LibCategory[] = roomFurniture.filter(c => c.cat !== '家电').map(c => ({
+  cat: c.cat, items: c.items.filter(([type]) => !applianceTypes.has(type))
+})).concat(
+  { cat: '收纳', items: STORAGE_LIB.flatMap(group => group.items) },
+  { cat: '家电', items: APPLIANCE_LIB.flatMap(group => group.items) }
+)
+
+export interface WallPreset { kind: Wall[4]; thickness: number; height: number }
+export interface OpeningPreset {
+  kind: OpeningKind
+  width: number
+  leaf?: boolean
+  sill?: number
+  head?: number
+}
+export interface ArchAsset {
+  key: string
+  zh: string
+  en: string
+  hintZh?: string
+  hintEn?: string
+  wall?: WallPreset
+  opening?: OpeningPreset
+}
+
+export const ARCH_LIB: ArchAsset[] = [
+  { key: 'wall-ext', zh: '外墙', en: 'Exterior Wall', hintZh: '240 mm', wall: { kind: 'e', thickness: 240, height: DEFAULT_STOREY_HEIGHT } },
+  { key: 'wall-bearing', zh: '承重墙', en: 'Load-bearing Wall', hintZh: '240 mm', wall: { kind: 'b', thickness: 240, height: DEFAULT_STOREY_HEIGHT } },
+  { key: 'wall-partition', zh: '隔墙', en: 'Partition', hintZh: '120 mm', wall: { kind: 'n', thickness: 120, height: DEFAULT_STOREY_HEIGHT } },
+  { key: 'wall-low', zh: '矮墙', en: 'Half Wall', hintZh: '高 1000 mm', hintEn: '1000 mm high', wall: { kind: 'low', thickness: 120, height: 1000 } },
+  { key: 'room', zh: '房间', en: 'Room', hintZh: '拖矩形', hintEn: 'Drag a rectangle' },
+  { key: 'hole', zh: '楼板洞', en: 'Floor Opening', hintZh: '拖矩形', hintEn: 'Drag a rectangle' },
+  { key: 'door', zh: '门', en: 'Swing Door', opening: { kind: 'door', width: 880 } },
+  { key: 'doorway', zh: '门洞', en: 'Doorway', opening: { kind: 'door', width: 1000, leaf: false } },
+  { key: 'window', zh: '窗户', en: 'Window', opening: { kind: 'window', width: 1200, sill: 900, head: 2400 } },
+  { key: 'frenchwindow', zh: '落地窗', en: 'Full-height Window', opening: { kind: 'window', width: 1800, sill: 100, head: 2600 } },
+  { key: 'clerestory', zh: '高侧窗', en: 'Clerestory Window', opening: { kind: 'window', width: 1600, sill: 1900, head: 2550 } },
+  { key: 'ribbonwindow', zh: '厨房横窗', en: 'Kitchen Ribbon Window', opening: { kind: 'window', width: 1800, sill: 1100, head: 1750 } },
+  { key: 'slide', zh: '推拉门', en: 'Sliding Door', opening: { kind: 'slide', width: 1600 } },
+  { key: 'arch', zh: '连通口', en: 'Open Passage', opening: { kind: 'passage', width: 1400 } },
+  ...ARCH_OBJECTS.map(([key, zh, en]) => ({ key, zh, en }))
+]
+
+export const typeColor = (t: string): string => { for (const c of [...ALL_LIB, ...LIB]) for (const i of c.items) if (i[0]===t) return i[4]; return '#eee'; };
 
 let _n = 1;
 export const uid = (): string => 'f' + Date.now().toString(36) + (_n++);

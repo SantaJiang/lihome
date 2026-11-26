@@ -1,8 +1,8 @@
 # Furniture dimensions and sources
 
-The desktop library adds 48 furniture items (108 total; the Web/parity build keeps the
-original 60). The staircase is part of the desktop **Architecture** palette, but is
-listed here because it is also a plan object. The library stores **width × depth in mm**;
+The table records the first 48 desktop furniture additions and the straight staircase.
+The desktop library now contains 219 entries, including 56 under Storage and 65 under Appliances.
+The Web/parity build has the original 60. The library stores **width × depth in mm**;
 3D models use **height in metres** internally. The table below records the authoring
 dimensions (W×D×H) and the reference used.
 
@@ -74,8 +74,8 @@ Source codes:
   review. GB/T values are ranges; a representative value within the range was chosen
   so the procedural model reads correctly at plan scale.
 - Heights are used by the 3D models; the catalog stores only W×D.
-- No new item reuses an existing type id or Chinese name (`tests/unit/core.test.ts`
-  asserts uniqueness across all 109 items).
+- Desktop catalog entries have unique type and display-name pairs. Some earlier size
+  variants intentionally share a model type.
 - All models are procedural (no glTF/textures) and reuse the original rounded-box /
   muted-palette style. Wall-mounted items (wall cabinet, mirror cabinet, towel bar,
   range hood, pot rack, bath heater, urinal, bathroom shelf) are lifted to their
@@ -89,3 +89,29 @@ Source codes:
 - Dimensions.com furniture: <https://www.dimensions.com/classifications/furniture>
 - First In Architecture metric furniture data: <https://www.firstinarchitecture.co.uk/metric-data-08-standard-furniture-sizes/>
 - Neufert, *Architects' Data*: <https://www.uceb.eu/DATA/CivBook/03.%20Architect_s%20Data.pdf>
+
+## Expanded desktop library
+
+The defaults for the 76 newer furniture models and the placeable architecture
+components are defined in [catalog.ts](../src/renderer/core/catalog.ts). Each item
+uses editable width and depth in the plan and a representative model height.
+Searchable Storage groups cover wardrobes and entryway, cabinets and drawers,
+shelving and wall storage, boxes and baskets, and specialty storage.
+
+The following manufacturer guides informed the form and scale of selected generic
+models. The listed catalog values are planning defaults.
+
+- Sliding and corner wardrobes [IKEA PAX & KOMPLEMENT](https://www.ikea.com/gb/en/files/pdf/f7/10/f710a7f8/uk_jan26_pax_komplement_buying_guide_a4.pdf)
+- Shallow tilt-out shoe storage [IKEA HEMNES](https://www.ikea.com/gb/en/files/pdf/12/f9/12f91dc7/hemnes_bedroom_buying_guide_jan26.pdf)
+- Wall-mounted tracks and folding fabric bins [IKEA BOAXEL](https://www.ikea.com/ca/en/files/pdf/34/bf/34bf673e/boaxel-buying-guide-fy24-l1-en.pdf)
+- Transparent latching bins [IKEA SAMLA](https://www.ikea.com/us/en/cat/samla-series-12553/)
+- Modular pegboard organizers [IKEA SKÅDIS](https://www.ikea.com/us/en/p/skadis-pegboard-combination-s89406365/)
+
+
+## Appliance variants
+
+[appliances.ts](../src/renderer/core/appliances.ts) lists the desktop appliance
+families and default W×D×H dimensions. The refrigeration cards specify door layout
+independently of editable width and depth. Appliance structure and proportions
+were informed by [Haier's appliance families](https://www.haier.com/markets/haieryjxl/)
+and [its cross-door refrigerator specifications](https://www.haier.com/cooling/20250924_271972.shtml).

@@ -1,3 +1,4 @@
+import { modelHeights, storageLayouts } from '../core/catalog'
 import { shade } from '../core/geometry'
 
 /* ======================= 家具图例 ======================= */
@@ -293,6 +294,107 @@ export function furnSVG(t: string, w: number, d: number, c: string): string {
       s += pa(`M${x+w*.5} ${y+d*.12}L${x+w*.5} ${y+d*.88}M${x+w*.38} ${y+d*.78}L${x+w*.5} ${y+d*.9}L${x+w*.62} ${y+d*.78}`, 'none', 'stroke="#b5653a" stroke-width="2" vector-effect="non-scaling-stroke"');
       return s;
     }
-    default: return rc(x,y,w,d,c);
+    default: return modelHeights.has(t) ? catalogPlan(t,w,d,c) : rc(x,y,w,d,c);
+  }
+}
+
+/** Plan symbols keep the editable footprint and mark distinguishing features from above. */
+function catalogPlan(type: string, w: number, d: number, color: string): string {
+  const x = -w / 2, z = -d / 2;
+  const dark = shade(color,.69), light = shade(color,1.17);
+  const r = (a: number,b: number,c: number,e: number,fill = color) => rc(x+a*w,z+b*d,c*w,e*d,fill);
+  const l = (a: number,b: number,c: number,e: number, attrs = '') => ln(x+a*w,z+b*d,x+c*w,z+e*d,attrs);
+  const round = (a: number,b: number,c: number,e: number,fill = color) => ec(x+a*w,z+b*d,c*w,e*d,fill);
+  const outline = (points: [number,number][],fill = color) => pa(points.map(([a,b],i) =>
+    `${i ? 'L' : 'M'}${x+a*w} ${z+b*d}`).join('')+'Z',fill);
+  const base = r(0,0,1,1);
+  const inset = (fill = light) => r(.07,.08,.86,.84,fill);
+  const dividers = (n: number, horizontal = false) => Array.from({length:n-1},(_,i) => {
+    const a = (i+1)/n;
+    return horizontal ? l(.04,a,.96,a) : l(a,.04,a,.96);
+  }).join('');
+  const layout = storageLayouts.get(type);
+  switch(layout){
+    case 'corner': return outline([[0,0],[1,0],[1,.44],[.36,.44],[.36,1],[0,1]]) + l(.36,.04,.36,.43);
+    case 'cornerShelf': return pa(`M${x} ${z}H${w/2}Q${w/2} ${d/2} ${x} ${d/2}Z`,color);
+    case 'sliding': return base + r(.03,.84,.53,.07,dark) + r(.44,.91,.53,.07,light);
+    case 'hall': case 'hanging': case 'broom': return base + l(.72,0,.72,1) + l(.05,.53,.67,.53,DASH);
+    case 'shoe': return base + dividers(4,true);
+    case 'floating': case 'ledge': case 'rails': case 'peg': case 'hooks': return base + r(0,0,1,.15,dark) + l(.02,.8,.98,.8,DASH);
+    case 'cube': return base + dividers(4);
+    case 'step': return base + dividers(3);
+    case 'wire': case 'crate': case 'industrial': return base + inset() + dividers(6,true) + dividers(4);
+    case 'toy': case 'bins': case 'laundry': return base + inset(dark) + dividers(layout === 'toy' ? 2 : 3);
+    case 'trolley': case 'woven': case 'fabric': case 'trays': case 'sports': return base + inset();
+    case 'trunk': return base + r(.13,0,.08,1,dark) + r(.79,0,.08,1,dark);
+    case 'underbed': case 'clear': return base + inset() + r(.09,.9,.17,.10,dark) + r(.74,.9,.17,.10,dark);
+    case 'chest': case 'deck': case 'ottoman': return base + inset() + r(.39,.9,.22,.07,dark);
+    case 'bike': return base + r(.28,.05,.09,.9,dark) + r(.63,.05,.09,.9,dark);
+    case 'records': return base + round(.40,.50,.28,.36,dark) + round(.40,.50,.065,.09,light);
+    case 'sewing': return base + l(.53,0,.53,1) + r(.63,.32,.28,.36,light);
+    case 'umbrella': return round(.5,.5,.49,.49) + round(.5,.5,.35,.35,dark) + round(.38,.52,.07,.085,light);
+  }
+  if (layout) return base + l(.04,.9,.96,.9) + (['locker','garden','glass'].includes(layout) ? dividers(layout === 'locker' ? 3 : 2) : '');
+  switch(type){
+    case 'canopybed': case 'daybed': case 'loftbed':
+      return base + r(.08,.07,.84,.86,light) + r(.17,.12,.66,.17,'#faf5eb') + r(.10,.40,.80,.49)
+        + (type === 'loftbed' ? r(.84,.64,.16,.32,dark) : '');
+    case 'murphybed': return base + l(.07,.86,.93,.86) + l(.08,.12,.92,.12,DASH);
+    case 'rocker': case 'recliner': case 'balconychair': case 'porchswing':
+      return base + r(.13,.12,.74,.24,dark) + r(.13,.37,.74,.52,light);
+    case 'nesttables': return round(.32,.41,.30,.40) + round(.72,.65,.25,.33,light);
+    case 'ceilingpendant': case 'charcoalgrill': case 'patioumbrella': case 'roundcolumn':
+      return round(.5,.5,.49,.49) + round(.5,.5,.15,.15,dark);
+    case 'pantrypullout': case 'platehutch': case 'linentower': return base + inset() + l(.04,.90,.96,.90);
+    case 'cornerbasecab': case 'cornerdesk': {
+      const a = type === 'cornerdesk' ? .385 : .58, b = type === 'cornerdesk' ? .43 : .58;
+      return outline([[0,0],[1,0],[1,b],[a,b],[a,1],[0,1]]);
+    }
+    case 'dropleaftable': return base + l(.02,.59,.98,.59,DASH);
+    case 'breakfastbar': case 'standingdesk': case 'workbench': return base + inset() + r(.78,.69,.15,.18,dark);
+    case 'pedestalsink': return round(.5,.5,.48,.48) + round(.5,.54,.33,.29,light) + round(.5,.18,.04,.045,dark);
+    case 'cornerbath': return pa(`M${x} ${z}H${x+w*.35}Q${w/2} ${z} ${w/2} ${z+d*.36}V${d/2}H${x}Z`,color)
+      + round(.38,.54,.28,.32,'#ebf3f2');
+    case 'walkinshower': case 'glassrail': return base + r(.03,.36,.94,.28,'#b5d0d5');
+    case 'slatpartition': case 'balustrade': return base + dividers(12);
+    case 'ceilingbeam': return base + l(.025,.5,.975,.5,DASH);
+    case 'raiseddeck': return base + dividers(8);
+    case 'entrysteps': case 'ramp': case 'switchbackstairs':
+      return base + dividers(type === 'entrysteps' ? 3 : type === 'ramp' ? 2 : 9,true)
+        + (type === 'switchbackstairs' ? l(.5,0,.5,.72) : '')
+        + pa(`M${x+w*.25} ${z+d*.19}V${z+d*.72}m${-w*.09} ${-d*.12}l${w*.09} ${d*.12} ${w*.09} ${-d*.12}`);
+    case 'spiralstairs': return round(.5,.5,.49,.49) + Array.from({length:13},(_,i) => {
+      const a = i*Math.PI*2/13;
+      return l(.50,.50,.50+.49*Math.cos(a),.50+.49*Math.sin(a));
+    }).join('') + round(.50,.50,.055,.055,dark);
+    case 'chestfreezer': case 'stacklaundry': case 'minifridge': return base + inset() + r(.30,.86,.40,.099,dark);
+    case 'projector': return base + r(.59,.91,.24,.09,dark);
+    case 'fridgebottom': case 'fridgesingle': case 'fridgetop': case 'fridgetriple': case 'freezerupright':
+    case 'fridgeside': case 'fridgecross': case 'fridgefrench': case 'winecooler':
+      return base + r(.04,.86,.92,.11,light) + (['fridgeside','fridgecross','fridgefrench'].includes(type) ? l(.50,.86,.50,1) : '');
+    case 'washertop': case 'shoewasher': return base + r(.09,.23,.82,.69,dark) + l(.08,.17,.92,.17);
+    case 'washertwin': return base + r(.06,.23,.49,.69,dark) + r(.58,.23,.35,.69,light);
+    case 'washerslim': case 'washercombo': case 'washerwall':
+      return base + r(.05,.08,.90,.14,light) + r(.20,.87,.60,.12,dark);
+    case 'inductionportable': case 'inductionbuilt': case 'freestandingrange':
+      return base + (type === 'inductionportable' ? [[.5,.39]] : [[.27,.27],[.73,.27],[.27,.72],[.73,.72]])
+        .map(([a,b]) => round(a,b,type === 'inductionportable' ? .32 : .16,type === 'inductionportable' ? .28 : .16,dark)).join('');
+    case 'acoutdoor': return base + inset() + dividers(6,true);
+    case 'accassette': return base + inset() + r(.18,.18,.64,.64,dark) + dividers(6,true);
+    case 'oilheater': return base + dividers(8);
+    case 'towerfan': case 'humidifier': case 'waterheaterfloor': return round(.50,.50,.48,.48) + round(.50,.50,.32,.32,light);
+    case 'vacuumdock': return r(.01,.01,.98,.52,dark) + round(.50,.73,.29,.24);
+    case 'stickvacuum': return r(.42,.05,.18,.70,dark) + r(.08,.64,.84,.32);
+    case 'monitor': return r(.01,.26,.98,.17,dark) + r(.26,.33,.48,.57);
+    case 'soundbar': return base + r(.025,.74,.95,.15,dark);
+    case 'sidehood': case 'islandhood': case 'waterheatergas': case 'purifierunder':
+      return base + r(.31,.08,.38,.44,dark) + l(.06,.85,.94,.85,DASH);
+    case 'steamoven': case 'counteroven': case 'airfryer': case 'dishwasherdrawer': case 'dishwashercounter':
+      return base + inset() + r(.28,.86,.44,.11,dark);
+    case 'exercisebike': return r(.06,.05,.88,.12,dark) + r(.37,.11,.26,.78) + r(.06,.83,.88,.12,dark) + round(.5,.42,.21,.13,light);
+    case 'pingpong': return base + inset() + l(.02,.5,.98,.5) + l(.5,.06,.5,.94,DASH);
+    case 'planterbox': return base + inset(dark) + [.17,.33,.5,.67,.83].map(a => round(a,.5,.054,.26,'#8e9e7b')).join('');
+    case 'dryingrack': return base + dividers(10) + l(.20,.03,.20,.97) + l(.80,.03,.80,.97);
+    default: return base;
   }
 }

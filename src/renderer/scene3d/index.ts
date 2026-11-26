@@ -1,4 +1,6 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
+import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
+import { buildCatalogModel } from './catalog-models'
 import { $ } from '../plan/dom'
 import { ROOMS, WALLS, WALL_IDS, WINS, DOORS, SLIDES, LEVEL_REVISION, DEMO_WALL_RECTS } from '../core/data'
 import { WORLD_ORIGIN } from '../core/env'
@@ -26,11 +28,14 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {CSS2DRenderer, CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
 
 const stage = $('#stage'), host = $('#view3d');
-let OX = WORLD_ORIGIN[0], OY = WORLD_ORIGIN[1];       // 户型中心放在世界原点，层高 2.8 m
-const H = 2.8, FOV = 45;
+let OX = WORLD_ORIGIN[0], OY = WORLD_ORIGIN[1];       // 户型中心放在世界原点
+// The full-wall button retains the reference data-cut value. Its geometry uses the active storey height.
+const FULL_CUT = 2.8, FOV = 45;
+const storeyMetres = (level = getLevel()) => level.storeyHeight / 1000;
+const cutHeight = (level = getLevel()) => opt.cut === FULL_CUT ? storeyMetres(level) : Math.min(opt.cut, storeyMetres(level));
 const wx = x => (x - OX) / 1000, wz = y => (y - OY) / 1000, M = v => v / 1000;
 const SW = () => stage.clientWidth, SH = () => stage.clientHeight;
-const opt = {cut:2.8, furn:true, labels:true, night:false, hour:10, mode:'orbit'};
+const opt = {cut:FULL_CUT, furn:true, labels:true, night:false, hour:10, mode:'orbit'};
 
 let inited = false, active = false, raf = 0, anim = null, fly = null;
 let renderer, labelRenderer, scene, camera, orbit, walkCtl, hemi, sun, ground, glassMat, wallMat, capMat, frameMat;
@@ -42,7 +47,7 @@ let furnTopY = 2.6, wallClipOn = false, furnClipOn = false, clipWallDirty = fals
 const clipMats = new Map();
 const _furnBox = new THREE.Box3();
 // 剖切面法线朝下：保留 y 较小的部分。过渡期把模型略抬离地面，避免底面和地砖共面。
-const wallClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), H);
+const wallClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), FULL_CUT);
 const furnClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.6);
 const RISE_LIFT = .008;
 const doors = [], keys = {};
@@ -147,17 +152,19 @@ function init(){
 }
 
 /* ======================= 材质 ======================= */
-const matCache = new Map();
+const matCache = new Map(), previewMatCache = new Map();
+let previewing = false;
 let envTex = null, envK = 1;
 function mat(color, o = {}){
   const key = color + JSON.stringify(o);
-  if (!matCache.has(key)){
+  const cache = previewing ? previewMatCache : matCache;
+  if (!cache.has(key)){
     const m = new THREE.MeshStandardMaterial({color, roughness:.7, ...o});
     // 金属 / 光滑表面挂环境反射，墙面等哑光材质不挂，避免整体变亮
-    if (envTex && (m.metalness > 0 || m.roughness < .4)){ m.envMap = envTex; m.userData.env = m.metalness > .5 ? 1 : .5; m.envMapIntensity = m.userData.env*envK; }
-    matCache.set(key, m);
+    if (!previewing && envTex && (m.metalness > 0 || m.roughness < .4)){ m.envMap = envTex; m.userData.env = m.metalness > .5 ? 1 : .5; m.envMapIntensity = m.userData.env*envK; }
+    cache.set(key, m);
   }
-  return matCache.get(key);
+  return cache.get(key);
 }
 function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const rgbK = (hex, k) => { const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, Math.round(v*k))); return `rgb(${f(n>>16&255)},${f(n>>8&255)},${f(n&255)})`; };
@@ -303,7 +310,7 @@ function tableLamp(g, x, y, z, s = 1){
 const plate = (g, r, x, y, z) => g.add(lathe([[0, 0], [r*.6, 0], [r*.72, .008], [r, .02]], ceramic({side:THREE.DoubleSide}), x, y, z, 32));
 
 /* ======================= 家具模型（局部坐标：背面朝 -z） ======================= */
-function buildFurniture(f){
+function buildFurniture(f, ceiling = storeyMetres()){
   const g = new THREE.Group(), w = M(f.w), d = M(f.d), c = f.color || '#ddd', bz = -d/2, R = rng(Math.round(f.w*7 + f.d*13 + f.cx + f.cy));
   switch (f.type){
     case 'bed': {
@@ -967,7 +974,7 @@ function buildFurniture(f){
       break;
     }
     case 'bathheater': {
-      const y = 2.65;
+      const y = ceiling - .15;
       g.add(box(w, .1, d, ceramic(), 0, y, 0));
       [[.3,.3],[.7,.3],[.3,.7],[.7,.7]].forEach(([a,b]) => g.add(cyl(.045, .045, .02, glowMat('#fff4dc', '#ffdca0', .6), -w/2 + w*a, y - .02, -d/2 + d*b, 20)));
       break;
@@ -1068,17 +1075,26 @@ function buildFurniture(f){
       break;
     }
     case 'column': {
-      const h = 2.8;
+      const h = ceiling;
       g.add(box(w, .1, d, mat('#8d7258', {roughness:.6}), 0, 0, 0), box(w*.88, h - .2, d*.88, mat(c, {roughness:.62}), 0, .1, 0), box(w, .1, d, mat('#8d7258', {roughness:.6}), 0, h - .1, 0));
       break;
     }
     case 'stairs': {
-      const n = 16, rise = Math.min(2.8, 2.8) / n, run = d / n, wm = woodM(c);
-      for (let i = 0; i < n; i++) g.add(box(w, rise, run, i%2 ? wm : woodM(darker(c, .92)), 0, i*rise, -d/2 + run*(i+.5)));
-      g.add(box(.05, 2.8, d, woodM(darker(c, .8)), -w/2 + .025, 0, 0), box(.05, 2.8, d, woodM(darker(c, .8)), w/2 - .025, 0, 0));
+      const n = 16, rise = ceiling / n, run = d / n, tread = woodM(c);
+      for (let i = 0; i < n; i++){
+        g.add(box(w, (i+1)*rise, run, i%2 ? tread : woodM(darker(c,.92)), 0, 0, -d/2 + run*(i+.5)));
+      }
+      for (const side of [-1,1]){
+        const x = side*w*.454, rail = hwMat();
+        for (const step of [0, 5, 10, 15]){
+          const y = (step+1)*rise, z = -d/2 + (step+.5)*run;
+          g.add(rod([x,y,z],[x,y+.82,z],.013,rail));
+        }
+        g.add(rod([x,rise+.82,-d/2+run/2],[x,ceiling+.82,d/2-run/2],.024,rail));
+      }
       break;
     }
-    default: g.add(box(w, .8, d, c));
+    default: g.add(buildCatalogModel(f, mat, ceiling) ?? box(w, .8, d, c));
   }
   g.position.set(wx(f.cx), 0, wz(f.cy));
   g.rotation.y = -f.rot * Math.PI/180;       // 平面顺时针旋转 → 绕 Y 轴负向
@@ -1087,6 +1103,16 @@ function buildFurniture(f){
 }
 
 /* ======================= 建筑 ======================= */
+export function furniturePreviewModel([type, name, w, d, color]){
+  previewing = true;
+  try {
+    const model = buildFurniture({type, name, w, d, color, cx:OX, cy:OY, rot:0}, DEFAULT_STOREY_HEIGHT / 1000);
+    return model;
+  } finally {
+    previewing = false;
+  }
+}
+
 function clearGroup(g){ g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); g.clear(); }
 function wallBox([x0, y0, x1, y1], yb, yt, m){
   if (yt - yb <= .001) return;
@@ -1139,11 +1165,11 @@ function addFloorHoles(shape, roomPoly, holes){
   }
 }
 
-function buildCustomStructure(shell, target = archUp, withColliders = true){
+function buildCustomStructure(shell, target = archUp, withColliders = true, cut = cutHeight()){
   const wallMats = [capMat, wallMat];
   const doorMat = mat('#8b6f52', { roughness: .5 });
   for (const w of shell.walls){
-    const top = Math.min(w.height / 1000, opt.cut);
+    const top = Math.min(w.height / 1000, cut);
     const ops = shell.openings.filter(o => o.wallId === w.id);
     for (const [t0, t1] of solidIntervals(w, ops)) extrudeWallInterval(w, t0, t1, 0, top, wallMats, target);
     for (const o of ops){
@@ -1189,16 +1215,16 @@ function buildLevelMassing(level, group){
     DEMO_WALL_RECTS.forEach((w, i) => {
       if (level.plan.demolished.includes('w' + i)) return;
       const [x0, y0, x1, y1, kind] = w;
-      const h = kind === 'low' ? 1 : 2.8;
+      const h = kind === 'low' ? 1 : storeyMetres(level);
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(M(x1 - x0), h, M(y1 - y0)), wallMat);
       mesh.position.set(wx((x0 + x1) / 2), h / 2, wz((y0 + y1) / 2));
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     });
   } else {
-    buildCustomStructure(shell, group, false);
+    buildCustomStructure(shell, group, false, cutHeight(level));
   }
-  for (const f of level.plan.furniture) group.add(buildFurniture(f));
+  for (const f of level.plan.furniture) group.add(buildFurniture(f, storeyMetres(level)));
 }
 
 function buildAllFloorsAux(){
@@ -1224,7 +1250,7 @@ function applyAllFloorsVisibility(){
   const minElev = Math.min(...getLevels().map(l => l.elevation));
   const setFloors = (root) => root.traverse(o => {
     if (o.userData.floor) o.visible = !allFloorsOn || o.userData.levelElev <= minElev;
-    if (o.userData.ceiling) o.visible = !allFloorsOn && opt.cut >= H;
+    if (o.userData.ceiling) o.visible = !allFloorsOn && opt.cut === FULL_CUT;
   });
   setFloors(archFloor); setFloors(archUp); setFloors(auxG);
   ground0.constant = activeElevM;
@@ -1264,7 +1290,7 @@ function setAllFloors(v){
 function buildArch(){
   clearGroup(archFloor); clearGroup(archUp); lampG.clear(); doors.length = 0; colliders = [];
   OX = WORLD_ORIGIN[0]; OY = WORLD_ORIGIN[1];
-  const top = opt.cut;
+  const top = cutHeight(), ceiling = storeyMetres();
   const holeDefs = effectiveFloorHoles(getProject(), getLevel().id);
   ROOMS.forEach(r => {
     const m = floorMat(state.rooms[r.id]?.mat ?? r.mat), bay = r.counted === false;
@@ -1278,12 +1304,12 @@ function buildArch(){
     if (bay){ fl.castShadow = true; archUp.add(fl); } else archFloor.add(fl);
     // 天花：法线朝下，只在室内仰视时可见
     const cg = new THREE.ShapeGeometry(shapeOf(r.poly, true)); cg.rotateX(Math.PI/2);
-    const ceil = new THREE.Mesh(cg, mat('#fbfaf7', {roughness:1})); ceil.position.y = H; ceil.visible = top >= H;
+    const ceil = new THREE.Mesh(cg, mat('#fbfaf7', {roughness:1})); ceil.position.y = ceiling; ceil.visible = top >= ceiling;
     ceil.userData.ceiling = true; archUp.add(ceil);
     if (r.at){
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .02, 32), new THREE.MeshStandardMaterial({color:'#fff', emissive:'#fff2d6', emissiveIntensity:.3}));
-      lamp.position.set(wx(r.at[0]), H - .012, wz(r.at[1])); lamp.visible = top >= H; lampG.add(lamp);
-      const pl = new THREE.PointLight(0xffd9a8, 0, 7, 1.6); pl.position.set(wx(r.at[0]), H - .25, wz(r.at[1])); lampG.add(pl);
+      lamp.position.set(wx(r.at[0]), ceiling - .012, wz(r.at[1])); lamp.visible = top >= ceiling; lampG.add(lamp);
+      const pl = new THREE.PointLight(0xffd9a8, 0, 7, 1.6); pl.position.set(wx(r.at[0]), ceiling - .25, wz(r.at[1])); lampG.add(pl);
     }
   });
   const level = getLevel();
@@ -1352,7 +1378,7 @@ function buildLabels(){
   ROOMS.filter(r => r.at).forEach(r => {
     const el = document.createElement('div'); el.className = 'rlabel';
     el.innerHTML = `${esc(nm(state.rooms[r.id].name))}<small>${area(r.poly).toFixed(1)}m²</small>`;
-    const o = new CSS2DObject(el); o.position.set(wx(r.at[0]), opt.cut + .15, wz(r.at[1])); o.visible = labelG.visible; labelG.add(o);
+    const o = new CSS2DObject(el); o.position.set(wx(r.at[0]), cutHeight() + .15, wz(r.at[1])); o.visible = labelG.visible; labelG.add(o);
   });
   const counted = ROOMS.filter(r => r.counted !== false);
   $('#roomList').innerHTML = counted.map(r => `<button data-room="${r.id}"><span>${esc(nm(state.rooms[r.id].name))}</span><small>${area(r.poly).toFixed(2)} m²</small></button>`).join('')
@@ -1367,11 +1393,12 @@ function buildLabels(){
 // 只重建变化的部分
 function sync(force){
   if (!inited || (!active && !force)) return;
-  const a = JSON.stringify([state.rooms, state.demolished, opt.cut, LEVEL_REVISION]), f = JSON.stringify(state.furniture), l = JSON.stringify([state.rooms, opt.cut, LEVEL_REVISION]);
-  if (force || a !== sigArch){ sigArch = a; buildArch(); }
+  const a = JSON.stringify([state.rooms, state.demolished, opt.cut, LEVEL_REVISION]), f = JSON.stringify([state.furniture, storeyMetres()]), l = JSON.stringify([state.rooms, opt.cut, LEVEL_REVISION]);
+  const archChanged = force || a !== sigArch;
+  if (archChanged){ sigArch = a; buildArch(); }
   if (force || f !== sigFurn){ sigFurn = f; buildFurn(); }
   if (force || l !== sigLabels){ sigLabels = l; buildLabels(); }
-  if (allFloorsOn && (force || a !== sigArch || l !== sigLabels)){
+  if (allFloorsOn && archChanged){
     buildAllFloorsAux();
     applyAllFloorsVisibility();
   }
@@ -1403,7 +1430,7 @@ function bindClip(group, plane, id, on){
 function applyGrow(){
   if (!inited) return;
   archUp.scale.y = furnG.scale.y = 1;
-  const wallTop = opt.cut + 1e-3 >= H ? H : Math.max(opt.cut, .05);
+  const wallTop = cutHeight();
   const wallOn = grow < 1, furnOn = furnGrow < 1;
   wallClip.constant = grow * wallTop + (wallOn ? RISE_LIFT : 0);
   furnClip.constant = furnGrow * furnTopY + (furnOn ? RISE_LIFT : 0);
@@ -1597,7 +1624,7 @@ function setMode(m){
   opt.mode = m; syncModeBtns();
   if (m === 'walk'){
     window.select(null);
-    if (opt.cut < H){ opt.cut = H; syncCutBtns(); sync(); }
+    if (opt.cut !== FULL_CUT){ opt.cut = FULL_CUT; syncCutBtns(); sync(); }
     orbit.enabled = false; fly = null;
     camera.position.set(wx(4200), 1.6, wz(8755)); camera.lookAt(wx(7000), 1.5, wz(8755));   // 入户门外
     $('#walkOverlay').style.display = 'flex';

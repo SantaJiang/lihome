@@ -173,6 +173,7 @@ export type ProjectFile = PlanState & {
 
 export const PROJECT_FORMAT = 'floorcraft-project'
 export const PROJECT_VERSION = 3
+export const DEFAULT_STOREY_HEIGHT = 3000
 export const PROJECT_ID_RE = /^[A-Za-z0-9_-]{8,64}$/
 export const MAX_LEVELS = 50
 export const MAX_WALLS = 4000
