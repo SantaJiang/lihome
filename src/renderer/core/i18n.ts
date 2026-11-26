@@ -44,6 +44,7 @@ const NAMES_EN: Record<string, string> = {
   '电竞椅':'Gaming Chair', '画架':'Easel', '瑜伽垫':'Yoga Mat', '哑铃架':'Dumbbell Rack', '台球桌':'Pool Table',
   '数码钢琴':'Digital Piano', '楼梯':'Staircase', '柱子':'Column', '建筑':'Architecture', '收纳':'Storage', '户外 · 阳台':'Outdoor & Balcony',
   '标准滚筒洗衣机':'Standard Front-load Washer',
+  '橱柜模块':'Kitchen Cabinet Modules',
   ...assetNames,
 };
 export const nameInEnglish = (s: string): string => NAMES_EN[s] ?? s;

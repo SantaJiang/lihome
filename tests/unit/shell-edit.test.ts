@@ -6,6 +6,7 @@ import {
   moveJoint,
   moveWall,
   placeOpening,
+  openingFromDrag,
   removeFloorHole,
   removeOpening,
   removeWall,
@@ -114,4 +115,19 @@ describe('shell editing', () => {
     removeFloorHole(s, id)
     expect(s.floorHoles).toHaveLength(0)
   })
+})
+it('measures dragged openings within the wall and preserves full-height passage semantics', () => {
+  const s = shell()
+  const w = addWall(s,[0,0],[4000,0],{height:3000})!
+  const span = openingFromDrag(s,w,.65,.35)
+  expect(span.width).toBeCloseTo(1200)
+  expect(span.t).toBeCloseTo(.5)
+  expect(openingFromDrag(s,w,.1,.1).error).toBe('drag-too-short')
+  const o = placeOpening(s,w.id,'passage',span.t!,span.width!,{fullHeight:true}).opening!
+  expect(openingFromDrag(s,w,.32,.60).error).toBe('overlap')
+  expect(o.head).toBe(3000)
+  setWallHeight(s,w.id,3200)
+  expect(o.head).toBe(3200)
+  const legacy = placeOpening(s,w.id,'passage',.15,500).opening!
+  expect(legacy.head).toBe(2100)
 })

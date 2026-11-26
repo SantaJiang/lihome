@@ -66,9 +66,7 @@ test('blank project: draw walls, auto rooms, place a door, change height, persis
 
     // place a door on the top wall's left half
     await ctx.page.locator('#arch-door').click()
-    const doorPt = map(-1500, -2000)
-    await ctx.page.mouse.click(doorPt.x, doorPt.y)
-    await ctx.page.waitForTimeout(500)
+    await dragPlan(ctx.page, map, [-1950,-2000], [-1050,-2000])
     expect(await ctx.page.locator('#gOpen [data-opening]').count()).toBe(1)
 
     // select a solid part of the top wall and change its height
@@ -87,6 +85,7 @@ test('blank project: draw walls, auto rooms, place a door, change height, persis
     await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 15_000 })
     await ctx.page.waitForTimeout(2500)
     expect(await ctx.page.evaluate(() => document.body.classList.contains('m3d'))).toBe(true)
+    await ctx.page.locator('#editorDisplay summary').click()
     const snapBtn = ctx.page.locator('#snap3dBtn')
     expect(await snapBtn.count()).toBe(1)
     expect(await snapBtn.evaluate((el) => el.classList.contains('on'))).toBe(true)
@@ -173,6 +172,13 @@ test('dimension labels edit wall length and opening tools cancel cleanly', async
     await expect(ctx.page.locator('#doKind')).toHaveValue('clerestory')
     const wallPt = map(0, -2000)
     await ctx.page.mouse.click(wallPt.x, wallPt.y)
+    await expect(ctx.page.locator('#gOpen [data-opening]')).toHaveCount(0)
+    const a = map(600,-2000), b = map(-600,-2000)
+    await ctx.page.mouse.move(a.x,a.y)
+    await ctx.page.mouse.down()
+    await ctx.page.mouse.move(b.x,b.y,{steps:6})
+    await expect(ctx.page.locator('#gDraw text')).toHaveText(/12[0-9][0-9] mm|119[0-9] mm/)
+    await ctx.page.mouse.up()
     await expect(ctx.page.locator('#gOpen [data-opening]')).toHaveCount(1)
     await expect(ctx.page.locator('#oSill')).toHaveValue('1900')
     await expect(ctx.page.locator('#oHead')).toHaveValue('2550')
@@ -198,9 +204,7 @@ test('placed openings can be re-selected and dragged along their wall', async ()
     await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
     await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
     await ctx.page.locator('#arch-window').click()
-    const wallPt = map(0, -2000)
-    await ctx.page.mouse.click(wallPt.x, wallPt.y)
-    await ctx.page.waitForTimeout(600)
+    await dragPlan(ctx.page, map, [-600,-2000], [600,-2000])
 
     // deselect via the room, then click the window band again
     const roomPt = map(0, 0)
@@ -243,9 +247,7 @@ test('doorway creates a door-sized gap without a leaf and keeps rooms separate',
     await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
 
     await ctx.page.locator('#arch-doorway').click()
-    const wallPt = map(0, -2000)
-    await ctx.page.mouse.click(wallPt.x, wallPt.y)
-    await ctx.page.waitForTimeout(700)
+    await dragPlan(ctx.page, map, [-520,-2000], [520,-2000])
     expect(await ctx.page.locator('#gOpen [data-opening]').count()).toBe(1)
     expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
     expect(await ctx.page.locator('#panel input[disabled]').first().inputValue()).toBe('门洞（无门）')
@@ -258,6 +260,15 @@ test('doorway creates a door-sized gap without a leaf and keeps rooms separate',
     await ctx.page.locator('#oLeaf').click()
     await ctx.page.waitForTimeout(500)
     expect(await ctx.page.locator('#panel input[disabled]').first().inputValue()).toBe('门洞（无门）')
+
+    await expect(ctx.page.locator('#oHead')).toHaveValue('2100')
+    await ctx.page.locator('#oFullHeight').click()
+    await expect(ctx.page.locator('#panel input[disabled]').first()).toHaveValue('通高连通口')
+    await expect(ctx.page.locator('#panel input[disabled]').nth(1)).toHaveValue('3000')
+    await ctx.page.locator('#arch-arch').click()
+    await dragPlan(ctx.page,map,[900,-2000],[2100,-2000])
+    await expect(ctx.page.locator('#gOpen [data-opening]')).toHaveCount(2)
+    await expect(ctx.page.locator('#panel input[disabled]').nth(1)).toHaveValue('3000')
 
     await ctx.page.keyboard.press('t')
     await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 20_000 })
@@ -461,6 +472,7 @@ test('stairs cut the floor above and the all-floor 3D view works', async () => {
     await ctx.page.keyboard.press('t')
     await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 20_000 })
     await ctx.page.waitForTimeout(2200)
+    await ctx.page.locator('#editorDisplay summary').click()
     await ctx.page.locator('#allFloorsBtn').click()
     await ctx.page.waitForTimeout(1800)
     expect(await ctx.page.locator('#allFloorsBtn').evaluate((el) => el.classList.contains('on'))).toBe(true)

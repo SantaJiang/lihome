@@ -1,7 +1,7 @@
 # Furniture dimensions and sources
 
 The table records the first 48 desktop furniture additions and the straight staircase.
-The desktop library now contains 219 entries, including 56 under Storage and 65 under Appliances.
+The desktop library now contains 229 entries, including 59 under Storage and 65 under Appliances.
 The Web/parity build has the original 60. The library stores **width × depth in mm**;
 3D models use **height in metres** internally. The table below records the authoring
 dimensions (W×D×H) and the reference used.

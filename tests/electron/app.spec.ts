@@ -75,7 +75,7 @@ test('app boots offline, loads the exact default plan, and runs 3D', async () =>
       view3d: !!window.View3D,
       lang: document.documentElement.lang
     }))
-    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 98, desktop: true, view3d: true, lang: 'zh-CN' })
+    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 105, desktop: true, view3d: true, lang: 'zh-CN' })
     expect(info.node).toBe('undefined')
     expect(info.process).toBe('undefined')
 
@@ -235,5 +235,30 @@ test('window bounds are restored between launches', async () => {
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+test('desktop editor keeps project controls in the header and contextual tools on the canvas', async () => {
+  const ctx = await launch()
+  try {
+    const header = ctx.page.locator('.app > header')
+    await expect(header.locator('#pjChrome')).toBeVisible()
+    await expect(header.locator('#viewSeg')).toBeVisible()
+    await expect(header.locator('#langSel')).toBeHidden()
+    await expect(ctx.page.locator('#stage .editor-zoom')).toBeVisible()
+    await ctx.page.locator('#stage [data-tool="opening"]').click()
+    await expect(ctx.page.locator('#drawOpts')).toContainText('沿墙拖出位置和宽度')
+    await ctx.page.locator('#editorDisplay summary').click()
+    await expect(ctx.page.locator('#layers [data-layer="grid"]')).toBeVisible()
+    await ctx.page.locator('#viewSeg [data-view="3d"]').click()
+    await expect(ctx.page.locator('#modes3d')).toBeVisible()
+    await expect(ctx.page.locator('#tools')).toBeHidden()
+    await expect(ctx.page.locator('#editorDisplay')).not.toHaveAttribute('open')
+    await ctx.page.locator('#editorDisplay summary').click()
+    await expect(ctx.page.locator('#toggles3d [data-t="night"]')).toBeVisible()
+    await ctx.page.keyboard.press('Escape')
+    await expect(ctx.page.locator('#editorDisplay')).not.toHaveAttribute('open')
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await close(ctx)
   }
 })

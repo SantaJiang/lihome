@@ -51,22 +51,39 @@ export function removeWall(shell: ShellDoc, id: string): boolean {
   return true
 }
 
-export function placeOpening(shell: ShellDoc, wallId: string, kind: OpeningKind, t: number, width: number, opts: { entry?: boolean; leaf?: boolean; sill?: number; head?: number } = {}): { opening?: Opening; error?: string } {
-  const wall = shell.walls.find((w) => w.id === wallId)
+function openingOverlaps(shell: ShellDoc, wall: WallSeg, t0: number, t1: number, ignore?: string): boolean {
+  return shell.openings.some(o => {
+    if (o.wallId !== wall.id || o.id === ignore) return false
+    const [start, end] = openingRange(wall, o)
+    return t1 > start + 0.0005 && t0 < end - 0.0005
+  })
+}
+
+/** Anchor both ends of a dragged opening to the original wall. */
+export function openingFromDrag(shell: ShellDoc, wall: WallSeg, start: number, end: number) {
+  const len = wallLength(wall)
+  if (len < MIN_OPENING + PIER * 2) return { error:'wall-too-short' } as const
+  const clamp = (t: number) => Math.max(PIER, Math.min(len-PIER, t*len)) / len
+  const t0 = clamp(Math.min(start,end)), t1 = clamp(Math.max(start,end))
+  const width = (t1-t0)*len
+  const error = width < MIN_OPENING - .001 ? 'drag-too-short'
+    : openingOverlaps(shell,wall,t0,t1) ? 'overlap' : undefined
+  return { t0, t1, t:(t0+t1)/2, width, error }
+}
+
+export function placeOpening(shell: ShellDoc, wallId: string, kind: OpeningKind, t: number, width: number, opts: { entry?: boolean; leaf?: boolean; sill?: number; head?: number; fullHeight?: boolean } = {}): { opening?: Opening; error?: string } {
+  const wall = shell.walls.find((x) => x.id === wallId)
   if (!wall) return { error: 'no-wall' }
   const len = wallLength(wall)
   if (len < MIN_OPENING + PIER * 2) return { error: 'wall-too-short' }
   const w = Math.max(MIN_OPENING, Math.min(width, len - PIER * 2))
   const half = w / 2 / len
   const tt = Math.max(half + PIER / len, Math.min(1 - half - PIER / len, t))
-  if (tt !== tt) return { error: 'bad-position' }
-  const [nt0, nt1] = [tt - half, tt + half]
-  for (const o of shell.openings.filter((x) => x.wallId === wallId)){
-    const [ot0, ot1] = openingRange(wall, o)
-    if (nt1 > ot0 + 0.0005 && nt0 < ot1 - 0.0005) return { error: 'overlap' }
-  }
+  if (!Number.isFinite(tt)) return { error: 'bad-position' }
+  if (openingOverlaps(shell,wall,tt-half,tt+half)) return { error:'overlap' }
   const defaults = defaultsFor(kind)
-  let head = Math.min(opts.head ?? defaults.head, wall.height - 20)
+  const fullHeight = kind === 'passage' && opts.fullHeight === true
+  const head = fullHeight ? wall.height : Math.min(opts.head ?? defaults.head, wall.height - 20)
   let sill = opts.sill ?? defaults.sill
   if (sill !== undefined) sill = Math.max(0, Math.min(sill, head - 100))
   const opening: Opening = {
@@ -75,7 +92,7 @@ export function placeOpening(shell: ShellDoc, wallId: string, kind: OpeningKind,
     t: tt,
     width: w,
     kind,
-    ...(sill !== undefined ? { sill } : {}),
+    ...(fullHeight ? { fullHeight:true } : sill !== undefined ? { sill } : {}),
     head,
     ...(opts.entry ? { entry: true } : {}),
     ...(kind === 'door' && opts.leaf === false ? { leaf: false } : {}),
@@ -144,7 +161,14 @@ export function setOpeningProps(shell: ShellDoc, id: string, patch: Partial<Open
   if (!wall) return false
   Object.assign(o, patch)
   const maxHead = Math.max(300, wall.height - 20)
-  if (o.head !== undefined) o.head = Math.max(300, Math.min(o.head, maxHead))
+  if (o.kind === 'passage' && o.fullHeight){
+    o.head = wall.height
+    delete o.sill
+    delete o.leaf
+    delete o.hinge
+    delete o.swing
+    delete o.entry
+  } else if (o.head !== undefined) o.head = Math.max(300, Math.min(o.head, maxHead))
   if (o.sill !== undefined){
     o.sill = Math.max(0, Math.min(o.sill, (o.head ?? maxHead) - 100))
   }
@@ -159,7 +183,7 @@ export function setWallHeight(shell: ShellDoc, id: string, height: number): bool
   if (!w) return false
   w.height = Math.max(200, Math.min(Math.round(height), 6000))
   for (const o of shell.openings.filter((x) => x.wallId === id)){
-    o.head = Math.min(o.head ?? w.height, w.height - 20)
+    o.head = o.kind === 'passage' && o.fullHeight ? w.height : Math.min(o.head ?? w.height, w.height - 20)
     if (o.sill !== undefined) o.sill = Math.min(o.sill, (o.head ?? w.height) - 100)
   }
   return true

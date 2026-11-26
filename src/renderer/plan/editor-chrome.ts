@@ -1,0 +1,77 @@
+/** Move existing controls so their shortcuts, state and native-menu handlers remain shared. */
+export function installEditorChrome(setTool: (tool: 'wall' | 'opening') => void): () => void {
+  const header = document.querySelector<HTMLElement>('.app > header')!
+  const stage = document.querySelector<HTMLElement>('#stage')!
+  if (header.classList.contains('editor-header')) return () => {}
+
+  const get = (id: string) => document.getElementById(id)!
+  const groupOf = (id: string) => get(id).parentElement!
+  const make = (tag: 'div' | 'details' | 'summary' | 'button', className: string) => {
+    const el = document.createElement(tag)
+    el.className = className
+    return el
+  }
+
+  header.classList.add('editor-header')
+  header.append(get('viewSeg'),get('paneBtns'))
+  get('tgLib').textContent = '素材库'
+  get('tgLib').dataset.en = 'Library'
+  get('tgPanel').textContent = '属性'
+  get('tgPanel').dataset.en = 'Properties'
+
+  const fileMenu = groupOf('exportJson').closest<HTMLElement>('details')!
+  for (const duplicate of [header.querySelector<HTMLElement>('.brand')!, header.querySelector<HTMLElement>('.spacer')!,
+    groupOf('undo'), get('langSel'), get('fullscreen'), fileMenu]) duplicate.hidden = true
+
+  const stack = make('div','editor-tools')
+  const tools = make('div','editor-tool-row')
+  tools.setAttribute('role','group')
+  const display = document.createElement('details')
+  display.id = 'editorDisplay'
+  display.className = 'editor-display'
+  const summary = make('summary','btn')
+  summary.dataset.en = 'Display'
+  summary.textContent = '显示'
+  const popover = make('div','editor-display-panel')
+  const camera = groupOf('vIso')
+  const lighting = groupOf('sun').closest<HTMLElement>('.grp')!
+  const cut = document.querySelector<HTMLElement>('[data-cut]')!.parentElement!
+  popover.append(get('layers'),camera,get('toggles3d'),lighting)
+  display.append(summary,popover)
+
+  const directTools = get('tools')
+  for (const [key,zh,en] of [['wall','画墙','Draw wall'],['opening','门窗','Openings']] as const){
+    const button = document.createElement('button')
+    button.className = 'btn'
+    button.dataset.tool = key
+    button.dataset.en = en
+    button.textContent = zh
+    button.onclick = () => { display.open = false; setTool(key) }
+    directTools.insertBefore(button,directTools.querySelector('[data-tool="demolish"]'))
+  }
+  directTools.querySelector<HTMLElement>('[data-tool="demolish"]')!.hidden = true
+  tools.append(directTools,get('modes3d'),cut,display)
+  stack.append(tools,get('drawOpts'))
+  stage.append(stack)
+
+  const zoom = groupOf('zoomIn')
+  zoom.classList.add('editor-zoom')
+  zoom.setAttribute('role','group')
+  get('s60').hidden = true
+  get('s100').hidden = true
+  stage.append(zoom)
+
+  const closeDisplay = () => { display.open = false }
+  document.addEventListener('pointerdown', event => {
+    if (display.open && !display.contains(event.target as Node)) closeDisplay()
+  })
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && display.open){
+      event.preventDefault()
+      event.stopPropagation()
+      closeDisplay()
+      summary.focus()
+    }
+  }, true)
+  return closeDisplay
+}

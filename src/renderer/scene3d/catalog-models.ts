@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { modelHeights, storageLayouts } from '../core/catalog'
+import { cabinetLayouts, modelHeights, storageLayouts } from '../core/catalog'
 import type { Furniture } from '../core/types'
 
 type MaterialFor = (color: string, options?: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial
@@ -866,13 +866,63 @@ function archObject(type: string, k: Kit, ceiling: number) {
   }
 }
 
+function cabinetModel(type: string, layout: string, k: Kit){
+  const { box, panels, shelves, rod, tray, carcass, light, dark, metal, clothes } = k
+  const wardrobe = type.startsWith('wardrobe')
+  if (layout === 'filler'){
+    box(.95,1,.08,0,0,.46)
+    return
+  }
+  if (layout === 'washerbay' || layout === 'fridgebay'){
+    // The recess stays open so the appliance can be positioned inside it.
+    const high = layout === 'fridgebay'
+    box(1,.035,1,0,.965,0,light)
+    for (const x of [-.485,.485]) box(.03,1,1,x,0)
+    if (high){
+      box(1,.025,1,0,.88,0,light)
+      panels(2,1,.902,.963)
+    }
+    return
+  }
+  if (layout === 'sink'){
+    carcass(.075,.94)
+    panels(2,1,.09,.92)
+    box(1,.047,.24,0,.94,-.38,light)
+    box(1,.047,.19,0,.94,.405,light)
+    for (const x of [-.425,.425]) box(.15,.047,.57,x,.94,.025,light)
+    tray(.70,.57,.135,0,.852,.025,metal)
+    rod([0,.981,-.29],[0,1.19,-.29],.012)
+    rod([0,1.19,-.29],[0,1.19,-.08],.012)
+    return
+  }
+  carcass(wardrobe ? .02 : .075)
+  if (layout === 'hob'){
+    panels(2,1,.089,.793)
+    panels(1,1,.802,.945,true,light)
+    box(.88,.033,.84,0,.961,0,'#5e6667')
+  } else if (layout === 'drawers'){
+    panels(1,3,.085,wardrobe ? .47 : .95,true)
+    if (wardrobe) shelves([.48,.66,.83])
+  } else if (layout === 'pullout'){
+    for (const y of [.13,.46,.74]) tray(.85,.8,.19,0,y,.05,dark)
+    panels(1,1,.086,.95)
+  } else if (layout === 'shelves'){
+    shelves([.19,.39,.59,.79])
+  } else {
+    shelves([.19,.82])
+    rod([-.42,.755,0],[.42,.755,0],.014)
+    for (const [i,color] of ['#a58877','#739096','#c5b59b'].entries()) clothes(-.24+i*.24,.755,.37,color)
+  }
+}
+
 export function buildCatalogModel(f: Furniture, material: MaterialFor, ceiling: number): THREE.Group | undefined {
   const height = modelHeights.get(f.type)
   if (!height) return
   const isStoreyComponent = ['switchbackstairs','spiralstairs','roundcolumn','slatpartition'].includes(f.type)
   const kit = modelKit(f, isStoreyComponent ? height + ceiling - 2.8 : height, material)
-  const layout = storageLayouts.get(f.type)
-  if (layout) storageModel(layout, kit)
+  const layout = storageLayouts.get(f.type), cabinet = cabinetLayouts.get(f.type)
+  if (cabinet) cabinetModel(f.type,cabinet,kit)
+  else if (layout) storageModel(layout, kit)
   else if (!applianceModel(f.type, kit, ceiling) && !roomModel(f.type, kit, ceiling) && !archObject(f.type, kit, ceiling)) return
   return kit.group
 }

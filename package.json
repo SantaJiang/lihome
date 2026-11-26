@@ -1,6 +1,6 @@
 {
   "name": "floorcraft",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Floor Plan Designer — a 1:1 desktop port of the floorplan-3d HTML app",
   "productName": "Floor Plan Designer",

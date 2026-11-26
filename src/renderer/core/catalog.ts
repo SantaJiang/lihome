@@ -51,7 +51,22 @@ export const STORAGE = [
   ['modularbincab', '斜口零件盒架', 'Open-front Bin Rack', 760, 320, 1330, '#809a9d', 'bins'],
 ] satisfies StorageAsset[]
 
-export const ROOM_ASSETS: Record<string, Asset[]> = {
+export const CABINET_MODULES = [
+  ['sinkbase','水槽地柜','Sink Base Cabinet',800,600,900,'#acb9ac','sink'],
+  ['hobbase','灶具地柜','Cooktop Base Cabinet',800,600,900,'#acb9ac','hob'],
+  ['drawerbase','三抽地柜','Three-drawer Base Cabinet',600,600,900,'#acb9ac','drawers'],
+  ['dishwasherbay','嵌入式洗碗机柜位','Built-in Dishwasher Bay',640,600,900,'#acb9ac','washerbay'],
+  ['fridgehousing','冰箱高柜柜位','Tall Refrigerator Housing',980,720,2250,'#acb9ac','fridgebay'],
+  ['narrowbase','地柜窄拉篮','Narrow Base Pull-out',200,600,900,'#acb9ac','pullout'],
+  ['cabinetfiller','橱柜收口板','Cabinet Filler',80,600,900,'#acb9ac','filler'],
+  ['wardroberail','衣柜挂衣模块','Wardrobe Hanging Module',600,580,2200,'#b99c7f','hanging'],
+  ['wardrobeshelves','衣柜叠衣模块','Wardrobe Shelf Module',600,580,2200,'#b99c7f','shelves'],
+  ['wardrobedrawers','衣柜抽屉模块','Wardrobe Drawer Module',600,580,2200,'#b99c7f','drawers'],
+] satisfies StorageAsset[]
+
+export const cabinetLayouts = new Map(CABINET_MODULES.map(([type,,,,,,,layout]) => [type,layout]))
+
+export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
   '卧室': [
     ['loftbed', '高架床带书桌', 'Loft Bed with Desk', 1050, 2050, 1850, '#acb8a9'],
     ['murphybed', '壁床', 'Wall Bed', 1580, 460, 2200, '#baa48b'],
@@ -83,6 +98,7 @@ export const ROOM_ASSETS: Record<string, Asset[]> = {
     ['projector', '吊装投影仪', 'Ceiling-mounted Projector', 365, 300, 240, '#b8bfc1'],
     ['minifridge', '台下小冰箱', 'Under-counter Fridge', 530, 560, 820, '#94a7ad'],
   ],
+  '橱柜模块': CABINET_MODULES.slice(0,7),
   '书房 · 休闲': [
     ['standingdesk', '电动升降桌', 'Standing Desk', 1400, 700, 1120, '#bc9f80'],
     ['cornerdesk', '转角工作台', 'L-shaped Workstation', 1600, 1400, 750, '#b69472'],
@@ -123,6 +139,7 @@ export const STORAGE_GROUPS = [
   { zh: '置物架 · 壁挂', en: 'Shelving & Wall Storage', legacyTypes: ['bookshelf', 'laddershelf', 'magazinerack'], items: STORAGE.slice(14, 24) },
   { zh: '箱盒 · 篮筐', en: 'Boxes & Baskets', items: STORAGE.slice(24, 34) },
   { zh: '专项收纳', en: 'Specialty Storage', items: STORAGE.slice(34) },
+  { zh: '衣柜模块', en: 'Wardrobe Modules', items: CABINET_MODULES.slice(7) },
 ]
 
 export const EXTRA_LIB: LibCategory[] = Object.entries(ROOM_ASSETS).map(([cat, items]) => ({
@@ -130,7 +147,7 @@ export const EXTRA_LIB: LibCategory[] = Object.entries(ROOM_ASSETS).map(([cat, i
 }))
 
 const ROOM_MODELS = Object.values(ROOM_ASSETS).flat()
-const assets = [...STORAGE, ...ROOM_MODELS, ...ARCH_OBJECTS, ...APPLIANCE_MODELS]
+const assets = [...STORAGE, ...CABINET_MODULES.slice(7), ...ROOM_MODELS, ...ARCH_OBJECTS, ...APPLIANCE_MODELS]
 export const assetNames = Object.fromEntries(assets.map(([, zh, en]) => [zh, en]))
 export const modelHeights = new Map(assets.map(([type, , , , , height]) => [type, height / 1000]))
 export const storageLayouts = new Map(STORAGE.map(([type, , , , , , , layout]) => [type, layout]))

@@ -256,6 +256,7 @@ export interface WallPreset { kind: Wall[4]; thickness: number; height: number }
 export interface OpeningPreset {
   kind: OpeningKind
   width: number
+  fullHeight?: boolean
   leaf?: boolean
   sill?: number
   head?: number
@@ -284,7 +285,7 @@ export const ARCH_LIB: ArchAsset[] = [
   { key: 'clerestory', zh: '高侧窗', en: 'Clerestory Window', opening: { kind: 'window', width: 1600, sill: 1900, head: 2550 } },
   { key: 'ribbonwindow', zh: '厨房横窗', en: 'Kitchen Ribbon Window', opening: { kind: 'window', width: 1800, sill: 1100, head: 1750 } },
   { key: 'slide', zh: '推拉门', en: 'Sliding Door', opening: { kind: 'slide', width: 1600 } },
-  { key: 'arch', zh: '连通口', en: 'Open Passage', opening: { kind: 'passage', width: 1400 } },
+  { key: 'arch', zh: '通高连通口', en: 'Full-height Passage', hintZh: '地面到墙顶', hintEn: 'Floor to wall top', opening: { kind: 'passage', width: 1400, fullHeight: true } },
   ...ARCH_OBJECTS.map(([key, zh, en]) => ({ key, zh, en }))
 ]
 

@@ -40,7 +40,7 @@ test('all added furniture can be placed and rendered in 2D and 3D', async () => 
     for (const [type] of STORAGE){
       await ctx.page.locator(`.item[data-type="${type}"]`).click()
     }
-    await expect(furn).toHaveCount(before + 76)
+    await expect(furn).toHaveCount(before + 83)
     await ctx.page.keyboard.press('t')
     await expect(ctx.page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
     await expect(ctx.page.locator('#view3d canvas')).toBeVisible()
@@ -85,10 +85,10 @@ test('architecture has 3D cards and places distinct components', async () => {
 test('furniture and dedicated storage cards show distinct 3D models and support search', async () => {
   const ctx = await launch()
   try {
-    await expect(ctx.page.locator('.item')).toHaveCount(98)
+    await expect(ctx.page.locator('.item')).toHaveCount(105)
     await preview(ctx.page,'.item[data-key="0:0"]')
     await ctx.page.locator('[data-libtab="storage"]').click()
-    await expect(ctx.page.locator('.item')).toHaveCount(56)
+    await expect(ctx.page.locator('.item')).toHaveCount(59)
     const wardrobe = await preview(ctx.page,'.item[data-type="slidewardrobe"]')
     const corner = await preview(ctx.page,'.item[data-type="cornerwardrobe"]')
     expect(wardrobe).not.toBe(corner)
@@ -97,7 +97,12 @@ test('furniture and dedicated storage cards show distinct 3D models and support 
     await preview(ctx.page,'.item[data-type="clearbox"]')
     await ctx.page.locator('.item[data-type="clearbox"]').click()
     await expect(ctx.page.locator('#fName')).toHaveValue('透明扣盖收纳箱')
-    await ctx.page.locator('#langSel [data-lang="en"]').click()
+    await ctx.app.evaluate(({ Menu, BrowserWindow }) => {
+      const language = Menu.getApplicationMenu()?.items.find(item => item.label === '语言')
+      const english = language?.submenu?.items.find(item => item.label === 'English')
+      if (!english) throw new Error('English menu item missing')
+      english.click(english, BrowserWindow.getFocusedWindow()!, {} as Electron.KeyboardEvent)
+    })
     await expect(ctx.page.locator('.item b')).toHaveText('Clear Latching Tote')
     await ctx.page.locator('#libSearch').fill('wire basket')
     await expect(ctx.page.locator('.item b')).toHaveText('Wire Basket Drawers')
@@ -137,5 +142,25 @@ test('appliance tab contains relocated models and distinct refrigerator and laun
   } finally {
     await ctx.app.close()
     rmSync(ctx.dir, { recursive: true, force: true })
+  }
+})
+
+test('cabinet modules have previews and furniture clearance can be toggled', async () => {
+  const ctx = await launch()
+  try {
+    await ctx.page.locator('#libSearch').fill('三抽地柜')
+    await preview(ctx.page,'.item[data-type="drawerbase"]')
+    await ctx.page.locator('.item[data-type="drawerbase"]').click()
+    const clearance = ctx.page.locator('#gClearance .furn-clearance')
+    await expect(clearance).toHaveCount(0)
+    await ctx.page.locator('#editorDisplay summary').click()
+    await ctx.page.locator('#clearanceBtn').click()
+    expect(await clearance.count()).toBeGreaterThan(0)
+    await ctx.page.locator('#clearanceBtn').click()
+    await expect(clearance).toHaveCount(0)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir, { recursive:true, force:true })
   }
 })

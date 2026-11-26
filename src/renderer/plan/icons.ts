@@ -368,6 +368,13 @@ function catalogPlan(type: string, w: number, d: number, color: string): string 
       return l(.50,.50,.50+.49*Math.cos(a),.50+.49*Math.sin(a));
     }).join('') + round(.50,.50,.055,.055,dark);
     case 'chestfreezer': case 'stacklaundry': case 'minifridge': return base + inset() + r(.30,.86,.40,.099,dark);
+    case 'sinkbase': return base + r(.15,.23,.70,.57,dark) + round(.5,.53,.045,.06,light);
+    case 'hobbase': return base + r(.06,.07,.88,.86,dark);
+    case 'dishwasherbay': case 'fridgehousing':
+      return r(0,0,.035,1) + r(.965,0,.035,1) + l(.035,.96,.965,.96,DASH);
+    case 'cabinetfiller': return r(0,.92,1,.08);
+    case 'drawerbase': case 'narrowbase': case 'wardroberail': case 'wardrobeshelves': case 'wardrobedrawers':
+      return base + l(.05,.90,.95,.90);
     case 'projector': return base + r(.59,.91,.24,.09,dark);
     case 'fridgebottom': case 'fridgesingle': case 'fridgetop': case 'fridgetriple': case 'freezerupright':
     case 'fridgeside': case 'fridgecross': case 'fridgefrench': case 'winecooler':

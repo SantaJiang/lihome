@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — 2026-11-26
+
+- Simplified the desktop header and moved contextual tools, display options and zoom onto the canvas.
+- Create doors and windows by dragging along a wall. Full-height passages can also be converted from existing doorways.
+- Added kitchen and wardrobe modules and a 2D overlay for estimated operating clearances.
+- Improved endpoint snapping when joining walls.
+
 ## 1.0.1 — 2026-11-26
 
 - **Project library**: welcome screen, thumbnail grid, search/sort, new/open/close,

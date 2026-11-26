@@ -6,7 +6,7 @@ import { ROOMS, WALLS, WALL_IDS, WINS, DOORS, SLIDES, LEVEL_REVISION, DEMO_WALL_
 import { WORLD_ORIGIN } from '../core/env'
 import { getLevel, getLevels, getProject } from '../core/shell'
 import { effectiveFloorHoles } from '../core/levels'
-import { openingGeometry, pointInPolygon, sampleWallPoints, wallLength, wallSegmentOutline } from '../core/wall-geometry'
+import { openingGeometry, pointInPolygon, pointAt as samplePoint, wallLength, wallSegmentOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit } from '../core/state'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
@@ -1174,7 +1174,7 @@ function buildCustomStructure(shell, target = archUp, withColliders = true, cut 
     for (const [t0, t1] of solidIntervals(w, ops)) extrudeWallInterval(w, t0, t1, 0, top, wallMats, target);
     for (const o of ops){
       const g = openingGeometry(w, o);
-      const head = Math.min((o.head ?? 2100) / 1000, top);
+      const head = o.kind === 'passage' && o.fullHeight ? top : Math.min((o.head ?? 2100) / 1000, top);
       const sill = Math.min((o.sill ?? 0) / 1000, head);
       if (top > head + .002) extrudeWallInterval(w, g.t0, g.t1, head, top, wallMats, target);
       const thin = { ...w, thickness: 24 };
@@ -1188,14 +1188,16 @@ function buildCustomStructure(shell, target = archUp, withColliders = true, cut 
       }
     }
     if (withColliders){
-      const pts = sampleWallPoints(w, 180);
-      for (let i = 1; i < pts.length; i++){
-        const a = pts[i - 1], b = pts[i];
-        const pad = Math.max(.12, M(w.thickness) / 2);
-        colliders.push([
-          Math.min(wx(a[0]), wx(b[0])) - pad, Math.min(wz(a[1]), wz(b[1])) - pad,
-          Math.max(wx(a[0]), wx(b[0])) + pad, Math.max(wz(a[1]), wz(b[1])) + pad
-        ]);
+      const pad = Math.max(.12, M(w.thickness) / 2);
+      for (const [start,end] of solidIntervals(w,ops.filter(o => o.kind === 'passage' && o.fullHeight))){
+        const n = Math.max(1,Math.ceil((end-start)*wallLength(w)/180));
+        let a = samplePoint(w,start);
+        for (let i=1;i<=n;i++){
+          const b = samplePoint(w,start+(end-start)*i/n);
+          colliders.push([Math.min(wx(a[0]),wx(b[0]))-pad, Math.min(wz(a[1]),wz(b[1]))-pad,
+            Math.max(wx(a[0]),wx(b[0]))+pad, Math.max(wz(a[1]),wz(b[1]))+pad]);
+          a = b;
+        }
       }
     }
   }

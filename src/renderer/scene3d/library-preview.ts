@@ -25,8 +25,8 @@ function architectureModel(asset: ArchAsset) {
     box(2.8,height/1000,thickness/1000,0,0,0,color)
     box(.66,height/1000,thickness/1000,1.4-thickness/2000,0,.33,color)
   } else if (asset.opening) {
-    const { kind, width, leaf, sill, head } = asset.opening
-    const w = width/1000, s = (sill ?? 0)/1000, h = (head ?? (kind === 'slide' ? 2400 : 2100))/1000
+    const { kind, width, leaf, sill, head, fullHeight } = asset.opening
+    const w = width/1000, s = (sill ?? 0)/1000, h = fullHeight ? 2.8 : (head ?? (kind === 'slide' ? 2400 : 2100))/1000
     const color = '#beb4a4', pier = .32, t = .22
     for (const x of [-1,1]) box(pier,2.8,t,x*(w+pier)/2,0,0,color)
     box(w,2.8-h,t,0,h,0,color)

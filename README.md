@@ -34,18 +34,21 @@ Desktop additions:
   thumbnails, migration from the legacy localStorage plan.
 - **Free structural editor** — draw straight, diagonal and circular-arc walls
   (centreline + thickness + per-wall height + sagitta), place doors/windows/sliders/
-  passages, auto-generate rooms, drag walls, endpoints and arc midpoints, multi-floor
+  passages by dragging along the host wall, auto-generate rooms, drag walls,
+  endpoints and arc midpoints, multi-floor
   with a floor switcher, duplicate/delete floors and per-floor storey height
   (3000 mm for new floors).
 - **3D all-floor view** — stack every floor at its elevation (upper floor slabs are
   cut away so lower levels stay visible), plus manual floor openings and automatic
   stairwell openings derived from staircases on the floor below.
-- **219 furniture and appliance items and 26 architecture assets/tools** — 3D previews for every
-  desktop library card. The dedicated Storage tab groups 56 wardrobes, cabinets,
+- **229 furniture and appliance items and 26 architecture assets/tools** — 3D previews for every
+  desktop library card. The dedicated Storage tab groups 59 wardrobes, cabinets,
   shelves, containers and organizers. The Appliances tab groups 65 models by use,
   including multiple refrigeration and laundry layouts. Architecture includes window presets,
   straight, switchback and spiral stairs, railings, partitions and level changes.
   Each tab has a search field. The Web/parity catalog has the original 60 items.
+- **Layout planning** — modular kitchen and wardrobe cabinets, plus an optional
+  2D overlay for estimated door swings, drawer extents and access space.
 - Native menus (three languages), native open/save dialogs
 - Window position/size/maximized restore
 - Fully offline: Three.js is bundled locally (no CDN)
