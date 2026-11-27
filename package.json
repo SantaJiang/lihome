@@ -1,6 +1,6 @@
 {
   "name": "lihome",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "立家 Lihome — a 1:1 desktop port of the floorplan-3d HTML app",
   "productName": "Lihome",
@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "build:web": "vite build --config vite.web.config.ts",
+    "build:web": "vite build --config vite.web.config.ts && node scripts/copy-licenses.mjs out/web",
     "preview:web": "node tools/serve.mjs out/web",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
@@ -22,10 +22,11 @@
     "test:electron": "pnpm build && playwright test -c playwright.electron.config.ts",
     "check:reference": "node scripts/check-reference.mjs",
     "check:parity-map": "node scripts/check-parity-map.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs",
     "package:mac": "electron-builder --mac",
     "package:win": "electron-builder --win",
     "package:linux": "electron-builder --linux",
-    "check": "pnpm check:reference && pnpm check:parity-map && pnpm typecheck && pnpm test"
+    "check": "pnpm check:reference && pnpm check:parity-map && pnpm check:licenses && pnpm typecheck && pnpm test"
   },
   "dependencies": {
     "electron-log": "5.4.4"

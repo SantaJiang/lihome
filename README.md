@@ -126,7 +126,8 @@ docs/            parity checklist, architecture, projects, furniture sources
 ## License
 
 MIT. Original work Copyright (c) 2026 wuyi; desktop port Copyright (c) 2026
-Lihome contributors. See [LICENSE](LICENSE) and
+Lihome contributors. See [LICENSE](LICENSE),
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and
 [`reference/PROVENANCE.md`](reference/PROVENANCE.md).
 
 Upstream author: [@akokoi1](https://x.com/akokoi1).

@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, Menu, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, Menu, shell, type MenuItemConstructorOptions } from 'electron'
+import { join } from 'node:path'
 import { IPC } from '../shared/ipc'
 import { MENU_STRINGS } from '../shared/menu-strings'
 import type { Lang, MenuAction } from '../shared/types'
@@ -33,6 +34,23 @@ function license(win: BrowserWindow, lang: Lang){
     detail: s.about.licenseDetail,
     buttons: [s.about.ok]
   })
+}
+
+async function openLicenses(win: BrowserWindow, lang: Lang){
+  const s = MENU_STRINGS[lang]
+  const file = app.isPackaged
+    ? join(process.resourcesPath, 'THIRD_PARTY_NOTICES.md')
+    : join(app.getAppPath(), 'THIRD_PARTY_NOTICES.md')
+  const error = await shell.openPath(file)
+  if (error){
+    await dialog.showMessageBox(win, {
+      type: 'error',
+      title: s.help.licenses,
+      message: s.help.licenses,
+      detail: error,
+      buttons: [s.about.ok]
+    })
+  }
 }
 
 export function buildMenu(win: BrowserWindow, lang: Lang){
@@ -153,7 +171,8 @@ export function buildMenu(win: BrowserWindow, lang: Lang){
       label: s.help.menu,
       submenu: [
         { label: s.help.about, click: () => about(win, lang) },
-        { label: s.help.license, click: () => license(win, lang) }
+        { label: s.help.license, click: () => license(win, lang) },
+        { label: s.help.licenses, click: () => void openLicenses(win, lang) }
       ]
     }
   )

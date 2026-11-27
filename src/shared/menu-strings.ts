@@ -48,7 +48,7 @@ interface MenuStrings {
   }
   tools: { menu: string; select: string; measure: string; demolish: string }
   language: { menu: string; zh: string; zht: string; en: string }
-  help: { menu: string; about: string; license: string }
+  help: { menu: string; about: string; license: string; licenses: string }
   about: {
     title: string
     detail: string
@@ -57,6 +57,11 @@ interface MenuStrings {
     ok: string
   }
 }
+
+// The MIT notice is identical in every language; keep one copy so the
+// Traditional Chinese dialog can never drift back to a "see LICENSE" stub.
+const MIT_LICENSE_TEXT =
+  'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.'
 
 export const MENU_STRINGS: Record<Lang, MenuStrings> = {
   zh: {
@@ -107,13 +112,12 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     },
     tools: { menu: '工具', select: '选择 / 移动', measure: '测量', demolish: '拆改墙体' },
     language: { menu: '语言', zh: '简体中文', zht: '繁體中文', en: 'English' },
-    help: { menu: '帮助', about: '关于 立家', license: '许可证' },
+    help: { menu: '帮助', about: '关于 立家', license: '许可证', licenses: '开源许可' },
     about: {
       title: '立家',
       detail: '版本 {version}\n\n基于 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
-      licenseDetail:
-        'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+      licenseDetail: MIT_LICENSE_TEXT,
       ok: '好'
     }
   },
@@ -165,12 +169,12 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     },
     tools: { menu: '工具', select: '選擇 / 移動', measure: '測量', demolish: '拆改牆體' },
     language: { menu: '語言', zh: '简体中文', zht: '繁體中文', en: 'English' },
-    help: { menu: '說明', about: '關於 立家', license: '授權條款' },
+    help: { menu: '說明', about: '關於 立家', license: '授權條款', licenses: '開源授權' },
     about: {
       title: '立家',
       detail: '版本 {version}\n\n基於 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
-      licenseDetail: 'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nMIT License — see LICENSE for the full text.',
+      licenseDetail: MIT_LICENSE_TEXT,
       ok: '好'
     }
   },
@@ -222,14 +226,13 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     },
     tools: { menu: 'Tools', select: 'Select / Move', measure: 'Measure', demolish: 'Demolish Walls' },
     language: { menu: 'Language', zh: '简体中文', zht: '繁體中文', en: 'English' },
-    help: { menu: 'Help', about: 'About Lihome', license: 'License' },
+    help: { menu: 'Help', about: 'About Lihome', license: 'License', licenses: 'Open Source Licenses' },
     about: {
       title: 'Lihome',
       detail:
         'Version {version}\n\nLihome — a 1:1 desktop edition of floorplan-3d by wuyi.\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
-      licenseDetail:
-        'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+      licenseDetail: MIT_LICENSE_TEXT,
       ok: 'OK'
     }
   }

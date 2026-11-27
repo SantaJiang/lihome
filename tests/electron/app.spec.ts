@@ -107,6 +107,11 @@ test('native menu drives language, undo/redo, save and open', async () => {
     const labels = await ctx.app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((i) => i.label))
     expect(labels).toContain('File')
     expect(labels).not.toContain('文件')
+    const help = await ctx.app.evaluate(({ Menu }) => {
+      const menu = Menu.getApplicationMenu()
+      return menu?.items.find((item) => item.label === 'Help')?.submenu?.items.map((item) => item.label)
+    })
+    expect(help).toContain('Open Source Licenses')
 
     await ctx.page.locator('.item[data-key="1:4"]').click()
     await ctx.page.waitForTimeout(200)

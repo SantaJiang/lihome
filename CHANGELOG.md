@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.5 — 2026-11-27
+
+- Ship `LICENSE`, `THIRD_PARTY_NOTICES.md`, `LICENSE.electron.txt` and
+  `LICENSES.chromium.html` with every desktop build, and add
+  **Help → Open Source Licenses** to open the notices.
+- Document the licenses of floorplan-3d, three.js, Electron, Chromium, Node.js,
+  ffmpeg and electron-log in `THIRD_PARTY_NOTICES.md`.
+- Use the same full MIT text in the Traditional Chinese license dialog.
+- Copy the license files into the web build and verify packaged notices in CI.
+
 ## 1.0.4 — 2026-11-27
 
 - Renamed the product to **立家 Lihome** — English name *Lihome*, slogan *From flat to home.*

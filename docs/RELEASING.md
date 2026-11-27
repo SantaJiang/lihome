@@ -4,7 +4,7 @@
 
 ```bash
 pnpm install
-pnpm check:reference && pnpm check:parity-map
+pnpm check:reference && pnpm check:parity-map && pnpm check:licenses
 pnpm typecheck && pnpm test
 pnpm test:parity
 pnpm build && pnpm test:electron
@@ -18,6 +18,13 @@ Artifacts are written to `release/`. Configuration lives in `electron-builder.ym
 named `lihome-*` regardless of the in-app language. The in-app display name follows
 the UI language: 立家 for 简体/繁體中文 and Lihome for English. On macOS the bundle
 name is localized via `scripts/after-pack.cjs` (`zh-Hans`/`zh-Hant`/`en`).
+
+`scripts/after-pack.cjs` also copies the license files into every packaged app:
+`LICENSE`, `THIRD_PARTY_NOTICES.md`, `LICENSE.electron.txt` and
+`LICENSES.chromium.html` (macOS: `Contents/Resources`, Windows/Linux:
+`resources`). CI runs `node scripts/check-licenses.mjs --packaged` after
+`electron-builder` to assert they are present. The web build copies `LICENSE`
+and `THIRD_PARTY_NOTICES.md` into `out/web`.
 
 ## CI
 
