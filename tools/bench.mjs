@@ -81,7 +81,7 @@ try {
   const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   out.web = []
   out.web.push(await measureWeb(browser, 'http://127.0.0.1:8031/index.html', 'reference'))
-  out.web.push(await measureWeb(browser, 'http://127.0.0.1:8030/', 'floorcraft'))
+  out.web.push(await measureWeb(browser, 'http://127.0.0.1:8030/', 'lihome'))
   await browser.close()
 
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-bench-'))

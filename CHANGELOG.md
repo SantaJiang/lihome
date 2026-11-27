@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Renamed the product to **立家 Lihome** — English name *Lihome*, slogan *From flat to home.*
+  The bundle id is now `com.lihome.desktop` and the internal protocol is `app://lihome/`.
+
 ## 1.0.3 — 2026-11-26
 
 - Close gaps at connected wall corners in 2D and 3D.

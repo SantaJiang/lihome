@@ -57,10 +57,10 @@ export function updateChrome(){
   const name = document.querySelector<HTMLInputElement>('#pjName')
   if (name && document.activeElement !== name) name.value = current.meta.name
   const brand = document.querySelector('.brand b')
-  if (brand) brand.textContent = tr('户型设计', 'Floor Plan Designer')
+  if (brand) brand.textContent = tr('立家', 'Lihome')
   const saved = document.querySelector('#pjSaved')
   if (saved) saved.textContent = status
-  document.title = `${current.meta.name} — Floor Plan Designer`
+  document.title = `${current.meta.name} — ${tr('立家', 'Lihome')}`
 }
 
 export function setLanguageChrome(){ updateChrome() }
@@ -183,7 +183,7 @@ export async function closeProject(){
   } catch {}
   desktop().notifyProjectState(false)
   document.body.classList.add('pj-mode')
-  document.title = tr('项目库', 'Project Library') + ' — Floor Plan Designer'
+  document.title = tr('项目库', 'Project Library') + ' — ' + tr('立家', 'Lihome')
   current = null
   status = ''
   hooks?.onClosed()

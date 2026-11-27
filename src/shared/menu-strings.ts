@@ -60,7 +60,7 @@ interface MenuStrings {
 
 export const MENU_STRINGS: Record<Lang, MenuStrings> = {
   zh: {
-    appName: 'Floor Plan Designer',
+    appName: 'Lihome',
     file: {
       menu: '文件',
       open: '打开方案…',
@@ -68,7 +68,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       exportPng: '导出图片…',
       reset: '重置为默认方案',
       close: '关闭窗口',
-      quit: '退出 Floor Plan Designer',
+      quit: '退出 立家',
       newProject: '新建项目',
       gallery: '项目库…',
       closeProject: '关闭项目',
@@ -107,18 +107,18 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     },
     tools: { menu: '工具', select: '选择 / 移动', measure: '测量', demolish: '拆改墙体' },
     language: { menu: '语言', zh: '简体中文', zht: '繁體中文', en: 'English' },
-    help: { menu: '帮助', about: '关于 Floor Plan Designer', license: '许可证' },
+    help: { menu: '帮助', about: '关于 立家', license: '许可证' },
     about: {
-      title: 'Floor Plan Designer',
-      detail: '版本 {version}\n\n基于 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Floorcraft contributors · MIT License',
+      title: '立家 Lihome',
+      detail: '版本 {version}\n\n基于 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
       licenseDetail:
-        'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Floorcraft contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+        'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
       ok: '好'
     }
   },
   zht: {
-    appName: 'Floor Plan Designer',
+    appName: 'Lihome',
     file: {
       menu: '檔案',
       open: '開啟方案…',
@@ -126,7 +126,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       exportPng: '匯出圖片…',
       reset: '重設為預設方案',
       close: '關閉視窗',
-      quit: '結束 Floor Plan Designer',
+      quit: '結束 立家',
       newProject: '新增專案',
       gallery: '專案庫…',
       closeProject: '關閉專案',
@@ -165,17 +165,17 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     },
     tools: { menu: '工具', select: '選擇 / 移動', measure: '測量', demolish: '拆改牆體' },
     language: { menu: '語言', zh: '简体中文', zht: '繁體中文', en: 'English' },
-    help: { menu: '說明', about: '關於 Floor Plan Designer', license: '授權條款' },
+    help: { menu: '說明', about: '關於 立家', license: '授權條款' },
     about: {
-      title: 'Floor Plan Designer',
-      detail: '版本 {version}\n\n基於 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Floorcraft contributors · MIT License',
+      title: '立家 Lihome',
+      detail: '版本 {version}\n\n基於 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
-      licenseDetail: 'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Floorcraft contributors\n\nMIT License — see LICENSE for the full text.',
+      licenseDetail: 'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nMIT License — see LICENSE for the full text.',
       ok: '好'
     }
   },
   en: {
-    appName: 'Floor Plan Designer',
+    appName: 'Lihome',
     file: {
       menu: 'File',
       open: 'Open Plan…',
@@ -183,7 +183,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       exportPng: 'Export Image…',
       reset: 'Reset to Default Plan',
       close: 'Close Window',
-      quit: 'Quit Floor Plan Designer',
+      quit: 'Quit Lihome',
       newProject: 'New Project',
       gallery: 'Project Library…',
       closeProject: 'Close Project',
@@ -222,14 +222,14 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     },
     tools: { menu: 'Tools', select: 'Select / Move', measure: 'Measure', demolish: 'Demolish Walls' },
     language: { menu: 'Language', zh: '简体中文', zht: '繁體中文', en: 'English' },
-    help: { menu: 'Help', about: 'About Floor Plan Designer', license: 'License' },
+    help: { menu: 'Help', about: 'About Lihome', license: 'License' },
     about: {
-      title: 'Floor Plan Designer',
+      title: 'Lihome',
       detail:
-        'Version {version}\n\nA 1:1 desktop edition of floorplan-3d by wuyi.\n© 2026 Floorcraft contributors · MIT License',
+        'Version {version}\n\n立家 Lihome — a 1:1 desktop edition of floorplan-3d by wuyi.\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
       licenseDetail:
-        'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Floorcraft contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+        'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
       ok: 'OK'
     }
   }

@@ -26,7 +26,7 @@ Measured on 2026-11-24, macOS 27.2.1, Apple silicon (M-series), Electron 45.4.1,
 1440×900 DPR 1, Chromium headless with SwiftShader for the Web comparison. Raw output:
 `docs/performance.json`.
 
-| Metric | Reference (web) | Floorcraft | Target |
+| Metric | Reference (web) | Lihome | Target |
 | --- | --- | --- | --- |
 | DOM ready | 106 ms | 74 ms | ≤ reference |
 | Electron cold start → plan rendered | n/a | **417 ms** | < 2 s |

@@ -2,7 +2,7 @@
 
 ## Process model
 
-- **Main** (`src/main`): BrowserWindow lifecycle, secure `app://floorcraft/` protocol,
+- **Main** (`src/main`): BrowserWindow lifecycle, secure `app://lihome/` protocol,
   CSP/security policy, native menus, native file dialogs, window-state persistence,
   settings, logging and crash handling.
 - **Preload** (`src/preload`): a small `contextBridge` surface (`window.desktop`)
@@ -124,7 +124,7 @@ ProjectDoc (v3)
 
 ## Security
 
-- Custom standard/secure scheme `app://floorcraft/`; path traversal rejected.
+- Custom standard/secure scheme `app://lihome/`; path traversal rejected.
 - Strict CSP for `app://` responses; no remote content; all http(s) requests are
   cancelled in packaged production.
 - Permission requests denied; navigation and webviews blocked; new windows denied.

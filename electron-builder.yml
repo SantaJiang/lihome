@@ -1,6 +1,6 @@
-appId: com.floorcraft.desktop
-productName: Floor Plan Designer
-copyright: Copyright © 2026 Floorcraft contributors; based on floorplan-3d by wuyi (MIT)
+appId: com.lihome.desktop
+productName: Lihome
+copyright: Copyright © 2026 Lihome contributors; based on floorplan-3d by wuyi (MIT)
 directories:
   output: release
   buildResources: build
@@ -43,9 +43,9 @@ linux:
       arch: [x64]
   category: Graphics
   artifactName: ${productName}-${version}-${arch}.${ext}
-  maintainer: Floorcraft contributors
-  synopsis: Floor plan and interior design tool
-  description: A 1:1 desktop edition of the floorplan-3d interior design app.
+  maintainer: Lihome contributors
+  synopsis: 立家 Lihome — floor plan and interior design tool
+  description: 立家 Lihome, a 1:1 desktop edition of the floorplan-3d interior design app.
   syncDesktopName: true
 appImage:
   artifactName: ${productName}-${version}-${arch}.${ext}

@@ -14,7 +14,7 @@ pnpm package:linux   # AppImage + deb (x64; typically run on Linux/CI)
 ```
 
 Artifacts are written to `release/`. Configuration lives in `electron-builder.yml`;
-`appId` is `com.floorcraft.desktop` and the product name is `Floor Plan Designer`.
+`appId` is `com.lihome.desktop` and the product name is `Lihome`.
 
 ## CI
 

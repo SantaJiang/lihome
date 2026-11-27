@@ -85,7 +85,7 @@ test('app boots offline, loads the exact default plan, and runs 3D', async () =>
     await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 15_000 })
     await ctx.page.waitForTimeout(2500)
     expect(await ctx.page.evaluate(() => document.body.classList.contains('m3d'))).toBe(true)
-    expect(requests.every((u) => u.startsWith('app://floorplan-design/') || u.startsWith('app://floorcraft/') || u.startsWith('data:') || u.startsWith('blob:'))).toBe(true)
+    expect(requests.every((u) => u.startsWith('app://lihome/') || u.startsWith('data:') || u.startsWith('blob:'))).toBe(true)
     expect(ctx.errors).toEqual([])
   } finally {
     await close(ctx)

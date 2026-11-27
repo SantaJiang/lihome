@@ -18,9 +18,9 @@ import { initProjectStore, installProjectIpc } from './projects'
 import { getLanguage, getVersion, setLanguage } from './settings'
 import { loadWindowState, trackWindowState } from './window-state'
 
-app.setName('Floor Plan Designer')
+app.setName('Lihome')
 if (process.env.FLOORCRAFT_USER_DATA) app.setPath('userData', process.env.FLOORCRAFT_USER_DATA)
-if (process.platform === 'win32') app.setAppUserModelId('com.floorcraft.desktop')
+if (process.platform === 'win32') app.setAppUserModelId('com.lihome.desktop')
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -70,10 +70,10 @@ if (!gotLock) {
     installProjectIpc(trusted)
 
     app.setAboutPanelOptions({
-      applicationName: 'Floor Plan Designer',
+      applicationName: '立家 Lihome',
       applicationVersion: getVersion(),
       version: getVersion(),
-      copyright: '© 2026 Floorcraft contributors; based on floorplan-3d by wuyi (MIT)'
+      copyright: '© 2026 Lihome contributors; based on floorplan-3d by wuyi (MIT)'
     })
 
     createWindow()
@@ -104,7 +104,7 @@ if (!gotLock) {
       minHeight: 600,
       show: false,
       backgroundColor: '#f3efe7',
-      title: 'Floor Plan Designer',
+      title: '立家 Lihome',
       fullscreenable: true,
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
@@ -139,7 +139,7 @@ if (!gotLock) {
       log.error('render-process-gone', details)
       void dialog.showMessageBox(win, {
         type: 'error',
-        title: 'Floor Plan Designer',
+        title: '立家 Lihome',
         message: 'The window stopped unexpectedly.',
         detail: `${details.reason} (exit code ${details.exitCode})`,
         buttons: ['Reload', 'Close']
@@ -155,7 +155,7 @@ if (!gotLock) {
     const e2e = process.env.FLOORCRAFT_E2E === 'editor' ? 'e2e=editor' : ''
     const url = devUrl
       ? devUrl + (e2e ? (devUrl.includes('?') ? '&' : '?') + e2e : '')
-      : 'app://floorcraft/index.html' + (e2e ? '?' + e2e : '')
+      : 'app://lihome/index.html' + (e2e ? '?' + e2e : '')
     void win.loadURL(url)
   }
 
@@ -208,7 +208,7 @@ if (!gotLock) {
     app.on('web-contents-created', (_event, contents) => {
       contents.setWindowOpenHandler(() => ({ action: 'deny' }))
       contents.on('will-navigate', (event, url) => {
-        const allowed = url.startsWith('app://floorcraft/') || (!!devUrl && url.startsWith(devUrl))
+        const allowed = url.startsWith('app://lihome/') || (!!devUrl && url.startsWith(devUrl))
         if (!allowed) event.preventDefault()
       })
       contents.on('will-attach-webview', (event) => event.preventDefault())
@@ -223,7 +223,7 @@ if (!gotLock) {
 
     ipcMain.handle(IPC.saveFile, (event, payload: { name?: string; bytes?: Uint8Array; kind?: SaveKind }) => {
       if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return { saved: false, error: 'Untrusted sender' }
-      const name = typeof payload?.name === 'string' ? payload.name.slice(0, 200) : 'floor-plan-design.json'
+      const name = typeof payload?.name === 'string' ? payload.name.slice(0, 200) : 'lihome-plan.json'
       const kind: SaveKind = payload?.kind === 'png' ? 'png' : 'json'
       const bytes = payload?.bytes
       if (!(bytes instanceof Uint8Array) || bytes.byteLength > 200 * 1024 * 1024) {
@@ -270,7 +270,7 @@ if (!gotLock) {
   }
 
   function trusted(url: string){
-    if (url.startsWith('app://floorcraft/')) return true
+    if (url.startsWith('app://lihome/')) return true
     return !!devUrl && url.startsWith(devUrl)
   }
 }

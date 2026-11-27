@@ -59,7 +59,7 @@ export const nm = (s: string): string => {
 // 静态文案：元素上写 data-en / data-en-title，中文原文首次切换时存进 dataset
 export function applyStaticLang(){
   document.documentElement.lang = {zh:'zh-CN', zht:'zh-TW', en:'en'}[LANG];
-  document.title = tr('户型装修设计', 'Floor Plan Designer');
+  document.title = window.desktop ? tr('立家', 'Lihome') : tr('户型装修设计', 'Floor Plan Designer');
   document.querySelectorAll<HTMLElement>('[data-en]').forEach(el => { el.dataset.zh ??= el.textContent ?? ''; el.textContent = tr(el.dataset.zh, el.dataset.en ?? ''); });
   document.querySelectorAll<HTMLElement>('[data-en-title]').forEach(el => { el.dataset.zhTitle ??= el.title; el.title = tr(el.dataset.zhTitle, el.dataset.enTitle ?? ''); });
   document.querySelectorAll<HTMLElement>('#langSel [data-lang]').forEach(b => { const on = b.dataset.lang === LANG; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });

@@ -1,10 +1,10 @@
 {
-  "name": "floorcraft",
+  "name": "lihome",
   "version": "1.0.3",
   "private": true,
-  "description": "Floor Plan Designer — a 1:1 desktop port of the floorplan-3d HTML app",
-  "productName": "Floor Plan Designer",
-  "author": "Floorcraft contributors",
+  "description": "立家 Lihome — a 1:1 desktop port of the floorplan-3d HTML app",
+  "productName": "Lihome",
+  "author": "Lihome contributors",
   "license": "MIT",
   "main": "./out/main/index.js",
   "scripts": {
@@ -55,5 +55,5 @@
     "type": "git",
     "url": "https://github.com/wy51ai/floorplan-3d.git"
   },
-  "desktopName": "floor-plan-designer"
+  "desktopName": "lihome"
 }

@@ -1,4 +1,6 @@
-# Floorcraft — Floor Plan Designer
+# 立家 Lihome — 户型与室内设计
+
+**Lihome** — *From flat to home.*
 
 A cross-platform desktop edition of **floorplan-3d**, the single-file floor-plan and
 interior-design app. The original editor remains a strict 1:1 port (logic, behavior,
@@ -121,7 +123,7 @@ docs/            parity checklist, architecture, projects, furniture sources
 ## License
 
 MIT. Original work Copyright (c) 2026 wuyi; desktop port Copyright (c) 2026
-Floorcraft contributors. See [LICENSE](LICENSE) and
+Lihome contributors. See [LICENSE](LICENSE) and
 [`reference/PROVENANCE.md`](reference/PROVENANCE.md).
 
 Upstream author: [@akokoi1](https://x.com/akokoi1).

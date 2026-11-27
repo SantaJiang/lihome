@@ -124,7 +124,7 @@ export class Gallery {
     const list = this.filtered()
     this.root.innerHTML = `
       <div class="pj-head">
-        <div class="pj-brand"><span class="pj-mark"></span><span>Floor Plan Designer</span></div>
+        <div class="pj-brand"><span class="pj-mark"></span><span>${esc(tr('立家', 'Lihome'))}</span></div>
         <input class="pj-search" id="pjSearch" placeholder="${esc(tr('搜索项目…', 'Search projects…'))}" value="${esc(this.q)}">
         <select class="pj-select" id="pjSort">
           ${SORTS.map((s) => `<option value="${s.key}" ${s.key === this.sort ? 'selected' : ''}>${esc(tr(s.zh, s.en))}</option>`).join('')}
@@ -147,7 +147,7 @@ export class Gallery {
   private hero(){
     return `
       <div class="pj-hero">
-        <h1>${esc(tr('欢迎使用 Floor Plan Designer', 'Welcome to Floor Plan Designer'))}</h1>
+        <h1>${esc(tr('欢迎使用 立家', 'Welcome to Lihome'))}</h1>
         <div class="pj-templates">
           <button class="pj-template" data-template="blank">
             <span class="pj-ico">◫</span>

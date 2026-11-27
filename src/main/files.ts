@@ -50,7 +50,7 @@ export async function saveFile(
 }
 
 function safeFilename(name: string, kind: SaveKind){
-  const fallback = kind === 'png' ? 'floor-plan-design.png' : 'floor-plan-design.json'
+  const fallback = kind === 'png' ? 'lihome-plan.png' : 'lihome-plan.json'
   const base = basename(String(name || fallback)).replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_')
   const ext = kind === 'png' ? '.png' : '.json'
   const without = base.toLowerCase().endsWith(ext) ? base.slice(0, -ext.length) : base
