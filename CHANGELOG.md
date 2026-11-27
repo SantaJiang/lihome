@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.4 — 2026-11-27
 
 - Renamed the product to **立家 Lihome** — English name *Lihome*, slogan *From flat to home.*
+  The display name follows the UI language (立家 for 简体/繁體中文, Lihome for English)
+  on macOS, Windows and Linux; installer artifacts are always named `lihome-*`.
   The bundle id is now `com.lihome.desktop` and the internal protocol is `app://lihome/`.
 
 ## 1.0.3 — 2026-11-26

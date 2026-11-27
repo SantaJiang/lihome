@@ -1,6 +1,8 @@
 appId: com.lihome.desktop
 productName: Lihome
 copyright: Copyright © 2026 Lihome contributors; based on floorplan-3d by wuyi (MIT)
+artifactName: lihome-${version}-${arch}.${ext}
+afterPack: scripts/after-pack.cjs
 directories:
   output: release
   buildResources: build
@@ -20,21 +22,26 @@ mac:
   hardenedRuntime: true
   gatekeeperAssess: false
   identity: null
+  extendInfo:
+    CFBundleLocalizations:
+      - en
+      - zh-Hans
+      - zh-Hant
 dmg:
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: lihome-${version}-${arch}.${ext}
 win:
   target:
     - target: nsis
       arch: [x64]
     - target: portable
       arch: [x64]
-  artifactName: ${productName}-${version}-${arch}-setup.${ext}
+  artifactName: lihome-${version}-${arch}-setup.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   deleteAppDataOnUninstall: false
 portable:
-  artifactName: ${productName}-${version}-portable.${ext}
+  artifactName: lihome-${version}-portable.${ext}
 linux:
   target:
     - target: AppImage
@@ -42,12 +49,17 @@ linux:
     - target: deb
       arch: [x64]
   category: Graphics
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: lihome-${version}-${arch}.${ext}
   maintainer: Lihome contributors
-  synopsis: 立家 Lihome — floor plan and interior design tool
-  description: 立家 Lihome, a 1:1 desktop edition of the floorplan-3d interior design app.
+  synopsis: Lihome — floor plan and interior design tool
+  description: Lihome, a 1:1 desktop edition of the floorplan-3d interior design app.
   syncDesktopName: true
+  desktop:
+    entry:
+      Name: Lihome
+      "Name[zh_CN]": 立家
+      "Name[zh_TW]": 立家
 appImage:
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: lihome-${version}-${arch}.${ext}
 deb:
-  artifactName: ${productName}-${version}-${arch}.${ext}
+  artifactName: lihome-${version}-${arch}.${ext}

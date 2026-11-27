@@ -60,7 +60,7 @@ interface MenuStrings {
 
 export const MENU_STRINGS: Record<Lang, MenuStrings> = {
   zh: {
-    appName: 'Lihome',
+    appName: '立家',
     file: {
       menu: '文件',
       open: '打开方案…',
@@ -109,7 +109,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     language: { menu: '语言', zh: '简体中文', zht: '繁體中文', en: 'English' },
     help: { menu: '帮助', about: '关于 立家', license: '许可证' },
     about: {
-      title: '立家 Lihome',
+      title: '立家',
       detail: '版本 {version}\n\n基于 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
       licenseDetail:
@@ -118,7 +118,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     }
   },
   zht: {
-    appName: 'Lihome',
+    appName: '立家',
     file: {
       menu: '檔案',
       open: '開啟方案…',
@@ -167,7 +167,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     language: { menu: '語言', zh: '简体中文', zht: '繁體中文', en: 'English' },
     help: { menu: '說明', about: '關於 立家', license: '授權條款' },
     about: {
-      title: '立家 Lihome',
+      title: '立家',
       detail: '版本 {version}\n\n基於 floorplan-3d（作者 wuyi）的 1:1 桌面版。\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
       licenseDetail: 'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nMIT License — see LICENSE for the full text.',
@@ -226,7 +226,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     about: {
       title: 'Lihome',
       detail:
-        'Version {version}\n\n立家 Lihome — a 1:1 desktop edition of floorplan-3d by wuyi.\n© 2026 Lihome contributors · MIT License',
+        'Version {version}\n\nLihome — a 1:1 desktop edition of floorplan-3d by wuyi.\n© 2026 Lihome contributors · MIT License',
       licenseTitle: 'MIT License',
       licenseDetail:
         'Copyright (c) 2026 wuyi\nCopyright (c) 2026 Lihome contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',

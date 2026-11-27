@@ -97,10 +97,13 @@ test('native menu drives language, undo/redo, save and open', async () => {
   const plan = join(ctx.dir, 'roundtrip.json')
   try {
     expect(await ctx.page.evaluate(() => document.querySelectorAll('#gFurn .furn').length)).toBe(46)
+    expect(await ctx.page.title()).toContain('立家')
 
     await menuItem(ctx.app, ['语言', 'English'])
     await ctx.page.waitForTimeout(400)
     expect(await ctx.page.evaluate(() => document.documentElement.lang)).toBe('en')
+    expect(await ctx.page.title()).toContain('Lihome')
+    expect(await ctx.page.title()).not.toContain('立家')
     const labels = await ctx.app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((i) => i.label))
     expect(labels).toContain('File')
     expect(labels).not.toContain('文件')

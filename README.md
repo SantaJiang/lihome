@@ -2,6 +2,9 @@
 
 **Lihome** — *From flat to home.*
 
+界面显示名跟随应用内语言：简体/繁體中文显示 **立家**，English 显示 **Lihome**；
+发布产物（dmg/zip/exe/AppImage/deb）文件名始终是 `lihome-*`。
+
 A cross-platform desktop edition of **floorplan-3d**, the single-file floor-plan and
 interior-design app. The original editor remains a strict 1:1 port (logic, behavior,
 strings, shortcuts, storage keys, visual output); desktop-only features are layered on

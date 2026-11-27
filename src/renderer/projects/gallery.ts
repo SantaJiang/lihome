@@ -119,6 +119,7 @@ export class Gallery {
 
   private render(){
     if (!this.root) return
+    document.title = tr('立家', 'Lihome')
     this.revokeThumbs()
     const token = ++this.renderToken
     const list = this.filtered()

@@ -37,6 +37,14 @@ function license(win: BrowserWindow, lang: Lang){
 
 export function buildMenu(win: BrowserWindow, lang: Lang){
   const s = MENU_STRINGS[lang]
+  // The macOS About panel takes its name from these options, so keep it in
+  // sync with the in-app language (the menu-bar title itself is OS-owned).
+  app.setAboutPanelOptions({
+    applicationName: s.appName,
+    applicationVersion: getVersion(),
+    version: getVersion(),
+    copyright: '© 2026 Lihome contributors; based on floorplan-3d by wuyi (MIT)'
+  })
   const template: MenuItemConstructorOptions[] = []
 
   if (isMac){

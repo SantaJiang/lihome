@@ -32,6 +32,9 @@ protocol.registerSchemesAsPrivileged([
 initLogging()
 nativeTheme.themeSource = 'light'
 
+// Display name follows the in-app language: 立家 for zh/zht, Lihome for en.
+const displayName = () => (getLanguage() === 'en' ? 'Lihome' : '立家')
+
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
@@ -69,13 +72,6 @@ if (!gotLock) {
     await initProjectStore()
     installProjectIpc(trusted)
 
-    app.setAboutPanelOptions({
-      applicationName: '立家 Lihome',
-      applicationVersion: getVersion(),
-      version: getVersion(),
-      copyright: '© 2026 Lihome contributors; based on floorplan-3d by wuyi (MIT)'
-    })
-
     createWindow()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -104,7 +100,7 @@ if (!gotLock) {
       minHeight: 600,
       show: false,
       backgroundColor: '#f3efe7',
-      title: '立家 Lihome',
+      title: displayName(),
       fullscreenable: true,
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
@@ -139,7 +135,7 @@ if (!gotLock) {
       log.error('render-process-gone', details)
       void dialog.showMessageBox(win, {
         type: 'error',
-        title: '立家 Lihome',
+        title: displayName(),
         message: 'The window stopped unexpectedly.',
         detail: `${details.reason} (exit code ${details.exitCode})`,
         buttons: ['Reload', 'Close']

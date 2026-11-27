@@ -14,7 +14,10 @@ pnpm package:linux   # AppImage + deb (x64; typically run on Linux/CI)
 ```
 
 Artifacts are written to `release/`. Configuration lives in `electron-builder.yml`;
-`appId` is `com.lihome.desktop` and the product name is `Lihome`.
+`appId` is `com.lihome.desktop`, the product name is `Lihome`, and every artifact is
+named `lihome-*` regardless of the in-app language. The in-app display name follows
+the UI language: 立家 for 简体/繁體中文 and Lihome for English. On macOS the bundle
+name is localized via `scripts/after-pack.cjs` (`zh-Hans`/`zh-Hant`/`en`).
 
 ## CI
 
