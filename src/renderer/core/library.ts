@@ -52,7 +52,7 @@ const groups: FurnitureGroup[] = [
   ] },
   { id: 'appliances', zh: '家电', en: 'Appliances', types: applianceCards },
   { id: 'decor', zh: '灯具与装饰', en: 'Lighting & Decor', types: [
-    'floorlamp', 'ceilingpendant', 'rug', 'baycushion', 'mirror', 'plant', 'screen', 'fireplace', 'aquarium', 'grandfatherclock'
+    'floorlamp', 'tablelamp', 'ceilingpendant', 'rug', 'baycushion', 'mirror', 'plant', 'screen', 'fireplace', 'aquarium', 'grandfatherclock'
   ] },
   { id: 'leisure', zh: '运动与娱乐', en: 'Sports & Leisure', types: [
     'piano', 'digitalpiano', 'easel', 'treadmill', 'exercisebike', 'yogamat', 'dumbbellrack', 'pooltable', 'pingpong'

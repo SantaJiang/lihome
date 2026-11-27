@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.7 — 2026-11-27
+
+- Use standalone TV stands and place TVs on a cabinet in 2D or 3D, or mount
+  them on a straight wall in 3D with adjustable height.
+- Support independent countertop appliances, wall fixtures, stacked laundry
+  and ceiling-mounted fixtures. Add a standalone table lamp.
+- Save placement relationships with the project and preserve them through
+  undo, redo, floor duplication and project import/export.
+
 ## 1.0.6 — 2026-11-27
 
 - Simplify the desktop asset library to Architecture and Furniture.

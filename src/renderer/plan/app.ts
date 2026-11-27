@@ -1,7 +1,8 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
 import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
-import { state, ui, view, undoStack, redoStack, snap, commit, mutate, undo, redo, getF, replaceState } from '../core/state'
+import { state, ui, view, undoStack, redoStack, snap, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
+import { canUseSurface, canUseWall, ceilingFits, footprint, reanchorDemoMounts, resolvedPlacement, surfaceTarget, usesCeiling, wallPlacement } from '../core/placement'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
 import { applyLevel, convertLegacyShell, getLevel, getProject, setProjectDoc } from '../core/shell'
@@ -106,20 +107,36 @@ function renderRooms(){
 }
 
 let showClearance = false;
+let planPlacementPreview = null;
+
+function planFurniture(f, ctx){
+  if (!ctx) return f;
+  const pose = resolvedPlacement(f,ctx), [w,d] = footprint(f,pose.kind);
+  return {...f,...pose,w,d};
+}
 
 function renderFurn(){
   const g = $('#gFurn');
   g.setAttribute('display', ui.layers.furn ? 'inline' : 'none');
-  if (window.desktop){
+  const ctx = window.desktop ? currentPlacements() : null;
+  const items = ctx ? state.furniture.map(f => planFurniture(f,ctx)).sort((a,b) => a.base-b.base) : state.furniture;
+  if (ctx){
     const layer = $('#gClearance');
-    if (layer) layer.innerHTML = showClearance && ui.layers.furn ? state.furniture.map(clearanceSVG).join('') : '';
+    if (layer) layer.innerHTML = showClearance && ui.layers.furn ? items.filter(f => f.kind === 'floor').map(clearanceSVG).join('') : '';
   }
-  g.innerHTML = state.furniture.map(f => {
+  g.innerHTML = items.map(f => {
     const fs = Math.max(80, Math.min(170, Math.min(f.w,f.d)*.2));
     const label = Math.min(f.w,f.d) >= 380 && !NOLABEL.includes(f.type)
       ? `<text transform="rotate(${-f.rot})" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#4a443c" opacity=".8" pointer-events="none">${esc(nm(f.name))}</text>` : '';
-    return `<g class="furn" data-fid="${f.id}" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${furnSVG(f.type,f.w,f.d,f.color)}${label}</g>`;
+    const pending = f.kind === 'pending';
+    const icon = pending ? `<rect x="${-f.w/2}" y="${-f.d/2}" width="${f.w}" height="${f.d}" fill="#b5653a" fill-opacity=".15" stroke="#b5653a" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`
+      : furnSVG(f.type,f.w,f.d,f.color);
+    return `<g class="furn" data-fid="${f.id}"${ctx ? ` data-placement="${f.kind}"` : ''} transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${icon}${label}</g>`;
   }).join('');
+  if (ctx && planPlacementPreview){
+    const f = planFurniture(planPlacementPreview,ctx);
+    g.insertAdjacentHTML('beforeend',`<g pointer-events="none" opacity=".56" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${furnSVG(f.type,f.w,f.d,f.color)}</g>`);
+  }
 }
 
 function wallFill(kind: string): string {
@@ -333,18 +350,21 @@ function renderMeasure(){
 function renderSel(){
   const k = 1/view.s; let s = '';
   if (ui.sel?.kind === 'furn'){
-    const f = getF(ui.sel.id);
+    const selected = getF(ui.sel.id);
+    const f = selected && planFurniture(selected,window.desktop ? currentPlacements() : null);
     if (f){
+      const fixedAngle = f.kind === 'wall' || (f.kind === 'surface' && ['tv','dryer'].includes(f.type));
       // 触屏上手柄更大、离家具更远，并各带一圈透明的大热区
       const p = 5*k, A = 'stroke="#b5653a" vector-effect="non-scaling-stroke"', hs = COARSE ? 1.7 : 1, ro = (COARSE ? 40 : 26)*k, hit = (COARSE ? 24 : 11)*k;
       const sx = f.w/2+p, sy = f.d/2+p;
+      const fixedFootprint = f.kind === 'surface' && f.type === 'tv';
       s += `<g transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">
         <rect x="${-f.w/2-p}" y="${-f.d/2-p}" width="${f.w+2*p}" height="${f.d+2*p}" fill="none" ${A} stroke-width="1.5" stroke-dasharray="5 3" pointer-events="none"/>
-        <line x1="0" y1="${-f.d/2-p}" x2="0" y2="${-f.d/2-ro}" ${A} stroke-width="1" pointer-events="none"/>
+        ${fixedAngle ? '' : `<line x1="0" y1="${-f.d/2-p}" x2="0" y2="${-f.d/2-ro}" ${A} stroke-width="1" pointer-events="none"/>
         <circle data-handle="rot" cx="0" cy="${-f.d/2-ro}" r="${hit}" fill="transparent"/>
-        <circle data-handle="rot" cx="0" cy="${-f.d/2-ro}" r="${6*hs*k}" fill="#fff" ${A} stroke-width="1.5"><title>${tr('拖动旋转（Shift 自由角度）','Drag to rotate (Shift for free angle)')}</title></circle>
-        <circle data-handle="size" cx="${sx}" cy="${sy}" r="${hit}" fill="transparent"/>
-        <rect data-handle="size" x="${sx-5*hs*k}" y="${sy-5*hs*k}" width="${10*hs*k}" height="${10*hs*k}" fill="#b5653a"><title>${tr('拖动调整尺寸','Drag to resize')}</title></rect></g>`;
+        <circle data-handle="rot" cx="0" cy="${-f.d/2-ro}" r="${6*hs*k}" fill="#fff" ${A} stroke-width="1.5"><title>${tr('拖动旋转（Shift 自由角度）','Drag to rotate (Shift for free angle)')}</title></circle>`}
+        ${fixedFootprint ? '' : `<circle data-handle="size" cx="${sx}" cy="${sy}" r="${hit}" fill="transparent"/>
+        <rect data-handle="size" x="${sx-5*hs*k}" y="${sy-5*hs*k}" width="${10*hs*k}" height="${10*hs*k}" fill="#b5653a"><title>${tr('拖动调整尺寸','Drag to resize')}</title></rect>`}</g>`;
       const {hh} = aabb(f);
       s += `<text x="${f.cx}" y="${f.cy+hh+24*k}" font-size="${12*k}" text-anchor="middle" fill="#b5653a" font-weight="600" pointer-events="none"
         stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${f.w} × ${f.d}</text>`;
@@ -557,31 +577,163 @@ function bindRoomPanel(){
 }
 
 function furnPanel(f){
+  const ctx = window.desktop ? currentPlacements() : null;
+  const attached = ctx && ['wall','surface'].includes(f.placement?.kind);
+  const fixedAngle = ctx && (f.placement?.kind === 'wall' || f.placement?.kind === 'surface' && ['tv','dryer'].includes(f.type));
   return `<section><h3>${tr('家具属性','Furniture')}</h3>
     <div class="form">
       <label class="full">${tr('名称','Name')}<input id="fName" value="${esc(nm(f.name))}"></label>
       <label>${tr('宽','Width')} (mm)<input type="number" id="fW" value="${f.w}" min="50" step="10"></label>
       <label>${tr('深','Depth')} (mm)<input type="number" id="fD" value="${f.d}" min="50" step="10"></label>
-      <label>${tr('中心','Center')} X (mm)<input type="number" id="fX" value="${Math.round(f.cx)}" step="10"></label>
-      <label>${tr('中心','Center')} Y (mm)<input type="number" id="fY" value="${Math.round(f.cy)}" step="10"></label>
-      <label>${tr('旋转','Rotation')} (°)<input type="number" id="fR" value="${f.rot}" step="15"></label>
+      <label>${tr('中心','Center')} X (mm)<input type="number" id="fX" ${attached ? 'disabled' : ''} value="${Math.round(f.cx)}" step="10"></label>
+      <label>${tr('中心','Center')} Y (mm)<input type="number" id="fY" ${attached ? 'disabled' : ''} value="${Math.round(f.cy)}" step="10"></label>
+      <label>${tr('旋转','Rotation')} (°)<input type="number" id="fR" ${fixedAngle ? 'disabled' : ''} value="${f.rot}" step="15"></label>
       <label>${tr('颜色','Color')}<input type="color" id="fC" value="${f.color}"></label>
     </div>
-    <div class="muted" style="margin-top:8px">${tr('占地面积','Footprint')} ${fmt(f.w*f.d/1e6)} m²</div>
+    ${ctx && (canUseSurface(f.type) || canUseWall(f.type) || usesCeiling(f.type)) ? placementPanel(f,ctx)
+      : `<div class="muted" style="margin-top:8px">${tr('占地面积','Footprint')} ${fmt(f.w*f.d/1e6)} m²</div>`}
     <div class="actions">
-      <button class="btn" id="aRot">${tr('旋转 90°','Rotate 90°')}</button><button class="btn" id="aDup">${tr('复制','Duplicate')}</button>
+      <button class="btn" id="aRot" ${fixedAngle ? 'disabled' : ''}>${tr('旋转 90°','Rotate 90°')}</button><button class="btn" id="aDup">${tr('复制','Duplicate')}</button>
       <button class="btn" id="aTop">${tr('置于顶层','Bring to front')}</button><button class="btn" id="aBot">${tr('置于底层','Send to back')}</button>
       <button class="btn danger" id="aDel">${tr('删除','Delete')}</button><button class="btn" id="back">${tr('← 返回','← Back')}</button>
     </div></section>
   ${window.desktop ? '' : `<section class="muted" style="font-size:12px">${tr('拖动家具移动；拖动上方圆点旋转；拖动右下角方块调整尺寸。开启「贴墙吸附」后靠近墙面会自动贴齐。', 'Drag to move; drag the top dot to rotate; drag the bottom-right square to resize. With "Wall snap" on, items snap flush to nearby walls.')}</section>`}`;
 }
+let placementDraft = null;
+let placementBar = null;
+
+export const placementTool = () => placementDraft?.mode ?? null;
+
+function placementPanel(f,ctx){
+  const p = f.placement, pose = resolvedPlacement(f,ctx);
+  const status = {
+    floor: tr('落地','On floor'), pending: tr('待摆放','Awaiting placement'), ceiling: tr('吊装','Ceiling-mounted'),
+    wall: tr('墙面安装','Wall-mounted'), surface: tr('台面摆放','On surface')
+  }[pose.kind];
+  const host = p?.kind === 'surface' && ctx.furniture.get(p.hostId);
+  return `<div class="place-panel">
+    <div class="muted" data-placement-status="${pose.kind}">${status}${host ? ` · ${esc(nm(host.name))}` : ''}</div>
+    ${pose.kind === 'wall' ? `<label>${tr('底部离地高度','Bottom above floor')} (mm)<input type="number" id="mountHeight" min="0" step="10" value="${p.bottom}"></label>` : ''}
+    <div class="actions">
+      ${canUseSurface(f.type) ? `<button class="btn" id="placeSurface">${f.type === 'dryer' ? tr('叠放到洗衣机','Stack on washer') : tr('放到台面','Place on surface')}</button>` : ''}
+      ${canUseWall(f.type) ? `<button class="btn" id="placeWall">${tr('挂到墙上','Mount on wall')}</button>` : ''}
+      ${f.type === 'dryer' && pose.kind !== 'floor' ? `<button class="btn" id="placeFloor">${tr('放到地面','Place on floor')}</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function updatePlacementBar(){
+  if (!placementDraft){
+    placementBar?.remove();
+    placementBar = null;
+    return;
+  }
+  if (!placementBar){
+    placementBar = document.createElement('div');
+    placementBar.className = 'placement-bar';
+    placementBar.setAttribute('role','status');
+    $('#stage').append(placementBar);
+  }
+  const mount = placementDraft.mode === 'wall';
+  const hint = placementDraft.candidate
+    ? tr('预览已就绪，可重新点墙或确认安装','Preview ready. Pick another wall position or confirm.')
+    : mount ? tr('在 3D 中点击一处实体墙面','Click a solid wall face in 3D')
+      : placementDraft.mode === 'floor' ? tr('点击要放置烘干机的地面位置','Click a floor position for the dryer')
+        : tr('点击要承托物件的位置','Click a position on a support surface');
+  placementBar.innerHTML = `<span>${hint}</span>${placementDraft.candidate ? `<button class="btn" id="confirmPlacement">${tr('确认安装','Confirm mount')}</button>` : ''}
+    <button class="btn" id="cancelPlacement">${tr('取消','Cancel')}</button>`;
+  $('#cancelPlacement').onclick = cancelPlacementTarget;
+  const confirm = $('#confirmPlacement');
+  if (confirm) confirm.onclick = () => finishPlacement(placementDraft.candidate);
+}
+
+export function cancelPlacementTarget(){
+  if (!placementDraft) return;
+  placementDraft = null;
+  window.View3D?.showPlacementPreview(null);
+  updatePlacementBar();
+}
+
+async function beginPlacement(f,mode){
+  cancelPlacementTarget();
+  if (mode === 'wall' && !is3D()) await setView('3d');
+  if (mode === 'wall' && (!is3D() || window.View3D?.walking())) return;
+  if (ui.sel?.id !== f.id) return;
+  if (ui.tool !== 'select') setTool('select');
+  placementDraft = { id:f.id, mode, candidate:null };
+  closeDrawers();
+  updatePlacementBar();
+}
+
+function finishPlacement(candidate){
+  const f = getF(candidate?.id);
+  if (!f) return cancelPlacementTarget();
+  const placement = candidate.placement;
+  if (placementDraft.mode === 'floor'){
+    cancelPlacementTarget();
+    mutate(() => {
+      delete f.placement;
+      [f.cx,f.cy] = snapMove(f,candidate.cx,candidate.cy);
+      pushOut(f);
+    });
+    return;
+  }
+  if (resolvedPlacement({...f,placement},currentPlacements()).kind !== placement.kind){
+    reportPlacementFailure(placement.kind,'fit');
+    return;
+  }
+  cancelPlacementTarget();
+  mutate(() => f.placement = placement);
+}
+
+export function reportPlacementFailure(mode,error){
+  const message = error === 'arc' ? tr('弧形墙暂不支持挂装平背物件','Curved walls do not support flat-back mounts')
+    : mode === 'wall' ? tr('这段墙面放不下物件，请避开墙边和门窗','Choose a solid wall area with room around the item')
+    : mode === 'ceiling' ? tr('请选择室内有完整天花的位置','Choose a position under an intact indoor ceiling')
+    : mode === 'floor' ? tr('请选择一处地面','Choose a floor position')
+      : tr('请选择能放下底座的台面','Choose a surface large enough for the base');
+  toast(message,'error');
+}
+
+export function pickPlacementTarget(x,y){
+  if (!placementDraft) return false;
+  const f = getF(placementDraft.id);
+  if (!f) { cancelPlacementTarget(); return true; }
+  const { mode } = placementDraft;
+  if (mode === 'floor'){
+    const p = window.View3D.groundAt(x,y);
+    if (p) finishPlacement({...f,cx:p.x,cy:p.y});
+    else reportPlacementFailure(mode,'target');
+    return true;
+  }
+  const hit = window.View3D?.placementAt(f,x,y,mode);
+  if (!hit?.furniture){ reportPlacementFailure(mode,hit?.error); return true; }
+  if (mode === 'surface') finishPlacement(hit.furniture);
+  else {
+    placementDraft.candidate = hit.furniture;
+    window.View3D.showPlacementPreview(hit.furniture);
+    updatePlacementBar();
+  }
+  return true;
+}
+
+function targetOnPlan(f,p){
+  const ctx = currentPlacements();
+  if (usesCeiling(f.type)){
+    const candidate = {...f,cx:p.x,cy:p.y,placement:{kind:'ceiling'}};
+    return {furniture:ceilingFits(candidate,ctx) ? candidate : null,error:'fit'};
+  }
+  const {placement,onSurface} = surfaceTarget(f,ctx,[p.x,p.y]);
+  return {furniture:placement ? {...f,placement} : null,error:onSurface ? 'fit' : 'target'};
+}
+
 function bindFurnPanel(f){
   const upd = (fn) => mutate(() => { const g = getF(f.id); if (g) fn(g); });
   const num = (id, fn) => $(id).onchange = e => { const v = parseFloat(e.target.value); if (!isNaN(v)) upd(g => fn(g, v)); };
   $('#fName').onchange = e => upd(g => g.name = e.target.value.trim() || g.name);
   num('#fW', (g,v) => g.w = Math.max(50, Math.round(v)));
   num('#fD', (g,v) => g.d = Math.max(50, Math.round(v)));
-  num('#fX', (g,v) => g.cx = v); num('#fY', (g,v) => g.cy = v); num('#fR', (g,v) => g.rot = norm(v));
+  num('#fX', (g,v) => repositionCoordinate(g,'cx',v)); num('#fY', (g,v) => repositionCoordinate(g,'cy',v)); num('#fR', (g,v) => rotateFurniture(g,v));
   $('#fC').onchange = e => upd(g => g.color = e.target.value);
   $('#aRot').onclick = () => rotateSel(90);
   $('#aDup').onclick = duplicateSel;
@@ -589,23 +741,65 @@ function bindFurnPanel(f){
   $('#aTop').onclick = () => mutate(() => { const i = state.furniture.findIndex(g => g.id===f.id); state.furniture.push(...state.furniture.splice(i,1)); });
   $('#aBot').onclick = () => mutate(() => { const i = state.furniture.findIndex(g => g.id===f.id); state.furniture.unshift(...state.furniture.splice(i,1)); });
   $('#back').onclick = () => select(null);
+  if ($('#placeSurface')) $('#placeSurface').onclick = () => void beginPlacement(f,'surface');
+  if ($('#placeWall')) $('#placeWall').onclick = () => void beginPlacement(f,'wall');
+  if ($('#placeFloor')) $('#placeFloor').onclick = () => void beginPlacement(f,'floor');
+  if ($('#mountHeight')) $('#mountHeight').onchange = e => {
+    const p = f.placement;
+    const placement = wallPlacement(f,currentPlacements(),p.wallId,[f.cx,f.cy],p.side,e.target.valueAsNumber);
+    if (placement) mutate(() => f.placement = placement);
+    else { e.target.value = p.bottom; reportPlacementFailure('wall','fit'); }
+  };
 }
 
 /* ======================= 操作 ======================= */
-function select(sel){ ui.sel = sel; renderSel(); renderPanel(); }
-function rotateSel(d){ if (ui.sel?.kind==='furn') mutate(() => { const f = getF(ui.sel.id); f.rot = norm(f.rot + d); }); }
+function select(sel){
+  if (placementDraft && sel?.id !== placementDraft.id) cancelPlacementTarget();
+  ui.sel = sel; renderSel(); renderPanel();
+}
+function repositionCoordinate(f,key,value){
+  f[key] = value;
+  if (window.desktop && usesCeiling(f.type)) f.placement = {kind:'ceiling'};
+}
+function rotateFurniture(f,angle){
+  if (window.desktop && f.placement?.kind === 'wall') return;
+  if (window.desktop && f.placement?.kind === 'surface'){
+    if (['tv','dryer'].includes(f.type)) return;
+    f.placement = {...f.placement,rot:norm(f.placement.rot + angle-f.rot)};
+  }
+  f.rot = norm(angle);
+}
+function rotateSel(d){ if (ui.sel?.kind==='furn') mutate(() => { const f = getF(ui.sel.id); rotateFurniture(f,f.rot + d); }); }
+function restoreHistory(action){
+  cancelPlacementTarget();
+  action();
+  if (window.desktop){ renderDims(); renderFloorBar(); }
+}
+const undo = () => restoreHistory(undoState);
+const redo = () => restoreHistory(redoState);
 function deleteSel(){
+  cancelPlacementTarget();
   if (ui.sel?.kind==='furn'){ const id = ui.sel.id; ui.sel = null; mutate(() => state.furniture = state.furniture.filter(f => f.id !== id)); }
   else if (ui.sel?.kind==='wall' || ui.sel?.kind==='opening'){ const sel = ui.sel; ui.sel = null; deleteStructural(sel.kind, sel.id); }
 }
 function duplicateSel(){
   if (ui.sel?.kind !== 'furn') return;
   const f = getF(ui.sel.id), n = {...f, id:uid(), cx:f.cx+200, cy:f.cy+200};
+  if (window.desktop && ['wall','surface'].includes(n.placement?.kind)){
+    if (n.type === 'dryer') delete n.placement;
+    else n.placement = {kind:'pending'};
+  }
+  cancelPlacementTarget();
   ui.sel = {kind:'furn', id:n.id}; mutate(() => state.furniture.push(n));
 }
-function addItem(it, x, y){
-  const [type,name,w,d,color] = it, f = F(type,name,Math.round(x/10)*10,Math.round(y/10)*10,w,d,0,color);
-  pushOut(f);
+function libraryFurniture(it,x,y){
+  const [type,name,w,d,color] = it;
+  return F(type,name,Math.round(x/10)*10,Math.round(y/10)*10,w,d,0,color);
+}
+function addItem(it, x, y, candidate = null){
+  const [type,name,w,d] = it, f = candidate ?? libraryFurniture(it,x,y);
+  if (!f.placement && !(window.desktop && usesCeiling(type))) pushOut(f);
+  cancelPlacementTarget();
   ui.sel = {kind:'furn', id:f.id};
   mutate(() => type==='rug' ? state.furniture.unshift(f) : state.furniture.push(f));
   toast(tr(`已添加「${name}」${w}×${d}`, `Added "${nm(name)}" ${w}×${d}`));
@@ -622,6 +816,7 @@ function toggleWall(id){
 }
 
 function setTool(t){
+  cancelPlacementTarget();
   if (openingDraft) { openingDraft = null; clearDrawPreview(); }
   ui.tool = t; ui.mA = null; ui.mCur = null;
   if (t === 'wall' || t === 'opening'){ ui.sel = null; }
@@ -699,7 +894,19 @@ function endDrag(cancel){
     if (!cancel && !d.moved && ui.tool === 'select') select(d.room ? {kind:'room', id:d.room} : null);
     return;
   }
-  if (d.moved){ commit(d.before); renderAll(); }
+  if (d.moved){
+    const f = getF(d.id);
+    planPlacementPreview = null;
+    if (!f) { renderAll(); return; }
+    if (window.desktop && (cancel || (d.targetMode && !d.candidate && (f.type !== 'dryer' || d.initial.placement?.kind === 'surface' || d.error === 'fit')))){
+      Object.assign(f,d.initial);
+      if (!cancel) reportPlacementFailure(d.targetMode,'fit');
+    } else {
+      if (d.candidate) Object.assign(f,d.candidate);
+      commit(d.before);
+    }
+    renderAll();
+  }
 }
 
 /* ======================= 户型结构编辑 ======================= */
@@ -817,8 +1024,11 @@ function mutateShell(fn){
   let sh;
   if (isLegacyShell()){
     if (!confirm(tr('将示例户型转换为可编辑户型？\n（飘窗会简化为普通窗，建议先复制一份项目）', 'Convert the sample plan to an editable plan?\n(Bay windows become regular windows; consider duplicating the project first.)'))) return null;
-    sh = convertLegacyShell(getLevel().storeyHeight);
+    const level = getLevel();
+    const previous = window.desktop && currentPlacements();
+    sh = convertLegacyShell(level.storeyHeight);
     getLevel().shell = sh;
+    if (previous) reanchorDemoMounts(previous,currentPlacements());
     applyLevel(getLevel());
   } else {
     sh = structuredClone(shellNow());
@@ -974,6 +1184,7 @@ function syncDrawOpts(){
 }
 
 function activateProjectLevel(level){
+  cancelPlacementTarget();
   const project = getProject();
   project.activeLevelId = level.id;
   setProjectDoc(project);
@@ -1044,12 +1255,14 @@ function renderFloorBar(){
         const v = +raw;
         if (!Number.isFinite(v) || v < 2000 || v > 6000) return toast(tr('层高范围 2000–6000 mm','Storey height must be 2000–6000 mm'), 'error');
         const height = Math.round(v);
+        if (height === level.storeyHeight) return;
+        const before = snap();
         for (const wall of level.shell.walls){
           if (wall.kind !== 'low' && wall.height === level.storeyHeight) setWallHeight(level.shell,wall.id,height);
         }
         level.storeyHeight = height;
         if (wallOpts.kind !== 'low') wallOpts.height = height;
-        recomputeElevations(project); recomputeWorldOrigin(project); setProjectDoc(project); renderFloorBar(); renderAll(); effects.persist?.(); toast(tr('层高已更新','Storey height updated'));
+        recomputeElevations(project); recomputeWorldOrigin(project); setProjectDoc(project); commit(before); renderFloorBar(); renderAll(); toast(tr('层高已更新','Storey height updated'));
       });
     } else if (act === 'del'){
       if (project.levels.length <= 1) return toast(tr('至少保留一层','Keep at least one floor'), 'error');
@@ -1128,7 +1341,7 @@ svg.addEventListener('pointerdown', e => {
     svg.setPointerCapture(e.pointerId);
     if (touches.size >= 2){
       if (openingDraft){ openingDraft = null; clearDrawPreview(); }                    // 第二根手指落下：取消单指操作，进入双指缩放 / 平移
-      endDrag(drag?.kind === 'measure' || drag?.kind === 'pan');
+      endDrag(!!window.desktop || drag?.kind === 'measure' || drag?.kind === 'pan');
       const {d, c} = pinchInfo();
       pinch = {d, c, s:view.s, px:view.x0 + c[0]/view.s, py:view.y0 + c[1]/view.s};
       return;
@@ -1136,6 +1349,13 @@ svg.addEventListener('pointerdown', e => {
   }
   if (pinch) return;
   const p = toMM(e), t = e.target;
+  if (placementDraft?.mode){
+    const f = getF(placementDraft.id);
+    const candidate = !f ? null : placementDraft.mode === 'floor' ? {...f,cx:p.x,cy:p.y} : targetOnPlan(f,p).furniture;
+    if (candidate) finishPlacement(candidate);
+    else reportPlacementFailure(placementDraft.mode,'fit');
+    return;
+  }
   const dimEl = t.closest?.('[data-dim-wall]');
   if (dimEl && ui.tool !== 'opening'){
     const w = shellNow().walls.find(x => x.id === dimEl.dataset.dimWall);
@@ -1176,7 +1396,7 @@ svg.addEventListener('pointerdown', e => {
   }
   const h = t.closest('[data-handle]');
   if (h && ui.sel?.kind === 'furn'){
-    drag = {kind:h.dataset.handle, id:ui.sel.id, sx:e.clientX, sy:e.clientY, before:snap(), moved:false};
+    drag = {kind:h.dataset.handle, id:ui.sel.id, sx:e.clientX, sy:e.clientY, before:snap(), initial:{...getF(ui.sel.id)}, moved:false};
   } else if (h && ui.sel?.kind === 'wall' && h.dataset.handle?.startsWith('wall-')){
     const w = shellNow().walls.find(x => x.id === ui.sel!.id);
     if (w){
@@ -1214,7 +1434,9 @@ svg.addEventListener('pointerdown', e => {
   } else if (ui.tool === 'select' && t.closest('[data-fid]')){
     const f = getF(t.closest('[data-fid]').dataset.fid);
     if (ui.sel?.id !== f.id) select({kind:'furn', id:f.id});
-    drag = {kind:'move', id:f.id, sx:e.clientX, sy:e.clientY, ox:p.x-f.cx, oy:p.y-f.cy, before:snap(), moved:false};
+    if (window.desktop && f.placement?.kind === 'wall') return;
+    const targetMode = window.desktop && (usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null);
+    drag = {kind:'move', id:f.id, sx:e.clientX, sy:e.clientY, ox:p.x-f.cx, oy:p.y-f.cy, before:snap(), initial:{...f}, moved:false, targetMode};
   } else {
     const room = t.closest('[data-room]');
     drag = {kind:'pan', sx:e.clientX, sy:e.clientY, x0:view.x0, y0:view.y0, room:room && room.dataset.room, moved:false};
@@ -1310,17 +1532,28 @@ svg.addEventListener('pointermove', e => {
   if (!drag.moved && !far) return;             // 轻点家具不应让它抖动一下
   drag.moved = true;
   if (drag.kind === 'move'){
-    [f.cx, f.cy] = snapMove(f, p.x-drag.ox, p.y-drag.oy);
+    if (drag.targetMode){
+      const result = insideDropStage(e.clientX,e.clientY) ? targetOnPlan(f,p) : {furniture:null,error:'target'};
+      drag.candidate = result.furniture;
+      drag.error = result.error;
+      planPlacementPreview = drag.candidate;
+    }
+    if (!drag.targetMode || (!drag.candidate && f.type === 'dryer' && drag.initial.placement?.kind !== 'surface')){
+      [f.cx, f.cy] = snapMove(f, p.x-drag.ox, p.y-drag.oy);
+    }
   } else if (drag.kind === 'rot'){
-    let a = Math.atan2(p.y-f.cy, p.x-f.cx)*180/Math.PI + 90;
-    f.rot = norm(e.shiftKey ? a : Math.round(a/15)*15);
+    const a = Math.atan2(p.y-f.cy, p.x-f.cx)*180/Math.PI + 90;
+    rotateFurniture(f,e.shiftKey ? a : Math.round(a/15)*15);
   } else if (drag.kind === 'size'){
     const a = f.rot*Math.PI/180, c = Math.cos(a), s = Math.sin(a);
     const dx = p.x-f.cx, dy = p.y-f.cy, lx = dx*c + dy*s, ly = -dx*s + dy*c;
     const ax = -f.w/2, ay = -f.d/2;
     const nw = Math.max(100, Math.round((lx-ax)/10)*10), nd = Math.max(100, Math.round((ly-ay)/10)*10);
     const mx = ax + nw/2, my = ay + nd/2;
-    f.cx += mx*c - my*s; f.cy += mx*s + my*c; f.w = nw; f.d = nd;
+    if (!window.desktop || !['surface','wall'].includes(f.placement?.kind)){
+      f.cx += mx*c - my*s; f.cy += mx*s + my*c;
+    }
+    f.w = nw; f.d = nd;
   }
   renderFurn(); renderSel();
 });
@@ -1407,6 +1640,11 @@ function onPointerEnd(e){
     else renderAll();
     return;
   }
+  if (drag?.moved && drag.targetMode && e.type !== 'pointercancel'){
+    const f = getF(drag.id);
+    const result = f && insideDropStage(e.clientX,e.clientY) ? targetOnPlan(f,toMM(e)) : {furniture:null,error:'target'};
+    drag.candidate = result.furniture; drag.error = result.error;
+  }
   endDrag(e.type === 'pointercancel');
 }
 svg.addEventListener('pointerup', onPointerEnd);
@@ -1424,6 +1662,8 @@ svg.addEventListener('contextmenu', e => { if (ui.tool==='measure'){ e.preventDe
 
 /* ======================= 键盘 ======================= */
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && placementTool()){ cancelPlacementTarget(); e.preventDefault(); return; }
+  if (e.key === 'Escape' && window.desktop && drag?.id){ endDrag(true); e.preventDefault(); return; }
   if (e.target.matches('input,select,textarea')) return;
   if (window.View3D?.walking()) return;
   const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
@@ -1719,24 +1959,43 @@ const itemOf = el => { const [ci, ii] = el.dataset.key.split(':').map(Number); r
 // 列表设置了 touch-action:pan-y，竖向滑动交给浏览器滚动（会触发 pointercancel），横向拖动才开始拖放。
 let libDrag = null;
 // 屏幕坐标 → 户型坐标（mm）。2D 取平面图坐标，3D 取射线与地面的交点；s = 该处每 mm 的屏幕像素数
-function dropPoint(x, y){
+function insideDropStage(x,y){
   const r = $('#stage').getBoundingClientRect();
-  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
-  if (document.elementFromPoint(x, y)?.closest('aside.open,#fab,#walkOverlay,#joy,#walkExit')) return null;
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
+    !document.elementFromPoint(x,y)?.closest('aside.open,#fab,#walkOverlay,#joy,#walkExit,.placement-bar');
+}
+function dropPoint(x, y){
+  if (!insideDropStage(x,y)) return null;
   if (is3D()) return window.View3D?.groundAt(x, y) || null;
   const p = toMM({clientX:x, clientY:y}); return {x:p.x, y:p.y, s:view.s};
+}
+function libraryTarget(f,x,y,point){
+  if (!window.desktop || !insideDropStage(x,y)) return null;
+  const mode = usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : canUseWall(f.type) ? 'wall' : null;
+  if (!mode) return null;
+  const hit = is3D() ? window.View3D?.placementAt(f,x,y,mode) :
+    mode !== 'wall' && point ? targetOnPlan(f,point) : null;
+  return hit && {...hit,mode};
 }
 addEventListener('pointermove', e => {
   if (!libDrag || e.pointerId !== libDrag.id) return;
   const {it} = libDrag;
   if (!libDrag.ghost){
     if (Math.hypot(e.clientX-libDrag.sx, e.clientY-libDrag.sy) < TAP) return;
+    if (window.desktop) libDrag.furniture = libraryFurniture(it,0,0);
     const g = libDrag.ghost = document.createElement('div'); g.id = 'ghost';
     g.innerHTML = `<svg viewBox="${-it[2]/2} ${-it[3]/2} ${it[2]} ${it[3]}">${furnSVG(it[0],it[2],it[3],it[4])}</svg>`;
     document.body.appendChild(g); libDrag.el.classList.add('dragging');
   }
   // 幽灵图按落点处的比例显示真实大小（3D 中近大远小）
-  const g = libDrag.ghost, s = Math.max(dropPoint(e.clientX, e.clientY)?.s || (is3D() ? .05 : view.s), .02);
+  const p = dropPoint(e.clientX,e.clientY);
+  const candidate = libraryTarget(libDrag.furniture,e.clientX,e.clientY,p)?.furniture;
+  if (window.desktop){
+    if (is3D()) window.View3D?.showPlacementPreview(candidate);
+    else if (candidate || planPlacementPreview){ planPlacementPreview = candidate; renderFurn(); }
+  }
+  const g = libDrag.ghost, s = Math.max(p?.s || (is3D() ? .05 : view.s), .02);
+  g.style.opacity = candidate ? '.35' : '';
   Object.assign(g.style, {width:Math.max(28, it[2]*s)+'px', height:Math.max(20, it[3]*s)+'px', left:e.clientX+'px', top:e.clientY+'px'});
   const lib = $('aside.lib');
   if (narrow() && lib.classList.contains('open') && e.clientX > lib.getBoundingClientRect().right) drawer(null);   // 拖出抽屉后自动收起
@@ -1747,9 +2006,14 @@ function endLibDrag(e, ok){
   d.el.classList.remove('dragging');
   if (d.ghost){
     d.ghost.remove();
+    window.View3D?.showPlacementPreview(null);
+    if (planPlacementPreview){ planPlacementPreview = null; renderFurn(); }
     if (!ok) return;
     const p = dropPoint(e.clientX, e.clientY);
-    if (p) addItem(d.it, p.x, p.y);
+    const hit = libraryTarget(d.furniture,e.clientX,e.clientY,p);
+    if (hit?.furniture) addItem(d.it,p?.x,p?.y,hit.furniture);
+    else if (hit?.error === 'fit' || hit?.error === 'arc') reportPlacementFailure(hit.mode,hit.error);
+    else if (p) addItem(d.it, p.x, p.y);
     else if (is3D() && e.clientX > $('#stage').getBoundingClientRect().left) toast(tr('请拖到地面上', 'Drop it on the floor'));
     return;
   }
@@ -1817,6 +2081,7 @@ const TIPS = () => COARSE
 async function setView(m){
   if (m === viewMode || switching) return;
   if (!window.View3D) return toast(tr('3D 引擎仍在加载或加载失败（需要联网加载 three.js）', '3D engine is still loading or failed to load (three.js needs a network connection)'), 'error');
+  cancelPlacementTarget();
   switching = true; document.body.classList.add('busy');
   viewMode = m;
   closeEditorDisplay();
@@ -1901,7 +2166,7 @@ function setLang(l){
   applyStaticLang(); syncFullscreen(); syncModeHint(); syncPaneBtns();
   const af = $('#allFloorsBtn'); if (af) af.textContent = tr('全楼','All floors');
   const sn = $('#snap3dBtn'); if (sn) sn.textContent = tr('吸附','Snap');
-  buildLib(); syncDrawOpts(); renderFloorBar(); renderOpenings(); renderAll();
+  buildLib(); syncDrawOpts(); renderFloorBar(); renderOpenings(); renderAll(); updatePlacementBar();
   $('#tip').textContent = window.desktop ? '' : TIPS()[viewMode];
   window.View3D?.relang();
   effects.langChanged?.();
@@ -1956,6 +2221,7 @@ function installClearanceLayer(){
 
 export function bootPlanApp(){
   installClearanceLayer();
+  syncPlacements();
   injectStructuralUi();
   if (window.desktop) closeEditorDisplay = installEditorChrome(setTool);
 
@@ -1977,6 +2243,7 @@ export function bootPlanApp(){
 export function applyProject(doc: ProjectDoc){
   setProjectDoc(doc)
   const lv = getLevel()
+  cancelPlacementTarget()
   replaceState(fixState(lv.plan, lv.shell.rooms))
   undoStack.length = 0; redoStack.length = 0
   ui.sel = null; ui.mA = null; ui.mCur = null; wallDraft = null; openingDraft = null; wallGesture = null; openingGesture = null; clearDrawPreview()

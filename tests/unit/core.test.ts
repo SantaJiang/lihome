@@ -31,7 +31,7 @@ describe('floor plan data', () => {
     expect(LIB).toHaveLength(6)
     expect(LIB.reduce((n, c) => n + c.items.length, 0)).toBe(60)
     expect(DESKTOP_LIB.reduce((n, c) => n + c.items.length, 0)).toBe(48)
-    expect(ALL_LIB.length).toBe(229)
+    expect(ALL_LIB.length).toBe(230)
     expect(ARCH_LIB).toHaveLength(26)
   })
 

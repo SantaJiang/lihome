@@ -74,6 +74,7 @@ export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
     ['canopybed', '四柱架子床', 'Four-poster Bed', 1680, 2120, 2140, '#ad927c'],
   ],
   '客厅': [
+    ['tablelamp', '台灯', 'Table Lamp', 260, 260, 440, '#e8dccb'],
     ['rocker', '摇椅', 'Rocking Chair', 680, 870, 970, '#ab8868'],
     ['recliner', '可躺单椅', 'Recliner', 950, 1040, 1070, '#ab9184'],
     ['nesttables', '套叠茶几', 'Nesting Tables', 1130, 670, 490, '#af987f'],

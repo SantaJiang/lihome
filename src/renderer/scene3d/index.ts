@@ -7,13 +7,14 @@ import { WORLD_ORIGIN } from '../core/env'
 import { getLevel, getLevels, getProject } from '../core/shell'
 import { walkStart } from '../core/walk-start'
 import { effectiveFloorHoles } from '../core/levels'
-import { openingGeometry, pointInPolygon, pointAt as samplePoint, wallLength, wallSegmentOutline, wallCornerJoins } from '../core/wall-geometry'
-import { state, ui, view, getF, snap, commit } from '../core/state'
+import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins } from '../core/wall-geometry'
+import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
+import { canUseSurface, ceilingFits, ceilingItemHeight, footprint, placementContext, resolvedPlacement, surfacePlacement, topHeight, usesCeiling, wallItemHeight, wallPlacement } from '../core/placement'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
 import { esc } from '../core/html'
-import { renderAll, download } from '../plan/app'
+import { renderAll, download, placementTool, pickPlacementTarget, reportPlacementFailure, cancelPlacementTarget } from '../plan/app'
 
 /* ============================================================
  *  3D 场景（three.js）—— 与 2D 共用 state / ui，切换时带过渡动画：
@@ -104,32 +105,83 @@ function init(){
   });
   cv.addEventListener('pointercancel', e => { if (look?.id === e.pointerId) look = null; });
 
-  // 按住已选中的家具拖动：沿地面摆放（与 2D 共用网格和贴墙吸附）。
-  // 在父元素上用捕获阶段监听，赶在 OrbitControls 之前关掉它，避免同时旋转镜头
+  // Capture furniture drags before OrbitControls can start moving the camera.
   let fdrag = null;
   host.addEventListener('pointerdown', e => {
-    if (e.target !== cv || !e.isPrimary || anim || opt.mode !== 'orbit') return;
-    const h = pick(e), f = h?.fid && getF(h.fid), g = f && groundAt(e.clientX, e.clientY);
-    if (!f || !g) return;
-    // Selecting and dragging can be one gesture in 3D (no need to click twice).
+    if (e.target !== cv || !e.isPrimary || (window.desktop && e.button !== 0) || anim || opt.mode !== 'orbit' || placementTool()) return;
+    const h = pick(e), f = h?.fid && getF(h.fid);
+    if (!f) return;
+    const g = groundAt(e.clientX, e.clientY);
+    const targetMode = window.desktop && (f.placement?.kind === 'wall' ? 'wall' :
+      usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null);
+    if (!g && !targetMode) return;
     if (ui.sel?.kind !== 'furn' || ui.sel.id !== f.id) window.select?.({kind:'furn', id:f.id});
-    fdrag = {id:f.id, pid:e.pointerId, sx:e.clientX, sy:e.clientY, ox:g.x - f.cx, oy:g.y - f.cy, before:snap(), moved:false};
+    fdrag = {
+      id:f.id, pid:e.pointerId, sx:e.clientX, sy:e.clientY, ox:g ? g.x - f.cx : 0, oy:g ? g.y - f.cy : 0,
+      before:snap(), initial:{...f}, moved:false, targetMode, candidate:null, error:null,
+      grabHeight:h.point ? h.point.y * 1000 - activeElevM * 1000 - (f.placement?.bottom ?? 0) : 0
+    };
     orbit.enabled = false; fly = null; cv.setPointerCapture(e.pointerId);
   }, true);
-  cv.addEventListener('pointermove', e => {
-    if (!fdrag || e.pointerId !== fdrag.pid) return;
-    if (!fdrag.moved && Math.hypot(e.clientX - fdrag.sx, e.clientY - fdrag.sy) < TAP) return;
-    const f = getF(fdrag.id), g = groundAt(e.clientX, e.clientY); if (!f || !g) return;
+  function updateFurnitureDrag(e){
+    const f = getF(fdrag.id);
+    if (!f) return;
     fdrag.moved = true; cv.style.cursor = 'grabbing';
+    const g = groundAt(e.clientX, e.clientY);
+    if (fdrag.targetMode){
+      const hit = placementAt(f,e.clientX,e.clientY,fdrag.targetMode,fdrag.grabHeight,
+        f.placement?.kind === 'wall' ? f.placement.wallId : undefined);
+      fdrag.candidate = hit.furniture;
+      fdrag.error = hit.error;
+      showPlacementPreview(fdrag.candidate);
+      if (fdrag.candidate || f.type !== 'dryer' || f.placement?.kind === 'surface') return;
+    }
+    if (!g) return;
     [f.cx, f.cy] = snapMove(f, g.x - fdrag.ox, g.y - fdrag.oy);
-    furnG.children.find(o => o.userData.fid === f.id)?.position.set(wx(f.cx), 0, wz(f.cy));   // 拖动中只挪模型，松手再整体同步
+    if (!window.desktop){
+      furnG.children.find(o => o.userData.fid === f.id)?.position.set(wx(f.cx), 0, wz(f.cy));
+      return;
+    }
+    const ctx = currentPlacements();
+    for (const node of furnG.children){
+      const item = ctx.furniture.get(node.userData.fid);
+      if (item){
+        const pose = resolvedPlacement(item,ctx);
+        node.position.set(wx(pose.cx), pose.kind === 'pending' ? .04 : M(pose.base), wz(pose.cy));
+        node.rotation.y = -pose.rot * Math.PI/180;
+      }
+    }
+  }
+  cv.addEventListener('pointermove', e => {
+    if (!fdrag || e.pointerId !== fdrag.pid || (!fdrag.moved && Math.hypot(e.clientX-fdrag.sx,e.clientY-fdrag.sy) < TAP)) return;
+    updateFurnitureDrag(e);
   });
   const endF = e => {
     if (!fdrag || e.pointerId !== fdrag.pid) return;
-    const d = fdrag; fdrag = null; orbit.enabled = true; cv.style.cursor = '';
-    if (d.moved){ commit(d.before); renderAll(); }
+    const cancel = e.type !== 'pointerup';
+    if (fdrag.moved && !cancel && fdrag.targetMode) updateFurnitureDrag(e);
+    const d = fdrag, f = getF(d.id);
+    fdrag = null; orbit.enabled = true; cv.style.cursor = '';
+    showPlacementPreview(null);
+    if (!f || !d.moved) return;
+    if (!window.desktop){ commit(d.before); renderAll(); return; }
+    if (cancel || (d.targetMode && !d.candidate && (f.type !== 'dryer' || f.placement?.kind === 'surface' || d.error === 'fit'))){
+      Object.assign(f,d.initial);
+      if (!cancel) reportPlacementFailure(d.targetMode,d.error);
+      sigFurn = ''; renderAll();
+      return;
+    }
+    if (d.candidate) Object.assign(f,d.candidate);
+    commit(d.before); renderAll();
   };
   cv.addEventListener('pointerup', endF); cv.addEventListener('pointercancel', endF);
+  cv.addEventListener('lostpointercapture', endF);
+  document.addEventListener('keydown',e => {
+    if (window.desktop && e.key === 'Escape' && fdrag){
+      endF({pointerId:fdrag.pid,type:'cancel'});
+      e.preventDefault();
+    }
+  });
 
   cv.addEventListener('pointerup', e => {
     const tap = downAt && Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]) <= TAP;
@@ -139,6 +191,7 @@ function init(){
       return;
     }
     if (anim || opt.mode !== 'orbit' || !tap) return;
+    if (pickPlacementTarget(e.clientX,e.clientY)) return;
     const h = pick(e);
     if (h?.door) h.door.open = !h.door.open;
     else if (h?.fid) window.select({kind:'furn', id:h.fid});
@@ -311,7 +364,8 @@ function tableLamp(g, x, y, z, s = 1){
 const plate = (g, r, x, y, z) => g.add(lathe([[0, 0], [r*.6, 0], [r*.72, .008], [r, .02]], ceramic({side:THREE.DoubleSide}), x, y, z, 32));
 
 /* ======================= 家具模型（局部坐标：背面朝 -z） ======================= */
-function buildFurniture(f, ceiling = storeyMetres()){
+function buildFurniture(f, ceiling = storeyMetres(), pose = null){
+  const desktop = !!window.desktop;
   const g = new THREE.Group(), w = M(f.w), d = M(f.d), c = f.color || '#ddd', bz = -d/2, R = rng(Math.round(f.w*7 + f.d*13 + f.cx + f.cy));
   switch (f.type){
     case 'bed': {
@@ -364,8 +418,10 @@ function buildFurniture(f, ceiling = storeyMetres()){
       legs(g, w, d, .1, woodM('#5a4a3b'), .04, .014);
       g.add(rbox(w, .4, d - .02, wm, 0, .1, -.01, .012));
       fronts(g, -w/2 + .02, .12, w - .04, .36, d/2 - .02, 1, 2, wm, 'bar');
-      tableLamp(g, -w*.12, .5, -d*.12);
-      g.add(box(.16, .025, .22, '#2f5d62', w*.24, .5, .04), box(.14, .02, .2, '#e6dccd', w*.24, .525, .04));
+      if (!desktop){
+        tableLamp(g, -w*.12, .5, -d*.12);
+        g.add(box(.16, .025, .22, '#2f5d62', w*.24, .5, .04), box(.14, .02, .2, '#e6dccd', w*.24, .525, .04));
+      }
       break;
     }
     case 'wardrobe': case 'cabinet': case 'shoecab': {
@@ -389,10 +445,12 @@ function buildFurniture(f, ceiling = storeyMetres()){
         fronts(g, -w/2, .62, w, .2, fz, n, 1, cm, 'bar');
         fronts(g, -w/2, .1, w, .52, fz, n, 1, cm, 'bar', .52);
         g.add(rbox(w + .02, .03, d + .01, woodM(darker(c, .78)), 0, h - .03, 0, .008));
-        vase(g, w*.3, h, 0, .07, .24, '#e9e2d6', R);
-        g.add(rot(box(.3, .38, .02, woodM('#3a3027'), -w*.25, h, bz + .06), -.12), rot(box(.25, .33, .005, '#d9cfbf', -w*.25, h + .03, bz + .075), -.12));   // 靠墙画框
-        g.add(lathe([[0, 0], [.05, 0], [.12, .06], [.13, .07]], mat('#b8a58c', {roughness:.5, side:THREE.DoubleSide}), 0, h, .02, 32));
-        for (let k = 0; k < 3; k++) g.add(blob(.035, .035, .035, ['#d98c4a', '#c9ad4f', '#b5463a'][k], Math.cos(k*2.1)*.04, h + .045, .02 + Math.sin(k*2.1)*.04, 14));
+        if (!desktop){
+          vase(g, w*.3, h, 0, .07, .24, '#e9e2d6', R);
+          g.add(rot(box(.3, .38, .02, woodM('#3a3027'), -w*.25, h, bz + .06), -.12), rot(box(.25, .33, .005, '#d9cfbf', -w*.25, h + .03, bz + .075), -.12));   // 靠墙画框
+          g.add(lathe([[0, 0], [.05, 0], [.12, .06], [.13, .07]], mat('#b8a58c', {roughness:.5, side:THREE.DoubleSide}), 0, h, .02, 32));
+          for (let k = 0; k < 3; k++) g.add(blob(.035, .035, .035, ['#d98c4a', '#c9ad4f', '#b5463a'][k], Math.cos(k*2.1)*.04, h + .045, .02 + Math.sin(k*2.1)*.04, 14));
+        }
       }
       break;
     }
@@ -420,14 +478,16 @@ function buildFurniture(f, ceiling = storeyMetres()){
       });
       g.add(box(w - .12, .04, .015, bm, 0, .66, bz + .06), box(.4, .09, d - .12, tm, w/2 - .32, .63, 0));
       pull(g, .16, false, w/2 - .32, .675, d/2 - .06);
-      const my = .745, mz = bz + .15;
-      g.add(rbox(.22, .012, .16, bm, 0, my, mz, .004), rod([0, my, mz - .02], [0, my + .2, mz - .03], .012, bm));
-      g.add(rbox(.62, .37, .02, '#1d1d1f', 0, my + .12, mz - .04, .006), box(.6, .33, .002, screenMat('#27405c'), 0, my + .15, mz - .029));
-      g.add(rbox(.42, .015, .13, '#e8e8ea', 0, my, .06, .004), rbox(.4, .004, .11, '#d2d2d6', 0, my + .014, .06, .002), blob(.03, .015, .05, '#e8e8ea', .3, my + .012, .07, 16));
-      const lx = -w/2 + .15, lz = bz + .12;
-      g.add(cyl(.07, .075, .02, bm, lx, my, lz, 28), tube([[lx, my + .02, lz], [lx, my + .3, lz + .03], [lx + .12, my + .42, lz + .1]], .008, bm));
-      const hd = cyl(.02, .06, .1, bm, lx + .14, my + .34, lz + .12, 24); hd.rotation.x = .5; g.add(hd);
-      g.add(cyl(.04, .038, .09, ceramic({roughness:.3}), w/2 - .15, my, .05, 20), rbox(.2, .015, .28, '#3b5566', -w/2 + .3, my, .1, .004));
+      if (!desktop){
+        const my = .745, mz = bz + .15;
+        g.add(rbox(.22, .012, .16, bm, 0, my, mz, .004), rod([0, my, mz - .02], [0, my + .2, mz - .03], .012, bm));
+        g.add(rbox(.62, .37, .02, '#1d1d1f', 0, my + .12, mz - .04, .006), box(.6, .33, .002, screenMat('#27405c'), 0, my + .15, mz - .029));
+        g.add(rbox(.42, .015, .13, '#e8e8ea', 0, my, .06, .004), rbox(.4, .004, .11, '#d2d2d6', 0, my + .014, .06, .002), blob(.03, .015, .05, '#e8e8ea', .3, my + .012, .07, 16));
+        const lx = -w/2 + .15, lz = bz + .12;
+        g.add(cyl(.07, .075, .02, bm, lx, my, lz, 28), tube([[lx, my + .02, lz], [lx, my + .3, lz + .03], [lx + .12, my + .42, lz + .1]], .008, bm));
+        const hd = cyl(.02, .06, .1, bm, lx + .14, my + .34, lz + .12, 24); hd.rotation.x = .5; g.add(hd);
+        g.add(cyl(.04, .038, .09, ceramic({roughness:.3}), w/2 - .15, my, .05, 20), rbox(.2, .015, .28, '#3b5566', -w/2 + .3, my, .1, .004));
+      }
       break;
     }
     case 'chair': {
@@ -473,9 +533,11 @@ function buildFurniture(f, ceiling = storeyMetres()){
       [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a, b]) => g.add(rod([a*(w/2 - .05), 0, b*(d/2 - .05)], [a*(w/2 - .07), .365, b*(d/2 - .07)], .012, lw, .02)));
       g.add(rbox(w, .035, d, tm, 0, .365, 0, .015), rbox(w - .12, .02, d - .12, woodM(darker(c, .85)), 0, .12, 0, .006));
       g.add(box(.3, .03, .22, '#2f5d62', w*.2, .14, 0), box(.26, .025, .19, '#d9b36c', w*.2, .17, .01));
-      g.add(rbox(.38, .015, .24, woodM('#6b543f'), -w*.2, .4, 0, .006), box(.22, .025, .16, '#e6dccd', -w*.22, .415, 0));
-      g.add(lathe([[0, 0], [.025, 0], [.035, .07], [.034, .08]], ceramic({side:THREE.DoubleSide}), -w*.12, .415, .06, 20));
-      vase(g, w*.24, .4, -.05, .055, .18, '#e9e2d6', R);
+      if (!desktop){
+        g.add(rbox(.38, .015, .24, woodM('#6b543f'), -w*.2, .4, 0, .006), box(.22, .025, .16, '#e6dccd', -w*.22, .415, 0));
+        g.add(lathe([[0, 0], [.025, 0], [.035, .07], [.034, .08]], ceramic({side:THREE.DoubleSide}), -w*.12, .415, .06, 20));
+        vase(g, w*.24, .4, -.05, .055, .18, '#e9e2d6', R);
+      }
       break;
     }
     case 'tvstand': {
@@ -483,10 +545,12 @@ function buildFurniture(f, ceiling = storeyMetres()){
       legs(g, w, d, .1, blackMetal(), .08, .012);
       g.add(rbox(w, .4, d - .02, sm, 0, .1, -.01, .01));
       fronts(g, -w/2 + .005, .105, w - .01, .39, d/2 - .02, n, 1, sm, 'edge');
-      g.add(rbox(1.45, .84, .025, mat('#18181a', {roughness:.4, metalness:.3}), 0, .95, bz + .03, .004), box(1.43, .81, .002, screenMat(), 0, .962, bz + .0435));
-      g.add(rbox(.9, .06, .09, '#2a2a2c', 0, .5, -.02, .02), box(.86, .045, .002, fabric('#3a3a3c'), 0, .507, .026));
-      vase(g, w/2 - .25, .5, 0, .06, .26, '#d8cfc2', R);
-      g.add(box(.25, .035, .18, '#a9433b', -w/2 + .3, .5, 0), box(.22, .03, .16, '#e6dccd', -w/2 + .3, .535, 0));
+      if (!desktop){
+        g.add(rbox(1.45, .84, .025, mat('#18181a', {roughness:.4, metalness:.3}), 0, .95, bz + .03, .004), box(1.43, .81, .002, screenMat(), 0, .962, bz + .0435));
+        g.add(rbox(.9, .06, .09, '#2a2a2c', 0, .5, -.02, .02), box(.86, .045, .002, fabric('#3a3a3c'), 0, .507, .026));
+        vase(g, w/2 - .25, .5, 0, .06, .26, '#d8cfc2', R);
+        g.add(box(.25, .035, .18, '#a9433b', -w/2 + .3, .5, 0), box(.22, .03, .16, '#e6dccd', -w/2 + .3, .535, 0));
+      }
       break;
     }
     case 'rug':
@@ -511,34 +575,41 @@ function buildFurniture(f, ceiling = storeyMetres()){
       const tm = mat(c, {roughness:.4}), lw = woodM(darker(c, .55)), ns = Math.max(1, Math.round(w/.62)), top = .75;
       [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a, b]) => g.add(rod([a*(w/2 - .08), 0, b*(d/2 - .08)], [a*(w/2 - .1), .715, b*(d/2 - .1)], .016, lw, .026)));
       g.add(rbox(w, .035, d, tm, 0, .715, 0, .012), box(w - .22, .07, d - .22, lw, 0, .645));
-      g.add(box(w*.7, .003, .32, fabric('#b9a58c'), 0, top, 0));
-      for (let i = 0; i < ns; i++) [-1, 1].forEach(s => {
-        const x = -w/2 + w/ns*(i + .5), z = s*(d/2 - .17);
-        g.add(box(.38, .003, .28, fabric('#e7dfd1'), x, top, z)); plate(g, .12, x, top + .003, z);
-        g.add(cyl(.03, .026, .1, mat('#dfeef3', {transparent:true, opacity:.35, roughness:.05}), x + .15, top + .003, z - s*.1, 16));
-      });
-      vase(g, 0, top + .003, 0, .06, .2, '#e9e2d6', R);
+      if (!desktop){
+        g.add(box(w*.7, .003, .32, fabric('#b9a58c'), 0, top, 0));
+        for (let i = 0; i < ns; i++) [-1, 1].forEach(s => {
+          const x = -w/2 + w/ns*(i + .5), z = s*(d/2 - .17);
+          g.add(box(.38, .003, .28, fabric('#e7dfd1'), x, top, z)); plate(g, .12, x, top + .003, z);
+          g.add(cyl(.03, .026, .1, mat('#dfeef3', {transparent:true, opacity:.35, roughness:.05}), x + .15, top + .003, z - s*.1, 16));
+        });
+        vase(g, 0, top + .003, 0, .06, .2, '#e9e2d6', R);
+      }
       break;
     }
     case 'roundtable': {
       const b = Math.min(.25, w*.3), lw = woodM('#4a3e33'), top = .75;
       g.add(lathe([[b, 0], [b, .015], [b*.8, .035], [.06, .12], [.045, .35], [.05, .6], [.12, .69], [.18, .715]], lw, 0, 0, 0, 40), cyl(w/2, w/2, .035, mat(c, {roughness:.4}), 0, .715, 0, 64));
-      for (let k = 0; k < 4; k++){ const a = k*Math.PI/2 + .4, rr = w/2 - .17; plate(g, .11, Math.cos(a)*rr, top, Math.sin(a)*rr); }
-      vase(g, 0, top, 0, .05, .18, '#e9e2d6', R);
+      if (!desktop){
+        for (let k = 0; k < 4; k++){ const a = k*Math.PI/2 + .4, rr = w/2 - .17; plate(g, .11, Math.cos(a)*rr, top, Math.sin(a)*rr); }
+        vase(g, 0, top, 0, .05, .18, '#e9e2d6', R);
+      }
       break;
     }
     case 'counter': {
       const cm = mat(c, {roughness:.45}), stone = mat('#dcd7cf', {roughness:.22}), n = Math.max(1, Math.round(w/.6)), fz = d/2 - .04;
       g.add(box(w - .01, .1, d - .1, '#4a4641', 0, 0, -.05), box(w, .72, d - .04, cm, 0, .1, -.02));
       fronts(g, -w/2, .64, w, .18, fz, n, 1, cm, 'bar'); fronts(g, -w/2, .1, w, .54, fz, n, 1, cm, 'bar', .56);
-      g.add(rbox(w + .01, .04, d, stone, 0, .82, 0, .004), box(w, .62, .01, mat('#efece6', {roughness:.3}), 0, .86, bz + .005));
-      g.add(box(w, .7, .33, cm, 0, 1.48, bz + .165)); fronts(g, -w/2, 1.48, w, .7, bz + .33, n, 1, cm, 'bar', 1.56);
-      g.add(box(w - .04, .01, .02, glowMat('#fff7e6', '#ffe9c4', .8), 0, 1.47, bz + .29));
-      if (w >= .8){
-        g.add(rbox(.36, .018, .25, woodM('#c9a27a'), -w/2 + .3, .86, .0, .005));
-        [.07, .06, .05].forEach((r, i) => g.add(cyl(r, r, .16 - i*.03, mat(['#e9e2d6', '#d6cfc3', '#bfb6a8'][i], {roughness:.4}), w/2 - .15 - i*.15, .86, bz + .1, 24)));
-        g.add(cyl(.05, .045, .14, ceramic({roughness:.3}), w/2 - .6, .86, bz + .1, 20));
-        for (let k = 0; k < 4; k++) g.add(rod([w/2 - .6, .9, bz + .1], [w/2 - .6 + (k - 1.5)*.018, 1.1, bz + .1 + (k % 2 - .5)*.02], .005, woodM('#8d7258'), .006, 6));
+      g.add(rbox(w + .01, .04, d, stone, 0, .82, 0, .004));
+      if (!desktop) g.add(box(w, .62, .01, mat('#efece6', {roughness:.3}), 0, .86, bz + .005));
+      if (!desktop){
+        g.add(box(w, .7, .33, cm, 0, 1.48, bz + .165)); fronts(g, -w/2, 1.48, w, .7, bz + .33, n, 1, cm, 'bar', 1.56);
+        g.add(box(w - .04, .01, .02, glowMat('#fff7e6', '#ffe9c4', .8), 0, 1.47, bz + .29));
+        if (w >= .8){
+          g.add(rbox(.36, .018, .25, woodM('#c9a27a'), -w/2 + .3, .86, .0, .005));
+          [.07, .06, .05].forEach((r, i) => g.add(cyl(r, r, .16 - i*.03, mat(['#e9e2d6', '#d6cfc3', '#bfb6a8'][i], {roughness:.4}), w/2 - .15 - i*.15, .86, bz + .1, 24)));
+          g.add(cyl(.05, .045, .14, ceramic({roughness:.3}), w/2 - .6, .86, bz + .1, 20));
+          for (let k = 0; k < 4; k++) g.add(rod([w/2 - .6, .9, bz + .1], [w/2 - .6 + (k - 1.5)*.018, 1.1, bz + .1 + (k % 2 - .5)*.02], .005, woodM('#8d7258'), .006, 6));
+        }
       }
       break;
     }
@@ -550,8 +621,10 @@ function buildFurniture(f, ceiling = storeyMetres()){
         for (let k = 0; k < 5; k++){ const a = k*Math.PI*2/5; g.add(rot(box(.07, .014, .012, '#1c1c1c', x + Math.cos(a)*.1, .874, z + Math.sin(a)*.1), 0, -a)); }
         g.add(cyl(.02, .022, .018, '#222', x, .874, d/2 - .04, 20));
       });
-      g.add(rbox(w, .06, .5, sm, 0, 1.55, bz + .25, .01), box(.3, .72, .26, sm, 0, 1.61, bz + .13));
-      g.add(rot(box(w - .02, .3, .008, mat('#15181b', {roughness:.05, metalness:.5}), 0, 1.58, bz + .38), -.9), box(.16, .012, .003, mat('#101214', {emissive:'#6fd0ff', emissiveIntensity:.6}), 0, 1.575, bz + .502));
+      if (!desktop){
+        g.add(rbox(w, .06, .5, sm, 0, 1.55, bz + .25, .01), box(.3, .72, .26, sm, 0, 1.61, bz + .13));
+        g.add(rot(box(w - .02, .3, .008, mat('#15181b', {roughness:.05, metalness:.5}), 0, 1.58, bz + .38), -.9), box(.16, .012, .003, mat('#101214', {emissive:'#6fd0ff', emissiveIntensity:.6}), 0, 1.575, bz + .502));
+      }
       break;
     }
     case 'ksink': {
@@ -659,8 +732,14 @@ function buildFurniture(f, ceiling = storeyMetres()){
     case 'sidetable': {
       const r = Math.min(w, d)/2, bm = blackMetal();
       g.add(lathe([[r*.55, 0], [r*.55, .012], [.03, .035], [.018, .3], [.025, .5], [.08, .52]], bm, 0, 0, 0, 40), cyl(r, r*.98, .025, mat(c, {roughness:.35}), 0, .52, 0, 48));
-      g.add(box(.16, .02, .12, '#4f6b8a', -r*.25, .545, 0));
-      vase(g, r*.35, .545, -r*.1, .035, .12, '#e9e2d6', R, false);
+      if (!desktop){
+        g.add(box(.16, .02, .12, '#4f6b8a', -r*.25, .545, 0));
+        vase(g, r*.35, .545, -r*.1, .035, .12, '#e9e2d6', R, false);
+      }
+      break;
+    }
+    case 'tablelamp': {
+      tableLamp(g,0,0,0,Math.min(w,d)/.26);
       break;
     }
     case 'floorlamp': {
@@ -677,9 +756,11 @@ function buildFurniture(f, ceiling = storeyMetres()){
       cab.rotation.y = Math.PI; cab.position.z = bz + cd/2; g.add(cab);                    // 柜门朝 -z，+z 侧留出吧台挑空
       g.add(rbox(w, .05, d, stone, 0, .84, 0, .006));
       [-1, 1].forEach(s => g.add(box(.04, .84, d, stone, s*(w/2 - .02), 0, 0)));             // 瀑布式侧板
-      g.add(lathe([[0, 0], [.06, 0], [.14, .06], [.15, .07]], mat('#6b543f', {roughness:.5, side:THREE.DoubleSide}), w*.22, .89, 0, 32));
-      for (let k = 0; k < 4; k++) g.add(blob(.04, .04, .04, ['#d98c4a', '#9fbf5a', '#b5463a', '#e6c14f'][k], w*.22 + Math.cos(k*1.6)*.05, .935 + (k === 3 ? .04 : 0), Math.sin(k*1.6)*.05, 14));
-      vase(g, -w*.25, .89, -.05, .05, .22, '#e9e2d6', R);
+      if (!desktop){
+        g.add(lathe([[0, 0], [.06, 0], [.14, .06], [.15, .07]], mat('#6b543f', {roughness:.5, side:THREE.DoubleSide}), w*.22, .89, 0, 32));
+        for (let k = 0; k < 4; k++) g.add(blob(.04, .04, .04, ['#d98c4a', '#9fbf5a', '#b5463a', '#e6c14f'][k], w*.22 + Math.cos(k*1.6)*.05, .935 + (k === 3 ? .04 : 0), Math.sin(k*1.6)*.05, 14));
+        vase(g, -w*.25, .89, -.05, .05, .22, '#e9e2d6', R);
+      }
       break;
     }
     case 'barstool': {
@@ -698,6 +779,24 @@ function buildFurniture(f, ceiling = storeyMetres()){
       break;
     }
     case 'tv': {
+      if (desktop){
+        const th = w*.5625, stand = pose?.kind !== 'wall', yb = stand ? .07 : 0;
+        const screen = mat('#18181a', {roughness:.4, metalness:.3}), glass = screenMat('#1f2b3a');
+        const bodyDepth = Math.min(d*.68, .06), z = stand ? 0 : (d-bodyDepth)/2;
+        g.add(rbox(w, th, bodyDepth, screen, 0, yb, z, .005),
+          box(w - .016, th - .022, .002, glass, 0, yb + .014, z+bodyDepth/2+.001));
+        if (stand){
+          const baseDepth = M(footprint(f,'surface')[1]);
+          for (const side of [-1,1]){
+            const x = side*w*.34;
+            g.add(rbox(w*.084,.018,baseDepth,blackMetal(),x,0,0,.007),
+              box(w*.03,.061,.025,blackMetal(),x,.014,0));
+          }
+        } else {
+          g.add(box(w*.28,.18,Math.max(.008,d-bodyDepth),blackMetal(),0,th*.40,-bodyDepth/2));
+        }
+        break;
+      }
       const th = w*.5625, yb = 1.2 - th/2, z = bz + .03;
       g.add(rbox(w*.6, th*.6, .03, '#222', 0, yb + th*.2, bz + .015, .01));
       g.add(rbox(w, th, .025, mat('#18181a', {roughness:.4, metalness:.3}), 0, yb, z + .01, .004), box(w - .016, th - .022, .002, screenMat('#1f2b3a'), 0, yb + .014, z + .0235), box(.04, .006, .002, '#8a8a8e', 0, yb + .004, z + .0235));
@@ -1097,7 +1196,18 @@ function buildFurniture(f, ceiling = storeyMetres()){
     }
     default: g.add(buildCatalogModel(f, mat, ceiling) ?? box(w, .8, d, c));
   }
-  g.position.set(wx(f.cx), 0, wz(f.cy));
+  // The original appliance meshes can include a fixed installation height.
+  // Align them to their contact plane before applying the project's elevation.
+  if (desktop && pose && ['surface','wall','ceiling'].includes(pose.kind)){
+    const bounds = new THREE.Box3().setFromObject(g);
+    const dy = pose?.kind === 'ceiling' ? M(ceilingItemHeight(f.type)) - bounds.max.y : -bounds.min.y;
+    const dz = pose?.kind === 'wall' ? -d/2 - bounds.min.z : 0;
+    for (const piece of g.children){
+      piece.position.y += dy;
+      piece.position.z += dz;
+    }
+  }
+  g.position.set(wx(f.cx), M(pose?.base ?? 0), wz(f.cy));
   g.rotation.y = -f.rot * Math.PI/180;       // 平面顺时针旋转 → 绕 Y 轴负向
   g.userData.fid = f.id;
   return g;
@@ -1115,10 +1225,11 @@ export function furniturePreviewModel([type, name, w, d, color]){
 }
 
 function clearGroup(g){ g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); g.clear(); }
-function wallBox([x0, y0, x1, y1], yb, yt, m){
+function wallBox([x0, y0, x1, y1], yb, yt, m, wallId){
   if (yt - yb <= .001) return;
   const o = new THREE.Mesh(new THREE.BoxGeometry(M(x1-x0), yt-yb, M(y1-y0)), m || [wallMat, wallMat, capMat, wallMat, wallMat, wallMat]);
   o.position.set(wx((x0+x1)/2), (yb+yt)/2, wz((y0+y1)/2)); o.castShadow = o.receiveShadow = true; archUp.add(o);
+  if (wallId) o.userData.mountWall = wallId;
   // 漫游辅助：墙体棱线 + 踢脚线，让相邻墙面、墙角一眼可分（仅漫游模式显示）
   const ln = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry), edgeMat); ln.position.copy(o.position); ln.userData.walkOnly = true; ln.visible = opt.mode === 'walk'; archUp.add(ln);
   if (yb <= .001){
@@ -1144,27 +1255,29 @@ function solidIntervals(w, ops){
 
 function extrudeWallInterval(w, t0, t1, y0, y1, material, target = archUp){
   if (t1 - t0 < 1e-5 || y1 - y0 <= .002) return;
-  extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target);
+  extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target, w.id);
 }
 
-function extrudeWallOutline(poly, y0, y1, material, target){
+function extrudeWallOutline(poly, y0, y1, material, target, wallId){
   if (y1-y0 <= .002) return;
   const geo = new THREE.ExtrudeGeometry(shapeOf(poly), { depth: y1 - y0, bevelEnabled: false });
   geo.rotateX(-Math.PI/2);
   geo.translate(0, y0, 0);
   const m = mesh(geo, material);
+  if (wallId && material !== glassMat) m.userData.mountWall = wallId;
   target.add(m);
 }
 
-function addFloorHoles(shape, roomPoly, holes){
+function addFloorHoles(shape, roomPoly, holes, flip = false){
   for (const h of holes){
     const [x0, y0, x1, y1] = h.rect;
     if (!pointInPolygon([(x0 + x1) / 2, (y0 + y1) / 2], roomPoly)) continue;
     const path = new THREE.Path();
-    path.moveTo(wx(x1), -wz(y0));
-    path.lineTo(wx(x0), -wz(y0));
-    path.lineTo(wx(x0), -wz(y1));
-    path.lineTo(wx(x1), -wz(y1));
+    const z0 = (flip ? 1 : -1)*wz(y0), z1 = (flip ? 1 : -1)*wz(y1);
+    path.moveTo(wx(x1), z0);
+    path.lineTo(wx(x0), z0);
+    path.lineTo(wx(x0), z1);
+    path.lineTo(wx(x1), z1);
     path.closePath();
     shape.holes.push(path);
   }
@@ -1235,7 +1348,11 @@ function buildLevelMassing(level, group){
   } else {
     buildCustomStructure(shell, group, false, cutHeight(level));
   }
-  for (const f of level.plan.furniture) group.add(buildFurniture(f, storeyMetres(level)));
+  const ctx = window.desktop ? placementContext(getProject(),level) : null;
+  for (const f of level.plan.furniture){
+    const model = buildPlacedModel(f,ctx,storeyMetres(level),false);
+    if (model) group.add(model);
+  }
 }
 
 function buildAllFloorsAux(){
@@ -1303,6 +1420,7 @@ function buildArch(){
   OX = WORLD_ORIGIN[0]; OY = WORLD_ORIGIN[1];
   const top = cutHeight(), ceiling = storeyMetres();
   const holeDefs = effectiveFloorHoles(getProject(), getLevel().id);
+  const ceilingOpenings = window.desktop ? currentPlacements().ceilingHoles.map(rect => ({rect})) : [];
   ROOMS.forEach(r => {
     const m = floorMat(state.rooms[r.id]?.mat ?? r.mat), bay = r.counted === false;
     const shape = shapeOf(r.poly);
@@ -1314,7 +1432,9 @@ function buildArch(){
     fl.userData.floor = true; fl.userData.levelElev = getLevel().elevation;
     if (bay){ fl.castShadow = true; archUp.add(fl); } else archFloor.add(fl);
     // 天花：法线朝下，只在室内仰视时可见
-    const cg = new THREE.ShapeGeometry(shapeOf(r.poly, true)); cg.rotateX(Math.PI/2);
+    const ceilingShape = shapeOf(r.poly, true);
+    if (!bay) addFloorHoles(ceilingShape,r.poly,ceilingOpenings,true);
+    const cg = new THREE.ShapeGeometry(ceilingShape); cg.rotateX(Math.PI/2);
     const ceil = new THREE.Mesh(cg, mat('#fbfaf7', {roughness:1})); ceil.position.y = ceiling; ceil.visible = top >= ceiling;
     ceil.userData.ceiling = true; archUp.add(ceil);
     if (r.at){
@@ -1332,7 +1452,7 @@ function buildArch(){
   [...DOORS, ...SLIDES].forEach(d => { const [x0, y0, x1, y1] = d.rect; const s = box(M(x1-x0), .012, M(y1-y0), mat('#d8d0c0', {roughness:.3}), wx((x0+x1)/2), 0, wz((y0+y1)/2)); s.castShadow = false; archFloor.add(s); });
   WALLS.forEach((w, i) => {
     if (state.demolished.includes(WALL_IDS[i] ?? 'w'+i)) return;
-    wallBox(w, 0, w[4] === 'low' ? Math.min(1, top) : top);
+    wallBox(w, 0, w[4] === 'low' ? Math.min(1, top) : top, undefined, WALL_IDS[i] ?? 'w'+i);
     colliders.push([wx(w[0]), wz(w[1]), wx(w[2]), wz(w[3])]);
   });
   // 门洞、飘窗洞口上方过梁
@@ -1373,9 +1493,23 @@ function buildArch(){
   clipWallDirty = true; applyLight(); applyGrow();
 }
 
+const pendingMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.26, depthWrite:false});
+function buildPlacedModel(f, ctx, ceiling, showPending){
+  const pose = ctx && resolvedPlacement(f,ctx);
+  if (pose?.kind !== 'pending') return buildFurniture(pose ? {...f,...pose} : f,ceiling,pose);
+  if (!showPending) return null;
+  const group = new THREE.Group();
+  const marker = new THREE.Mesh(new THREE.BoxGeometry(M(Math.max(160,f.w)),.035,M(Math.max(160,f.d))),pendingMaterial);
+  group.add(marker);
+  group.position.set(wx(f.cx),.04,wz(f.cy)); group.rotation.y = -f.rot*Math.PI/180;
+  group.userData.fid = f.id; group.userData.pending = true; group.visible = opt.mode !== 'walk';
+  return group;
+}
+
 function buildFurn(){
   clearGroup(furnG);
-  state.furniture.forEach(f => furnG.add(buildFurniture(f)));
+  const ctx = window.desktop ? currentPlacements() : null;
+  for (const f of state.furniture) furnG.add(buildPlacedModel(f,ctx,storeyMetres(),true));
   furnG.scale.y = 1; furnG.position.y = 0; selKey = null;
   if (furnG.children.length){
     _furnBox.setFromObject(furnG);
@@ -1404,7 +1538,7 @@ function buildLabels(){
 // 只重建变化的部分
 function sync(force){
   if (!inited || (!active && !force)) return;
-  const a = JSON.stringify([state.rooms, state.demolished, opt.cut, LEVEL_REVISION]), f = JSON.stringify([state.furniture, storeyMetres()]), l = JSON.stringify([state.rooms, opt.cut, LEVEL_REVISION]);
+  const a = JSON.stringify([state.rooms, state.demolished, opt.cut, LEVEL_REVISION]), f = JSON.stringify([state.furniture, storeyMetres(), window.desktop ? LEVEL_REVISION : null]), l = JSON.stringify([state.rooms, opt.cut, LEVEL_REVISION]);
   const archChanged = force || a !== sigArch;
   if (archChanged){ sigArch = a; buildArch(); }
   if (force || f !== sigFurn){ sigFurn = f; buildFurn(); }
@@ -1557,15 +1691,103 @@ function pick(e){
   const hits = ray.intersectObjects([...(opt.furn ? [furnG] : []), archUp, archFloor], true);
   for (const h of hits){
     let o = h.object;
-    if (o.material === glassMat) continue;
+    if (o.material === glassMat || (window.desktop && !visibleToPlacement(o))) continue;
     if (o.userData.door) return {door:o.userData.door, dist:h.distance};
     if (o.userData.room) return {room:o.userData.room};
     while (o && !o.userData.fid && o !== scene) o = o.parent;
-    if (o?.userData.fid) return {fid:o.userData.fid};
+    if (o?.userData.fid) return {fid:o.userData.fid, point:h.point};
     return null;                                     // 被墙体挡住
   }
   return null;
 }
+function placementRay(x,y){
+  const r = renderer.domElement.getBoundingClientRect();
+  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+  ptr.set((x-r.left)/r.width*2-1,1-(y-r.top)/r.height*2);
+  ray.setFromCamera(ptr,camera);
+  return true;
+}
+
+function visibleToPlacement(object){
+  for (let o = object; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
+function furnitureRoot(object){
+  for (let o = object; o && o !== furnG; o = o.parent) if (o.userData.fid) return o;
+  return null;
+}
+
+function placementAt(f,x,y,mode,grabHeight,wallId){
+  const invalid = {furniture:null,error:'target'};
+  if (!active || anim || opt.mode !== 'orbit' || !placementRay(x,y)) return invalid;
+  const ctx = currentPlacements();
+  if (mode === 'ceiling'){
+    const g = groundAt(x,y);
+    if (!g) return invalid;
+    const candidate = {...f,cx:g.x,cy:g.y,placement:{kind:'ceiling'}};
+    return ceilingFits(candidate,ctx) ? {furniture:candidate} : {furniture:null,error:'fit'};
+  }
+  const hits = ray.intersectObjects([furnG,archUp,archFloor],true);
+  for (const hit of hits){
+    const {object,point,face} = hit;
+    if (!visibleToPlacement(object)) continue;
+    const node = furnitureRoot(object);
+    if (node?.userData.fid === f.id || node?.userData.pending) continue;
+    // A ceiling seen from above is hidden by the planning camera. Actual walls
+    // and glass still stop picking, including doors and window openings.
+    if (object.userData.ceiling) continue;
+    const pt = [point.x*1000+OX,point.z*1000+OY];
+    const height = (point.y-activeElevM)*1000;
+    if (mode === 'surface' && node){
+      const host = ctx.furniture.get(node.userData.fid);
+      const top = host && topHeight(host.type);
+      if (top === undefined || !face) return invalid;
+      const anchor = resolvedPlacement(host,ctx);
+      const normal = face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(object.matrixWorld));
+      if (Math.abs(height-anchor.base-top) > 12 || normal.y < .8) return invalid;
+      const placement = surfacePlacement(f,ctx,pt,host.id);
+      return placement ? {furniture:{...f,placement}} : {furniture:null,error:'fit'};
+    }
+    if (mode === 'wall'){
+      const wall = ctx.walls.get(object.userData.mountWall);
+      if (!wall || !face || (wallId && wall.id !== wallId)) return invalid;
+      if (arcInfo(wall)) return {furniture:null,error:'arc'};
+      const normal = face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(object.matrixWorld));
+      const [nx,ny] = normalAt(wall,0), side = normal.x*nx + normal.z*ny;
+      if (Math.abs(side)<.95) return invalid;
+      const bottom = grabHeight === undefined ? Math.max(0,height-wallItemHeight(f)/2) : height-grabHeight;
+      const placement = wallPlacement(f,ctx,wall.id,pt,side>0 ? 1 : -1,bottom);
+      if (wallId && placement?.side !== f.placement.side) return invalid;
+      return placement ? {furniture:{...f,placement}} : {furniture:null,error:'fit'};
+    }
+    return invalid;
+  }
+  return invalid;
+}
+
+const placementPreviewMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.48, depthWrite:false});
+let placementPreview = null, placementPreviewKey = '';
+function showPlacementPreview(f){
+  if (!scene) return;
+  if (!f){
+    if (placementPreview){ scene.remove(placementPreview); clearGroup(placementPreview); placementPreview = null; }
+    placementPreviewKey = '';
+    return;
+  }
+  const pose = resolvedPlacement(f,currentPlacements());
+  const key = [f.id,f.type,f.w,f.d,pose.kind].join(':');
+  if (key !== placementPreviewKey){
+    showPlacementPreview(null);
+    placementPreview = buildFurniture({...f,...pose},storeyMetres(),pose);
+    placementPreview.traverse(o => { if (o.isMesh){ o.material = placementPreviewMaterial; o.castShadow = false; } });
+    scene.add(placementPreview);
+    placementPreviewKey = key;
+  }
+  placementPreview.position.set(wx(pose.cx),activeElevM+M(pose.base),wz(pose.cy));
+  placementPreview.rotation.y = -pose.rot*Math.PI/180;
+}
+
 // 屏幕点 → 地面（y = 0）上的户型坐标 mm；s = 该处每 mm 对应的屏幕像素，用于拖放时的幽灵图大小
 const ground0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function groundAt(x, y){
@@ -1573,10 +1795,11 @@ function groundAt(x, y){
   const r = renderer.domElement.getBoundingClientRect(), hit = new THREE.Vector3();
   ptr.set((x - r.left)/r.width*2 - 1, -(y - r.top)/r.height*2 + 1);
   ray.setFromCamera(ptr, camera);
+  ground0.constant = -activeElevM;
   if (!ray.ray.intersectPlane(ground0, hit) || hit.distanceTo(camera.position) > 60) return null;
   // 视线先碰到墙体（或飘窗台）时，落点取碰到的位置，而不是穿过墙落到看不见的墙后
   const wall = ray.intersectObjects([archUp, archFloor], true).find(h => h.object.material !== glassMat && h.object.visible);
-  if (wall && wall.distance < hit.distanceTo(camera.position) - .01) hit.set(wall.point.x, 0, wall.point.z);
+  if (wall && wall.distance < hit.distanceTo(camera.position) - .01) hit.set(wall.point.x, activeElevM, wall.point.z);
   const px = v => new THREE.Vector2(v.x*r.width/2, v.y*r.height/2), a = px(hit.clone().project(camera));
   const s = Math.max(a.distanceTo(px(hit.clone().add(new THREE.Vector3(1, 0, 0)).project(camera))),
                      a.distanceTo(px(hit.clone().add(new THREE.Vector3(0, 0, 1)).project(camera)))) / 1000;
@@ -1630,9 +1853,11 @@ function bindJoystick(){
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 function setMode(m){
+  if (m !== 'orbit') cancelPlacementTarget();
   if (anim) return;
   if (m === 'walk' && allFloorsOn) setAllFloors(false);
-  opt.mode = m; syncModeBtns();
+  opt.mode = m;
+  if (window.desktop) for (const node of furnG.children) if (node.userData.pending) node.visible = m !== 'walk'; syncModeBtns();
   if (m === 'walk'){
     window.select(null);
     if (opt.cut !== FULL_CUT){ opt.cut = FULL_CUT; syncCutBtns(); sync(); }
@@ -1739,9 +1964,41 @@ function loop(){
   labelRenderer.render(scene, camera);
 }
 
-function shot(){ const name = tr('户型装修方案', 'floor-plan-design') + '-3D.png'; renderer.domElement.toBlob(b => { if (b) void download(name, b) }, 'image/png'); }
+function shot(){
+  const name = tr('户型装修方案', 'floor-plan-design') + '-3D.png';
+  const markers = window.desktop ? furnG.children.filter(o => o.visible && o.userData.pending) : [];
+  const overlays = [placementPreview,selHelper].filter(o => window.desktop && o?.visible);
+  const hidden = [...markers,...overlays];
+  hidden.forEach(o => o.visible = false);
+  if (hidden.length) renderer.render(scene,camera);
+  renderer.domElement.toBlob(b => { if (b) void download(name, b); },'image/png');
+  hidden.forEach(o => o.visible = true);
+}
 
 function relang(){ syncWalkTexts(); if (inited) buildLabels(); }
 
-window.View3D = {enter, exit, relang, sync:() => sync(), shot, groundAt, flyToRoom:id => active && !anim && flyToRoom(id), walking:() => active && opt.mode === 'walk', setAllFloors, allFloors:() => allFloorsOn};
+window.View3D = {enter, exit, relang, sync:() => sync(), shot, groundAt, placementAt, showPlacementPreview, flyToRoom:id => active && !anim && flyToRoom(id), walking:() => active && opt.mode === 'walk', setAllFloors, allFloors:() => allFloorsOn};
 
+
+if (window.desktop && new URLSearchParams(location.search).get('e2e')){
+  Object.assign(window.View3D,{
+    testCamera(from, to){
+      camera.position.set(wx(from[0]),M(from[1])+activeElevM,wz(from[2]));
+      orbit.target.set(wx(to[0]),M(to[1])+activeElevM,wz(to[2]));
+      camera.lookAt(orbit.target); camera.updateMatrixWorld(); orbit.update();
+    },
+    testAnimationDone: () => !anim && !fly,
+    testProjection(x,y,z){
+      const v = new THREE.Vector3(wx(x),M(y)+activeElevM,wz(z)).project(camera);
+      const r = renderer.domElement.getBoundingClientRect();
+      return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2};
+    },
+    testFurnitureBounds(id){
+      let node;
+      for (const root of [furnG,auxG]) root.traverse(o => { if (o.userData.fid === id) node = o; });
+      if (!node) return null;
+      const bounds = new THREE.Box3().setFromObject(node);
+      return {bottom:Math.round(bounds.min.y*1000) || 0, top:Math.round(bounds.max.y*1000)};
+    }
+  });
+}

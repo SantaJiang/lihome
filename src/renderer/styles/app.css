@@ -202,3 +202,34 @@ main.drawer-panel #fab{opacity:0;visibility:hidden}
   .lib-grid{grid-template-columns:1fr 1fr 1fr}
   .brand span,footer .only2d{display:none!important}
 }
+
+.place-panel {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.place-panel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.place-panel input { width: 90px; }
+.placement-bar {
+  position: absolute;
+  z-index: 6;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 8px 6px 12px;
+  border: 1px solid #ded8ce;
+  border-radius: 8px;
+  background: #fffdf9;
+  color: #3d3a34;
+  box-shadow: 0 2px 8px #28231b18;
+  font-size: 13px;
+}

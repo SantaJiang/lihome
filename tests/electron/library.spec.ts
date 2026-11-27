@@ -32,7 +32,7 @@ test('all added furniture can be placed and rendered in 2D and 3D', async () => 
     for (const [type] of [...Object.values(ROOM_ASSETS).flat(), ...STORAGE]){
       await ctx.page.locator(`.item[data-type="${type}"]`).click()
     }
-    await expect(furn).toHaveCount(before + 83)
+    await expect(furn).toHaveCount(before + 84)
     await ctx.page.keyboard.press('t')
     await expect(ctx.page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
     await expect(ctx.page.locator('#view3d canvas')).toBeVisible()
@@ -78,7 +78,7 @@ test('furniture categories give wardrobes one location and search across categor
   const ctx = await launch()
   try {
     await expect(ctx.page.locator('[data-libtab]')).toHaveText(['建筑', '家具'])
-    await expect(ctx.page.locator('.item')).toHaveCount(229)
+    await expect(ctx.page.locator('.item')).toHaveCount(230)
     await preview(ctx.page,'.item[data-key="0:0"]')
     const category = ctx.page.locator('#libCategory')
     await category.selectOption('wardrobes')

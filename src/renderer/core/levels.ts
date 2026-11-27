@@ -24,7 +24,14 @@ export function duplicateLevel(level: Level): Level {
   const shell = structuredClone(level.shell)
   const plan = structuredClone(level.plan)
   // Furniture ids must stay unique across levels for 3D picking.
-  plan.furniture = plan.furniture.map((f) => ({ ...f, id: uid() }))
+  const ids = new Map(plan.furniture.map(f => [f.id, uid()]))
+  for (const f of plan.furniture){
+    f.id = ids.get(f.id)!
+    if (f.placement?.kind === 'surface'){
+      const hostId = ids.get(f.placement.hostId)
+      f.placement = hostId ? { ...f.placement, hostId } : { kind:'pending' }
+    }
+  }
   return makeLevel(level.name + ' 副本', shell, plan, level.elevation, level.storeyHeight)
 }
 

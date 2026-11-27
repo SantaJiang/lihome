@@ -1,4 +1,5 @@
 import type {
+  Furniture,
   MeasurePoint,
   Rect,
   WallKind
@@ -89,6 +90,11 @@ export interface View3DAPI {
   sync(force?: boolean): void
   shot(): void
   groundAt(x: number, y: number): GroundPoint | null
+  placementAt(f: Furniture, x: number, y: number, mode: 'wall' | 'surface' | 'ceiling'): {
+    furniture: Furniture | null
+    error?: 'target' | 'fit' | 'arc'
+  }
+  showPlacementPreview(f: Furniture | null): void
   flyToRoom(id: string): void
   walking(): boolean
   setAllFloors(v: boolean): void

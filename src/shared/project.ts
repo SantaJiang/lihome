@@ -24,6 +24,12 @@ export interface RoomState {
   mat: string
 }
 
+export type FurniturePlacement =
+  | { kind: 'pending' }
+  | { kind: 'surface'; hostId: string; x: number; y: number; rot: number }
+  | { kind: 'wall'; wallId: string; side: 1 | -1; t: number; bottom: number }
+  | { kind: 'ceiling' }
+
 export interface Furniture {
   id: string
   type: string
@@ -34,6 +40,7 @@ export interface Furniture {
   d: number
   rot: number
   color: string
+  placement?: FurniturePlacement
 }
 
 export interface MeasurePoint {
