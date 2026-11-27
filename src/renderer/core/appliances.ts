@@ -21,7 +21,7 @@ export const APPLIANCE_SECTIONS: Section[] = [
     ['washerwall','壁挂迷你洗衣机','Wall-mounted Mini Washer',550,350,600,'#c7d2d2'],
     ['shoewasher','洗鞋机','Shoe Washer',430,460,690,'#bac6c3'],
   ] },
-  { zh: '烹饪 · 排烟', en: 'Cooking & Ventilation', existing: ['stove','coffeemachine','microwave','oven','hood','ricecooker','ovencol'], additions: [
+  { zh: '烹饪 · 排烟', en: 'Cooking & Ventilation', existing: ['stove','coffeemachine','microwave','oven','hood','ricecooker'], additions: [
     ['inductionbuilt','嵌入式四区电磁炉','Four-zone Induction Cooktop',590,520,60,'#414b50'],
     ['inductionportable','便携单区电磁炉','Portable Induction Hob',300,365,68,'#566164'],
     ['freestandingrange','独立式灶烤一体机','Freestanding Range',600,630,900,'#aab0ad'],
@@ -49,7 +49,7 @@ export const APPLIANCE_SECTIONS: Section[] = [
     ['vacuumdock','扫拖机器人带基站','Robot Vacuum with Dock',460,640,550,'#96a8aa'],
     ['stickvacuum','立式无线吸尘器','Cordless Stick Vacuum',270,320,1200,'#86979a'],
   ] },
-  { zh: '影音 · 办公 · 照明', en: 'Media, Office & Lighting', existing: ['tv','projector','printer','floorlamp','ceilingpendant'], additions: [
+  { zh: '影音 · 办公', en: 'Media & Office', existing: ['tv','projector','printer'], additions: [
     ['monitor','桌面显示器','Desktop Monitor',615,220,460,'#687678'],
     ['soundbar','条形音响','Soundbar',900,115,75,'#596769'],
   ] },

@@ -1,5 +1,5 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
-import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ALL_LIB, ARCH_LIB, STORAGE_LIB, APPLIANCE_LIB, F, uid } from '../core/data'
+import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
 import { state, ui, view, undoStack, redoStack, snap, commit, mutate, undo, redo, getF, replaceState } from '../core/state'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, pushOut } from '../core/geometry'
@@ -42,17 +42,19 @@ import { installEditorChrome } from './editor-chrome'
 import { clearanceSVG } from './clearance'
 import { furnSVG } from './icons'
 import { architectureObjects, stairTypes } from '../core/catalog'
+import { FURNITURE_GROUPS, FURNITURE_SEARCH_ALIASES } from '../core/library'
 import { showLibraryPreviews } from './library-previews'
 import { buildDefs } from './defs'
-import { tr, nm, nameInEnglish, applyStaticLang, setLangCode, LANG } from '../core/i18n'
+import { tr, nm, nameInEnglish, toTraditional, applyStaticLang, setLangCode, LANG } from '../core/i18n'
 import { esc } from '../core/html'
 import { effects } from '../core/effects'
 
 /* ======================= 渲染 ======================= */
 const NOLABEL = ['plant','floorlamp','sidetable','barstool','beanbag','column'];
-const CATALOG = window.desktop ? ALL_LIB : LIB;
-let libTab: 'arch' | 'furn' | 'storage' | 'appliances' = 'furn';
-const libQueries = { arch:'', furn:'', storage:'', appliances:'' };
+const CATALOG = window.desktop ? FURNITURE_GROUPS : LIB;
+let libTab: 'arch' | 'furn' = 'furn';
+const libQueries = { arch:'', furn:'' };
+let furnitureGroup = '';
 
 const ARCH_GROUPS: { zh: string; en: string; keys: string[] }[] = [
   { zh: '墙体', en: 'Walls', keys: ['wall-ext', 'wall-bearing', 'wall-partition', 'wall-low'] },
@@ -1451,26 +1453,29 @@ document.addEventListener('keydown', e => {
 });
 
 /* ======================= 家具库 ======================= */
-function matchLibrary(...terms: string[]){
-  const query = window.desktop ? libQueries[libTab].trim().toLowerCase() : '';
-  const haystack = terms.join(' ').toLowerCase();
+function matchLibrary(query: string, ...terms: string[]){
+  const haystack = terms.join(' ').normalize('NFKC').toLowerCase();
   return query.split(/\s+/).every(word => haystack.includes(word));
 }
 
+function libraryQuery(){
+  return libQueries[libTab].trim().normalize('NFKC').toLowerCase();
+}
+
 function renderFurnLib(){
-  const grouped = libTab === 'storage' ? STORAGE_LIB : libTab === 'appliances' ? APPLIANCE_LIB : undefined;
-  const groups = grouped
-    ? grouped.map(group => ({ label:tr(group.zh,group.en), items:group.items }))
-    : CATALOG.filter(c => !window.desktop || !['收纳','家电'].includes(c.cat)).map(c => ({ label:nm(c.cat), items:c.items }));
-  const items = new Map(CATALOG.flatMap((c,ci) => c.items.map((it,ii) => [it, `${ci}:${ii}`] as const)));
-  return groups.map(group => {
-    const cards = group.items.filter(it => matchLibrary(it[0], it[1], nm(it[1]), nameInEnglish(it[1]), group.label));
-    if (!cards.length) return '';
-    return `<h4>${group.label}</h4><div class="lib-grid">${cards.map(it => {
-      const [t,n,w,d,col] = it, pad = Math.max(w,d)*.08;
-      return `<div class="item" data-key="${items.get(it)}"${window.desktop ? ` data-type="${t}"` : ''} title="${tr('点击添加，或拖到平面图中的指定位置', 'Click to add, or drag onto the plan')}">
+  const query = libraryQuery();
+  return CATALOG.map((group, ci) => {
+    if (window.desktop && !query && furnitureGroup && group.id !== furnitureGroup) return '';
+    const label = window.desktop ? tr(group.zh, group.en) : nm(group.cat);
+    const cards = group.items.map((it, ii) => {
+      const [t,n,w,d,col] = it;
+      const aliases = FURNITURE_SEARCH_ALIASES[t] ?? '';
+      if (query && !matchLibrary(query, t, n, nameInEnglish(n), toTraditional(n), aliases, toTraditional(aliases))) return '';
+      const pad = Math.max(w,d)*.08;
+      return `<div class="item" data-key="${ci}:${ii}"${window.desktop ? ` data-type="${t}"` : ''} title="${tr('点击添加，或拖到平面图中的指定位置', 'Click to add, or drag onto the plan')}">
         <svg viewBox="${-w/2-pad} ${-d/2-pad} ${w+2*pad} ${d+2*pad}">${furnSVG(t,w,d,col)}</svg><b>${esc(nm(n))}</b><small>${w}×${d}</small></div>`;
-    }).join('')}</div>`;
+    }).join('');
+    return cards ? `<h4>${label}</h4><div class="lib-grid">${cards}</div>` : '';
   }).join('') + (window.desktop ? '' : `<div class="hint">${tr(
     `家具按真实尺寸（mm）绘制。${COARSE ? '点一下放到画面中央，或按住向右拖到平面图 / 3D 地面上的指定位置（上下滑动为滚动列表）。' : '点击添加到画面中央，或直接拖到平面图 / 3D 地面上。'}添加后可在右侧修改宽深与颜色。`,
     `Furniture is drawn at real size (mm). ${COARSE ? 'Tap to place at the center, or hold and drag right onto the plan / 3D floor (swipe up/down to scroll).' : 'Click to add at the center, or drag onto the plan / 3D floor.'} Edit size and color in the right panel afterwards.`)}</div>`);
@@ -1478,11 +1483,12 @@ function renderFurnLib(){
 
 function renderArchLib(){
   const empty = !isLegacyShell() && shellNow().walls.length === 0;
-  const starter = empty && !libQueries.arch.trim()
+  const query = libraryQuery();
+  const starter = empty && !query
     ? `<button class="btn primary arch-starter" id="archGuideRect">${tr('一键生成 8m × 6m 外墙', 'Create an 8m × 6m shell')}</button>`
     : '';
   return starter + ARCH_GROUPS.map(g => {
-    const cards = ARCH_LIB.filter(it => g.keys.includes(it.key) && matchLibrary(it.key,it.zh,it.en,tr(it.zh,it.en),g.zh,g.en));
+    const cards = ARCH_LIB.filter(it => g.keys.includes(it.key) && matchLibrary(query,it.key,it.zh,it.en,toTraditional(it.zh),g.zh,g.en,toTraditional(g.zh)));
     if (!cards.length) return '';
     return `<h4>${tr(g.zh,g.en)}</h4><div class="lib-grid arch-grid">${cards.map(it =>
       `<div class="arch-item" id="arch-${it.key}" data-arch="${it.key}">
@@ -1495,21 +1501,38 @@ function renderArchLib(){
 function buildLib(){
   const lib = $('#lib');
   if (window.desktop){
-    const tabs = [['arch','建筑','Architecture'], ['furn','家具','Furniture'], ['storage','收纳','Storage'], ['appliances','家电','Appliances']];
+    const tabs = [['arch','建筑','Architecture'], ['furn','家具','Furniture']];
+    const searchLabel = libTab === 'arch' ? tr('搜索建筑素材','Search architecture') : tr('搜索家具素材','Search furniture');
+    const categoryPicker = libTab === 'furn' ? `<select id="libCategory" aria-label="${tr('家具分类','Furniture category')}">
+      <option value="">${tr('全部分类','All categories')}</option>
+      ${FURNITURE_GROUPS.map(group => `<option value="${group.id}">${tr(group.zh, group.en)}</option>`).join('')}
+      </select>` : '';
     lib.innerHTML = `<div class="lib-toolbar">
       <div class="lib-tabs">${tabs.map(([key,zh,en]) =>
         `<button class="btn lib-tab ${libTab === key ? 'on' : ''}" data-libtab="${key}" aria-pressed="${libTab === key}">${tr(zh,en)}</button>`
       ).join('')}</div>
-      <input id="libSearch" type="search" placeholder="${tr('搜索当前分类','Search this category')}"
-        aria-label="${tr('搜索当前分类','Search this category')}">
-      </div><div id="libItems"></div>`;
+      <input id="libSearch" type="search" placeholder="${searchLabel}" aria-label="${searchLabel}">
+      ${categoryPicker}</div><div id="libItems"></div>`;
     const search = $('#libSearch');
-    search.value = libQueries[libTab];
-    search.oninput = () => {
-      libQueries[libTab] = search.value;
+    const category = $('#libCategory');
+    const refresh = () => {
       renderLibItems();
       lib.closest('aside').scrollTop = 0;
     };
+    search.value = libQueries[libTab];
+    search.oninput = () => {
+      libQueries[libTab] = search.value;
+      if (category && libraryQuery()) category.value = furnitureGroup = '';
+      refresh();
+    };
+    if (category){
+      category.value = furnitureGroup;
+      category.onchange = () => {
+        furnitureGroup = category.value;
+        search.value = libQueries.furn = '';
+        refresh();
+      };
+    }
     lib.querySelectorAll('[data-libtab]').forEach(b => b.onclick = () => {
       libTab = b.dataset.libtab;
       buildLib();

@@ -1,5 +1,5 @@
 import { APPLIANCE_SECTIONS, applianceCard, applianceTypes } from './appliances'
-import { ARCH_OBJECTS, EXTRA_LIB, STORAGE_GROUPS, asLibItem } from './catalog'
+import { ARCH_OBJECTS, CABINET_MODULES, ROOM_ASSETS, STORAGE, asLibItem } from './catalog'
 import { DEFAULT_STOREY_HEIGHT, type OpeningKind } from '../../shared/project'
 import type { Wall, Rect, Door, Slide, RoomDef, MatDef, LibCategory, Furniture } from './types'
 
@@ -219,38 +219,15 @@ export const DESKTOP_LIB: LibCategory[] = [
     ['pooltable','台球桌',2400,1300,'#2f5d62'],['digitalpiano','数码钢琴',1300,400,'#1f1d1b']]}
 ];
 
-const combined = LIB.map(c => ({
-  cat: c.cat,
-  items: c.items.concat(DESKTOP_LIB.find(d => d.cat === c.cat)?.items ?? [])
-}))
-const legacyFurniture = combined.flatMap(c => c.items)
-const relocated = new Set<LibCategory['items'][number]>()
+const baseFurniture = [...LIB, ...DESKTOP_LIB].flatMap(group => group.items)
+const extraFurniture = Object.values(ROOM_ASSETS).flat().map(asLibItem)
 
-export const STORAGE_LIB = STORAGE_GROUPS.map(group => {
-  const legacy = legacyFurniture.filter(([type, name]) => group.legacyTypes?.includes(type) || group.legacyNames?.includes(name))
-  legacy.forEach(item => relocated.add(item))
-  return { zh: group.zh, en: group.en, items: legacy.concat(group.items.map(asLibItem)) }
-})
-
-const roomFurniture = combined.map(c => ({
-  cat: c.cat,
-  items: c.items.filter(item => !relocated.has(item)).concat(EXTRA_LIB.find(d => d.cat === c.cat)?.items ?? [])
-})).concat(EXTRA_LIB.filter(d => !LIB.some(c => c.cat === d.cat)))
-
-const originalAppliances = roomFurniture.flatMap(c => c.items).filter(item => applianceTypes.has(item[0]))
-export const APPLIANCE_LIB = APPLIANCE_SECTIONS.map(section => ({
-  zh: section.zh,
-  en: section.en,
-  items: originalAppliances.filter(item => section.existing.includes(item[0])).map(applianceCard)
-    .concat(section.additions.map(asLibItem))
-}))
-
-export const ALL_LIB: LibCategory[] = roomFurniture.filter(c => c.cat !== '家电').map(c => ({
-  cat: c.cat, items: c.items.filter(([type]) => !applianceTypes.has(type))
-})).concat(
-  { cat: '收纳', items: STORAGE_LIB.flatMap(group => group.items) },
-  { cat: '家电', items: APPLIANCE_LIB.flatMap(group => group.items) }
-)
+export const ALL_LIB = [
+  ...baseFurniture.concat(extraFurniture).map(item => applianceTypes.has(item[0]) ? applianceCard(item) : item),
+  ...STORAGE.map(asLibItem),
+  ...CABINET_MODULES.slice(7).map(asLibItem),
+  ...APPLIANCE_SECTIONS.flatMap(section => section.additions.map(asLibItem))
+]
 
 export interface WallPreset { kind: Wall[4]; thickness: number; height: number }
 export interface OpeningPreset {
@@ -289,7 +266,9 @@ export const ARCH_LIB: ArchAsset[] = [
   ...ARCH_OBJECTS.map(([key, zh, en]) => ({ key, zh, en }))
 ]
 
-export const typeColor = (t: string): string => { for (const c of [...ALL_LIB, ...LIB]) for (const i of c.items) if (i[0]===t) return i[4]; return '#eee'; };
+export const typeColor = (type: string): string =>
+  (ALL_LIB.find(item => item[0] === type) ?? baseFurniture.find(item => item[0] === type))?.[4] ?? '#eee';
+
 
 let _n = 1;
 export const uid = (): string => 'f' + Date.now().toString(36) + (_n++);

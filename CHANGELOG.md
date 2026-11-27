@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6 — 2026-11-27
+
+- Simplify the desktop asset library to Architecture and Furniture.
+- Group furniture by item type, with wardrobe modules beside wardrobes and kitchen
+  cabinet modules beside kitchen cabinets.
+- Add a furniture category picker and search across all furniture categories.
+
 ## 1.0.5 — 2026-11-27
 
 - Ship `LICENSE`, `THIRD_PARTY_NOTICES.md`, `LICENSE.electron.txt` and

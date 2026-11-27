@@ -1,5 +1,5 @@
 import { APPLIANCE_MODELS } from './appliances'
-import type { LibCategory, LibItem } from './types'
+import type { LibItem } from './types'
 
 type Asset = [type: string, zh: string, en: string, width: number, depth: number, height: number, color: string]
 type StorageAsset = [...Asset, layout: string]
@@ -132,19 +132,6 @@ export const ARCH_OBJECTS: Asset[] = [
 ]
 
 export const asLibItem = ([type, name, , w, d, , color]: Asset | StorageAsset): LibItem => [type, name, w, d, color]
-
-export const STORAGE_GROUPS = [
-  { zh: '衣帽 · 玄关', en: 'Wardrobes & Entryway', legacyTypes: ['wardrobe', 'clothesrack', 'shoecab'], items: STORAGE.slice(0, 6) },
-  { zh: '柜体 · 抽屉', en: 'Cabinets & Drawers', legacyTypes: ['chest', 'filecab'], legacyNames: ['储物柜'], items: STORAGE.slice(6, 14) },
-  { zh: '置物架 · 壁挂', en: 'Shelving & Wall Storage', legacyTypes: ['bookshelf', 'laddershelf', 'magazinerack'], items: STORAGE.slice(14, 24) },
-  { zh: '箱盒 · 篮筐', en: 'Boxes & Baskets', items: STORAGE.slice(24, 34) },
-  { zh: '专项收纳', en: 'Specialty Storage', items: STORAGE.slice(34) },
-  { zh: '衣柜模块', en: 'Wardrobe Modules', items: CABINET_MODULES.slice(7) },
-]
-
-export const EXTRA_LIB: LibCategory[] = Object.entries(ROOM_ASSETS).map(([cat, items]) => ({
-  cat, items: items.map(asLibItem)
-}))
 
 const ROOM_MODELS = Object.values(ROOM_ASSETS).flat()
 const assets = [...STORAGE, ...CABINET_MODULES.slice(7), ...ROOM_MODELS, ...ARCH_OBJECTS, ...APPLIANCE_MODELS]

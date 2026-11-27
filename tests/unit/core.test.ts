@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { WALLS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ALL_LIB, DESKTOP_LIB, ARCH_LIB, APPLIANCE_LIB, F, uid, typeColor } from '../../src/renderer/core/data'
-import { APPLIANCE_SECTIONS, applianceTypes } from '../../src/renderer/core/appliances'
+import { WALLS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ALL_LIB, DESKTOP_LIB, ARCH_LIB, F, uid, typeColor } from '../../src/renderer/core/data'
+import { APPLIANCE_SECTIONS } from '../../src/renderer/core/appliances'
+import { FURNITURE_GROUPS } from '../../src/renderer/core/library'
 import { defaultFurniture, defaultState, fixState } from '../../src/renderer/core/defaults'
 import { area, perim, bbox, aabb, fmt, norm, shade, hex2rgb, snapMove, snapPoint, pushOut } from '../../src/renderer/core/geometry'
 import { ui, view, replaceState, undoStack, redoStack } from '../../src/renderer/core/state'
@@ -30,22 +31,22 @@ describe('floor plan data', () => {
     expect(LIB).toHaveLength(6)
     expect(LIB.reduce((n, c) => n + c.items.length, 0)).toBe(60)
     expect(DESKTOP_LIB.reduce((n, c) => n + c.items.length, 0)).toBe(48)
-    expect(ALL_LIB.reduce((n, c) => n + c.items.length, 0)).toBe(229)
+    expect(ALL_LIB.length).toBe(229)
     expect(ARCH_LIB).toHaveLength(26)
   })
 
   it('desktop additions have unique type + name pairs', () => {
-    const all = ALL_LIB.flatMap((c) => c.items)
+    const all = FURNITURE_GROUPS.flatMap(group => group.items)
+    expect(all).toHaveLength(ALL_LIB.length)
+    expect(new Set(all)).toEqual(new Set(ALL_LIB))
     const keys = all.map((i) => `${i[0]}|${i[1]}`)
     expect(new Set(keys).size).toBe(keys.length)
     expect(typeColor('bunkbed')).toBe('#e8d5b5')
   })
 
   it('consolidates every household appliance and keeps specific desktop fridge types', () => {
-    const appliances = APPLIANCE_LIB.flatMap(group => group.items)
-    const other = ALL_LIB.filter(group => group.cat !== '家电').flatMap(group => group.items)
-    expect(appliances).toHaveLength(65)
-    expect(other.some(([type]) => applianceTypes.has(type))).toBe(false)
+    const appliances = FURNITURE_GROUPS.find(group => group.id === 'appliances')!.items
+    expect(appliances).toHaveLength(62)
     expect(appliances.map(([type]) => type)).toEqual(expect.arrayContaining([
       'fridgebottom', 'fridgeside', 'fridgecross', 'fridgefrench', 'washer', 'washertop', 'washertwin',
       ...APPLIANCE_SECTIONS.flatMap(group => group.additions.map(([type]) => type))

@@ -47,11 +47,11 @@ Desktop additions:
   cut away so lower levels stay visible), plus manual floor openings and automatic
   stairwell openings derived from staircases on the floor below.
 - **229 furniture and appliance items and 26 architecture assets/tools** — 3D previews for every
-  desktop library card. The dedicated Storage tab groups 59 wardrobes, cabinets,
-  shelves, containers and organizers. The Appliances tab groups 65 models by use,
-  including multiple refrigeration and laundry layouts. Architecture includes window presets,
+  desktop library card. The Furniture tab groups items by type, including wardrobes and
+  their modules, kitchen cabinets, bathroom fixtures and appliances. Browse a single
+  furniture category or search across them all. Architecture includes window presets,
   straight, switchback and spiral stairs, railings, partitions and level changes.
-  Each tab has a search field. The Web/parity catalog has the original 60 items.
+  The Web/parity catalog has the original 60 items.
 - **Layout planning** — modular kitchen and wardrobe cabinets, plus an optional
   2D overlay for estimated door swings, drawer extents and access space.
 - Native menus (three languages), native open/save dialogs

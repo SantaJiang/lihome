@@ -115,14 +115,12 @@ body.pj-mode #pj{display:block}
 }
 .lib-toolbar{position:sticky;top:0;z-index:5;background:var(--panel);padding-bottom:7px}
 .lib-toolbar .lib-tab{min-width:0;padding-inline:4px}
-#libSearch{display:block;width:calc(100% - 20px);margin:0 10px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
-#lib h4{top:72px}
+:is(#libSearch,#libCategory){display:block;width:calc(100% - 20px);margin:0 10px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
+#libCategory{margin-top:5px}
+#libItems h4{position:static}
 #libItems .lib-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #libItems .item,#libItems .arch-item{text-align:center;min-width:0}
 #libItems :is(.item,.arch-item) > :is(.lib-preview,svg){display:block;width:100%;height:64px;object-fit:contain;pointer-events:none}
-
-:lang(en) .lib-toolbar .lib-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-:lang(en) #lib h4{top:106px}
 
 .furn-clearance > *{fill:#43849b;fill-opacity:.13;stroke:#39758a;stroke-width:1.25;stroke-dasharray:5 3;vector-effect:non-scaling-stroke}
 

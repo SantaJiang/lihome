@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
-import { APPLIANCE_SECTIONS, applianceTypes } from '../../src/renderer/core/appliances'
+import { APPLIANCE_SECTIONS } from '../../src/renderer/core/appliances'
 import { ROOM_ASSETS, STORAGE, ARCH_OBJECTS } from '../../src/renderer/core/catalog'
 
 const root = process.cwd()
@@ -29,15 +29,7 @@ test('all added furniture can be placed and rendered in 2D and 3D', async () => 
   try {
     const furn = ctx.page.locator('#gFurn .furn')
     const before = await furn.count()
-    for (const [type] of Object.values(ROOM_ASSETS).flat()){
-      if (!applianceTypes.has(type)) await ctx.page.locator(`.item[data-type="${type}"]`).click()
-    }
-    await ctx.page.locator('[data-libtab="appliances"]').click()
-    for (const [type] of Object.values(ROOM_ASSETS).flat().filter(([type]) => applianceTypes.has(type))){
-      await ctx.page.locator(`.item[data-type="${type}"]`).click()
-    }
-    await ctx.page.locator('[data-libtab="storage"]').click()
-    for (const [type] of STORAGE){
+    for (const [type] of [...Object.values(ROOM_ASSETS).flat(), ...STORAGE]){
       await ctx.page.locator(`.item[data-type="${type}"]`).click()
     }
     await expect(furn).toHaveCount(before + 83)
@@ -82,17 +74,31 @@ test('architecture has 3D cards and places distinct components', async () => {
   }
 })
 
-test('furniture and dedicated storage cards show distinct 3D models and support search', async () => {
+test('furniture categories give wardrobes one location and search across categories', async () => {
   const ctx = await launch()
   try {
-    await expect(ctx.page.locator('.item')).toHaveCount(105)
+    await expect(ctx.page.locator('[data-libtab]')).toHaveText(['建筑', '家具'])
+    await expect(ctx.page.locator('.item')).toHaveCount(229)
     await preview(ctx.page,'.item[data-key="0:0"]')
-    await ctx.page.locator('[data-libtab="storage"]').click()
-    await expect(ctx.page.locator('.item')).toHaveCount(59)
+    const category = ctx.page.locator('#libCategory')
+    await category.selectOption('wardrobes')
+    await expect(ctx.page.locator('#libItems h4')).toHaveText('衣柜与衣架')
+    await expect(ctx.page.locator('.item b')).toHaveText([
+      '衣柜', '小衣柜', '移门衣柜', '转角衣柜', '开放式衣帽柜',
+      '衣柜挂衣模块', '衣柜叠衣模块', '衣柜抽屉模块', '落地衣架'
+    ])
     const wardrobe = await preview(ctx.page,'.item[data-type="slidewardrobe"]')
     const corner = await preview(ctx.page,'.item[data-type="cornerwardrobe"]')
     expect(wardrobe).not.toBe(corner)
-    await ctx.page.locator('#libSearch').fill('透明扣盖')
+    const search = ctx.page.locator('#libSearch')
+    await search.fill('開放式衣櫃')
+    await expect(ctx.page.locator('.item b')).toHaveText('开放式衣帽柜')
+    await category.selectOption('kitchen')
+    await expect(search).toHaveValue('')
+    await expect(ctx.page.locator('.item[data-type="drawerbase"]')).toHaveCount(1)
+    await expect(ctx.page.locator('.item[data-type="wardrobedrawers"]')).toHaveCount(0)
+    await search.fill('透明扣盖')
+    await expect(category).toHaveValue('')
     await expect(ctx.page.locator('.item')).toHaveCount(1)
     await preview(ctx.page,'.item[data-type="clearbox"]')
     await ctx.page.locator('.item[data-type="clearbox"]').click()
@@ -113,12 +119,14 @@ test('furniture and dedicated storage cards show distinct 3D models and support 
   }
 })
 
-test('appliance tab contains relocated models and distinct refrigerator and laundry layouts', async () => {
+test('appliance category contains relocated models and distinct refrigerator and laundry layouts', async () => {
   const ctx = await launch()
   try {
-    await expect(ctx.page.locator('.item[data-type="washer"]')).toHaveCount(0)
-    await ctx.page.locator('[data-libtab="appliances"]').click()
-    await expect(ctx.page.locator('.item')).toHaveCount(65)
+    await ctx.page.locator('#libCategory').selectOption('appliances')
+    await expect(ctx.page.locator('.item')).toHaveCount(62)
+    await expect(ctx.page.locator('.item[data-type="washer"]')).toHaveCount(1)
+    await expect(ctx.page.locator('.item[data-type="floorlamp"]')).toHaveCount(0)
+    await expect(ctx.page.locator('.item[data-type="ovencol"]')).toHaveCount(0)
     await expect(ctx.page.locator('.item[data-type="coffeemachine"]')).toHaveCount(1)
     await expect(ctx.page.locator('.item[data-type="printer"]')).toHaveCount(1)
     const cross = await preview(ctx.page,'.item[data-type="fridgecross"]')

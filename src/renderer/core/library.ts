@@ -1,0 +1,93 @@
+import { APPLIANCE_MODELS, applianceTypes } from './appliances'
+import { ALL_LIB } from './data'
+import type { LibItem } from './types'
+
+interface FurnitureGroup {
+  id: string
+  zh: string
+  en: string
+  types: readonly string[]
+}
+
+const applianceCards = [...applianceTypes, ...APPLIANCE_MODELS.map(([type]) => type)]
+
+const groups: FurnitureGroup[] = [
+  { id: 'beds', zh: '床与卧具', en: 'Beds & Bedding', types: [
+    'bed', 'crib', 'bunkbed', 'sofabed', 'tatami', 'loftbed', 'murphybed', 'daybed', 'canopybed'
+  ] },
+  { id: 'seating', zh: '沙发与座椅', en: 'Sofas & Seating', types: [
+    'sofa', 'cornersofa', 'armchair', 'chaise', 'beanbag', 'pouf', 'chair', 'officechair',
+    'gamingchair', 'barstool', 'banquette', 'highchair', 'bedbench', 'rocker', 'recliner', 'balconychair', 'porchswing'
+  ] },
+  { id: 'tables', zh: '桌几与工作台', en: 'Tables & Workstations', types: [
+    'table', 'roundtable', 'dropleaftable', 'coffeetable', 'nesttables', 'sidetable', 'desk',
+    'standingdesk', 'cornerdesk', 'workbench', 'dresser', 'changingtable', 'sewingcab'
+  ] },
+  { id: 'wardrobes', zh: '衣柜与衣架', en: 'Wardrobes & Clothes Racks', types: [
+    'wardrobe', 'slidewardrobe', 'cornerwardrobe', 'openwardrobe',
+    'wardroberail', 'wardrobeshelves', 'wardrobedrawers', 'clothesrack'
+  ] },
+  { id: 'entryway', zh: '鞋柜与玄关', en: 'Shoe Storage & Entryway', types: [
+    'shoecab', 'flipshoe', 'shoerack', 'entrylocker', 'entryhooks', 'umbrellaorganizer'
+  ] },
+  { id: 'shelving', zh: '储物柜与置物架', en: 'Storage Cabinets & Shelving', types: [
+    'cabinet', 'nightstand', 'tvstand', 'chest', 'floatingcab', 'filecab', 'rolltopcab', 'deskpedestal',
+    'bookshelf', 'laddershelf', 'magazinerack', 'locker', 'glassdisplay', 'broomcloset', 'workshopcab',
+    'gardenlocker', 'recordcab', 'safe', 'cubeorganizer', 'stepshelf', 'cornershelf', 'garagerack',
+    'wallrails', 'pegboard', 'floatingshelf', 'wirebasketunit', 'toybinrack', 'utilitytrolley',
+    'partsbins', 'lettertray', 'modularbincab', 'sportorganizer', 'bikestand'
+  ] },
+  { id: 'containers', zh: '收纳箱与篮筐', en: 'Storage Boxes & Baskets', types: [
+    'blanketchest', 'ottomanstorage', 'underbedbox', 'clearbox', 'stackcrate',
+    'wovenbasket', 'fabriccube', 'laundrysorter', 'dometrunk', 'deckbox'
+  ] },
+  { id: 'kitchen', zh: '厨房橱柜与台面', en: 'Kitchen Cabinets & Counters', types: [
+    'counter', 'island', 'breakfastbar', 'wallcab', 'cornerbasecab', 'pantrypullout', 'ovencol',
+    'sinkbase', 'hobbase', 'drawerbase', 'dishwasherbay', 'fridgehousing', 'narrowbase', 'cabinetfiller',
+    'ksink', 'cart', 'kitchenshelf', 'potrack', 'platehutch', 'winecab'
+  ] },
+  { id: 'bathroom', zh: '卫浴洁具与配件', en: 'Bathroom Fixtures & Accessories', types: [
+    'toilet', 'squattoilet', 'urinal', 'vanity', 'pedestalsink', 'shower', 'walkinshower',
+    'bathtub', 'cornerbath', 'mirrorcab', 'linentower', 'towelrack', 'showerbench', 'bathshelf', 'mopsink'
+  ] },
+  { id: 'appliances', zh: '家电', en: 'Appliances', types: applianceCards },
+  { id: 'decor', zh: '灯具与装饰', en: 'Lighting & Decor', types: [
+    'floorlamp', 'ceilingpendant', 'rug', 'baycushion', 'mirror', 'plant', 'screen', 'fireplace', 'aquarium', 'grandfatherclock'
+  ] },
+  { id: 'leisure', zh: '运动与娱乐', en: 'Sports & Leisure', types: [
+    'piano', 'digitalpiano', 'easel', 'treadmill', 'exercisebike', 'yogamat', 'dumbbellrack', 'pooltable', 'pingpong'
+  ] },
+  { id: 'outdoor', zh: '户外与晾晒', en: 'Outdoor & Drying', types: [
+    'patioumbrella', 'planterbox', 'charcoalgrill', 'dryingrack'
+  ] }
+]
+
+const itemsByType = new Map<string, LibItem[]>()
+for (const item of ALL_LIB) {
+  const items = itemsByType.get(item[0]) ?? []
+  items.push(item)
+  itemsByType.set(item[0], items)
+}
+
+export const FURNITURE_GROUPS = groups.map(({ id, zh, en, types }) => ({
+  id, zh, en,
+  items: types.flatMap(type => itemsByType.get(type) ?? [])
+}))
+
+export const FURNITURE_SEARCH_ALIASES: Partial<Record<string, string>> = {
+  slidewardrobe: '推拉门衣柜 sliding door closet',
+  openwardrobe: '开放式衣柜 closet',
+  wardrobe: '衣橱 closet',
+  drawerbase: '橱柜 厨房抽屉柜',
+  sinkbase: '橱柜 水槽柜',
+  hobbase: '橱柜 灶台柜',
+  wallcab: '橱柜 厨房吊柜',
+  fridgehousing: '橱柜',
+  dishwasherbay: '橱柜',
+  narrowbase: '橱柜',
+  vanity: '卫浴柜 洗手台 洗脸盆',
+  pedestalsink: '洗手盆 洗脸盆',
+  desk: '写字台 办公桌',
+  ksink: '洗菜盆 kitchen sink',
+  hood: '油烟机'
+}
