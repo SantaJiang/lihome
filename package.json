@@ -51,10 +51,5 @@
     "vite": "8.3.8",
     "vitest": "5.1.1"
   },
-  "homepage": "https://github.com/wy51ai/floorplan-3d",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/wy51ai/floorplan-3d.git"
-  },
   "desktopName": "lihome"
 }

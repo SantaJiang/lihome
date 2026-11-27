@@ -9,6 +9,9 @@
   ffmpeg and electron-log in `THIRD_PARTY_NOTICES.md`.
 - Use the same full MIT text in the Traditional Chinese license dialog.
 - Copy the license files into the web build and verify packaged notices in CI.
+- Remove the upstream `homepage`/`repository` fields copied into `package.json`;
+  upstream attribution now lives only in `README`, `LICENSE` and
+  `THIRD_PARTY_NOTICES.md`.
 
 ## 1.0.4 — 2026-11-27
 
