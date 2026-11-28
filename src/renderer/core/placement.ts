@@ -37,14 +37,17 @@ const tableTypes = new Set([
   'desk', 'sidecabinetdesk', 'standingdesk', 'cornerdesk', 'table', 'roundtable', 'dropleaftable',
   'coffeetable', 'nesttables', 'sidetable', 'workbench', 'dresser', 'changingtable', 'sewingcab'
 ])
+const cabinetWorktops: Record<string, number> = {
+  sinkbase: 888.3, hobbase: 900, cornerbasecab: 900, narrowbase: 900, dishwasherbay: 900
+}
 const standardTableHeights: Record<string, number> = { dresser: 750, changingtable: 980 }
 
 /** Unscaled desktop-model height in mm. Procedural meshes use these instead of the catalog. */
 const legacyHeights: Record<string, number> = {
-  bed: 1080, headlessbed: 520, sofa: 850, armchair: 850, cornersofa: 820,
+  bed: 1080, headlessbed: 820, sofa: 850, armchair: 850, cornersofa: 820,
   nightstand: 500, wardrobe: 2200, cabinet: 850, shoecab: 1025, chair: 860, bookshelf: 1800,
   baycushion: 700, tvstand: 500, rug: 14, counter: 860, stove: 40, ksink: 320, fridge: 1800,
-  toilet: 790, vanity: 1960, shower: 2030, bathtub: 560, washer: 850, dryer: 850, crib: 1000,
+  toilet: 796, vanity: 1960, shower: 2030, bathtub: 560, washer: 850, dryer: 850, crib: 1000,
   beanbag: 720, floorlamp: 1580, island: 890, barstool: 780, aircon: 1800, acwall: 320,
   dishwasher: 840, ovencol: 2100, purifier: 720, officechair: 1320, piano: 1280, treadmill: 1300,
   bunkbed: 1800, sofabed: 780, tatami: 440, bedbench: 500, chest: 1200, mirror: 1660,
@@ -70,7 +73,7 @@ export function defaultTableHeight(type: string): number | undefined {
   return topHeights[type] ?? standardTableHeights[type] ?? (modelHeights.get(type)! * (type === 'nesttables' ? 990 : 1000))
 }
 
-export const usesWorktopHeight = (type: string) => tableTypes.has(type) || Object.hasOwn(topHeights, type)
+export const usesWorktopHeight = (type: string) => tableTypes.has(type) || Object.hasOwn(topHeights, type) || Object.hasOwn(cabinetWorktops, type)
 
 function variableHeight(f: Furniture): number | undefined {
   if (f.type === 'tv'){
@@ -87,6 +90,7 @@ function variableHeight(f: Furniture): number | undefined {
 /** Height of the unscaled model. Worktops report the surface; other items report the body. */
 export function defaultFurnitureHeight(f: Furniture, storeyHeight = DEFAULT_STOREY_HEIGHT): number {
   if (tableTypes.has(f.type)) return defaultTableHeight(f.type)!
+  if (Object.hasOwn(cabinetWorktops, f.type)) return cabinetWorktops[f.type]
   const variable = variableHeight(f)
   if (variable !== undefined) return variable
   if (f.type === 'column' || f.type === 'stairs') return storeyHeight
@@ -102,7 +106,7 @@ export function defaultFurnitureHeight(f: Furniture, storeyHeight = DEFAULT_STOR
 
 function editedHeight(f: Furniture): number | undefined {
   const { height } = f
-  const min = usesWorktopHeight(f.type) ? 50 : 10
+  const min = usesWorktopHeight(f.type) ? 50 : 1
   return height !== undefined && Number.isFinite(height) && height >= min ? height : undefined
 }
 
@@ -144,6 +148,7 @@ export function footprint(f: Furniture, kind: 'floor' | FurniturePlacement['kind
 
 interface Pose { cx: number; cy: number; rot: number; base: number; kind: 'floor' | FurniturePlacement['kind'] }
 type Relation = Extract<FurniturePlacement, { kind: 'surface' | 'wall' }>
+type Recess = Extract<FurniturePlacement, { kind: 'recess' }>
 export interface PlacementContext {
   walls: Map<string, WallSeg>
   openings: Level['shell']['openings']
@@ -237,6 +242,59 @@ export function wallPlacement(f: Furniture, ctx: PlacementContext, wallId: strin
   return resolveWall(f, p, ctx) ? p : null
 }
 
+export const canRecess = (type: string) => !usesCeiling(type) && !['stairs','switchbackstairs','spiralstairs','column','roundcolumn','ceilingbeam'].includes(type)
+
+export function recessVolume(f: Furniture, ctx: PlacementContext) {
+  const p = f.placement
+  if (p?.kind !== 'recess' || !canRecess(f.type) || (p.side !== 1 && p.side !== -1)) return null
+  const wall = ctx.walls.get(p.wallId)
+  if (!wall || wall.kind !== 'n' || arcInfo(wall)) return null
+  const depth = Math.min(f.d - 2,wall.thickness - 16)
+  const length = wallLength(wall), half = (f.w + 24) / (2 * length)
+  const t0 = p.t - half, t1 = p.t + half
+  const bottom = p.bottom, top = bottom + (f.type === 'sinkbase'
+    ? 1.22 * furnitureHeight(f,ctx.ceiling) : furnitureHeight(f,ctx.ceiling)) + 4
+  if (![depth,t0,t1,bottom,top].every(Number.isFinite) || depth <= 4 || half <= 0 ||
+      t0 * length < 10 || (1-t1) * length < 10 || bottom < 0 || top > Math.min(ctx.ceiling,wall.height)) return null
+  for (const opening of ctx.openings){
+    if (opening.wallId !== wall.id) continue
+    const [a,b] = openingRange(wall,opening)
+    if (verticalOverlap(t0,t1,a,b)) return null
+  }
+  return {wall,depth,t0,t1,bottom,top,side:p.side}
+}
+
+function recessAvailable(f: Furniture, ctx: PlacementContext, recess: NonNullable<ReturnType<typeof recessVolume>>): boolean {
+  for (const other of ctx.furniture.values()){
+    if (f.id === other.id || other.placement?.kind !== 'recess' || other.placement.wallId !== recess.wall.id) continue
+    const volume = recessVolume(other,ctx)
+    if (volume && verticalOverlap(recess.t0,recess.t1,volume.t0,volume.t1)) return false
+  }
+  return true
+}
+
+export function recessPlacement(f: Furniture, ctx: PlacementContext, wallId: string, point: Point, side: 1 | -1, bottom: number): Recess | null {
+  const wall = ctx.walls.get(wallId)
+  if (!wall) return null
+  const placement: Recess = {kind:'recess',wallId,side,t:projectToWall(wall,point).t,bottom:Math.round(bottom)}
+  return resolvedPlacement({...f,placement},ctx).kind === 'recess' ? placement : null
+}
+
+export function placementHeightFits(f: Furniture, height: number, ctx: PlacementContext): boolean {
+  const item = {...f,height}
+  const pose = resolvedPlacement(f,ctx)
+  const next = {...ctx,furniture:new Map(ctx.furniture).set(f.id,item)}
+  const moved = resolvedPlacement(item,next)
+  if (pose.kind !== moved.kind || (moved.kind === 'surface' && moved.base + height > ctx.ceiling)) return false
+  for (const child of ctx.furniture.values()){
+    if (child.placement?.kind !== 'surface' || child.placement.hostId !== f.id) continue
+    if (resolvedPlacement(child,ctx).kind !== 'surface') continue
+    const placed = resolvedPlacement(child,next)
+    if (placed.kind !== 'surface' || placed.base + furnitureHeight(child,ctx.ceiling) > ctx.ceiling) return false
+  }
+  return true
+}
+
 function overlapsHole(pts: Point[], [x0,y0,x1,y1]: Rect): boolean {
   const rectangle: Point[] = [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]
   // Separating axes for the two rectangular footprints.
@@ -259,6 +317,15 @@ export function resolvedPlacement(f: Furniture, ctx: PlacementContext, ancestors
   if (!p) return usesCeiling(f.type) && ceilingFits(f,ctx)
     ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : fallback
   const pending: Pose = { ...fallback, kind:'pending' }
+  if (p.kind === 'recess'){
+    const volume = recessVolume(f,ctx)
+    if (!volume || !recessAvailable(f,ctx,volume)) return fallback
+    const {wall,depth,side} = volume
+    const [x,y] = pointAt(wall,p.t), [nx,ny] = normalAt(wall,p.t)
+    const [tx,ty] = tangentAt(wall,p.t)
+    const offset = side * (wall.thickness/2 + f.d/2-depth+2)
+    return {cx:x+nx*offset,cy:y+ny*offset,rot:normAngle(degrees(Math.atan2(ty,tx))+(side < 0 ? 180 : 0)),base:p.bottom,kind:'recess'}
+  }
   if (!requiresPlacement(f.type) && f.type !== 'dryer') return fallback
   if (p.kind === 'wall') return resolveWall(f,p,ctx) ?? pending
   if (p.kind === 'ceiling') return usesCeiling(f.type) && ceilingFits(f,ctx)

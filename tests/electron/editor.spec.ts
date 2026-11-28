@@ -653,3 +653,168 @@ test('diagonal walls and the arc midpoint handle work', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('wall multi-selection, exclusive join actions, and endpoint snap release', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lihome-wall-selection-'))
+  const { app, page, errors } = await launch(dir)
+  try {
+    await createBlank(page)
+    await page.locator('#archGuideRect').click()
+    const point = async (x: number, y: number) => page.locator('#plan').evaluate((el, [x, y]) => {
+      const p = new DOMPoint(x, y).matrixTransform((el as SVGSVGElement).getScreenCTM()!)
+      return {x:p.x,y:p.y}
+    },[x,y])
+    async function dragBetween(from: [number,number], to: [number,number]){
+      const a = await point(...from), b = await point(...to)
+      await page.mouse.move(a.x,a.y)
+      await page.mouse.down()
+      await page.mouse.move(b.x,b.y,{steps:15})
+      await page.mouse.up()
+    }
+    for (const [a,b] of [[[-3000,-700],[-1500,-700]],[[-850,-620],[1300,-620]]] as const){
+      await page.locator('[data-tool="wall"]').click()
+      await dragBetween([...a],[...b])
+    }
+    const click = async (x: number, y: number) => {
+      const p = await point(x,y)
+      await page.mouse.click(p.x,p.y)
+    }
+    const bind = page.locator('#fab [data-a="bind"]')
+    const unbind = page.locator('#fab [data-a="detach"]')
+    await click(-2300,-700)
+    await expect(bind).toHaveCount(0)
+    await expect(unbind).toHaveCount(0)
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+    await page.keyboard.down(modifier)
+    await click(400,-620)
+    await page.keyboard.up(modifier)
+    await expect(bind).toBeVisible()
+    await expect(unbind).toHaveCount(0)
+    await bind.click()
+    await expect(bind).toHaveCount(0)
+    await expect(unbind).toBeVisible()
+    await click(400,-650)
+    await expect(unbind).toBeVisible()
+    await unbind.click()
+    await expect(unbind).toHaveCount(0)
+    await expect(bind).toHaveCount(0)
+
+    // Drag away, return almost to the join, and then release the magnet again.
+    const selectedEnd = page.locator('#gSel [data-handle="wall-a"]')
+    await dragBetween([400,-650],[1000,-650])
+    await expect.poll(async () => Number(await selectedEnd.getAttribute('cx'))).toBeGreaterThan(-1000)
+    const from = await point(1000,-650), near = await point(405,-645), away = await point(860,-650)
+    await page.mouse.move(from.x,from.y)
+    await page.mouse.down()
+    await page.mouse.move(near.x,near.y,{steps:16})
+    await expect(selectedEnd).toHaveAttribute('cx','-1500')
+    await expect(selectedEnd).toHaveAttribute('cy','-700')
+    await page.mouse.move(away.x,away.y,{steps:14})
+    await expect.poll(async () => Number(await selectedEnd.getAttribute('cx'))).toBeGreaterThan(-1150)
+    await page.mouse.up()
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('select and delete a measurement, switch an item variant, copy/paste, and modifier-drag', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lihome-editor-commands-'))
+  const {app,page,errors} = await launch(dir)
+  try {
+    await createBlank(page)
+    await page.locator('#archGuideRect').click()
+    const point = async (x: number, y: number) => page.locator('#plan').evaluate((el, [x, y]) => {
+      const p = new DOMPoint(x, y).matrixTransform((el as SVGSVGElement).getScreenCTM()!)
+      return {x:p.x,y:p.y}
+    },[x,y])
+    const a = await point(-900,-1700), b = await point(1050,-1700)
+    await page.locator('[data-tool="measure"]').click()
+    await page.mouse.move(a.x,a.y)
+    await page.mouse.down()
+    await page.mouse.move(b.x,b.y,{steps:8})
+    await page.mouse.up()
+    await expect(page.locator('#gMeasure [data-measure]')).toHaveCount(1)
+    await page.mouse.click((a.x+b.x)/2,(a.y+b.y)/2)
+    await expect(page.locator('#panel h3')).toHaveText('测量')
+    await page.keyboard.press('Backspace')
+    await expect(page.locator('#gMeasure [data-measure]')).toHaveCount(0)
+
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('书桌')
+    await page.locator('.item[data-type="desk"]').first().click()
+    const category = page.locator('#panel .form > label').first().locator('select')
+    await expect(category).toHaveValue('')
+    await category.selectOption({label:'双抽侧柜书桌'})
+    await expect(page.locator('#fName')).toHaveValue('双抽侧柜书桌')
+    await page.locator('#fHeight').fill('880')
+    await page.locator('#fHeight').blur()
+    const at = await point(Number(await page.locator('#fX').inputValue()),Number(await page.locator('#fY').inputValue()))
+    await page.mouse.click(at.x,at.y)
+    const modifier = process.platform === 'darwin' ? 'Meta' : 'Control'
+    await page.keyboard.press(`${modifier}+c`)
+    await page.keyboard.press(`${modifier}+v`)
+    await expect(page.locator('#gFurn [data-fid]')).toHaveCount(2)
+    await expect(page.locator('#fHeight')).toHaveValue('880')
+    await page.keyboard.down(modifier)
+    await page.mouse.move(at.x,at.y)
+    await page.mouse.down()
+    const to = await point(-850,1450)
+    await page.mouse.move(to.x,to.y,{steps:10})
+    await expect(page.locator('#gSel .wall-distance')).toHaveCount(4)
+    await page.mouse.up()
+    await page.keyboard.up(modifier)
+    await expect(page.locator('#gFurn [data-fid]')).toHaveCount(3)
+    await expect(page.locator('#fHeight')).toHaveValue('880')
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('recess a wardrobe from the plan and keep it selectable in both views', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lihome-recess-'))
+  const {app,page,errors} = await launch(dir)
+  try {
+    await createBlank(page)
+    await page.locator('#archGuideRect').click()
+    const point = async (x: number, y: number) => page.locator('#plan').evaluate((el, [x, y]) => {
+      const p = new DOMPoint(x, y).matrixTransform((el as SVGSVGElement).getScreenCTM()!)
+      return {x:p.x,y:p.y}
+    },[x,y])
+    await page.locator('[data-tool="wall"]').click()
+    await page.locator('#dwKind').selectOption('n')
+    const a = await point(-2350,-630), b = await point(2520,-630)
+    await page.mouse.move(a.x,a.y)
+    await page.mouse.down()
+    await page.mouse.move(b.x,b.y,{steps:14})
+    await page.mouse.up()
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('嵌入式衣柜')
+    await page.locator('.item[data-type="builtinwardrobe"]').click()
+    await page.locator('#placeRecess').click()
+    const target = await point(0,-596)
+    await page.mouse.click(target.x,target.y)
+    await expect(page.locator('#gEmbedded [data-placement="recess"]')).toHaveCount(1)
+    await expect(page.locator('#mountHeight')).toHaveValue('0')
+    await page.locator('#fHeight').fill('2310')
+    await page.locator('#fHeight').blur()
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => document.body.classList.contains('m3d') && !document.body.classList.contains('busy'))
+    await expect(page.locator('#view3d canvas')).toBeVisible()
+    await expect(page.locator('[data-placement-status]')).toHaveText('已嵌入墙体')
+    await page.locator('[data-view="2d"]').click()
+    await page.waitForFunction(() => !document.querySelector('#stage')?.classList.contains('is3d'))
+    await page.locator('#placeFloor').click()
+    const floor = await point(-1300,1300)
+    await page.mouse.click(floor.x,floor.y)
+    await expect(page.locator('#gEmbedded [data-placement="recess"]')).toHaveCount(0)
+    await expect(page.locator('#gFurn [data-placement="floor"]')).toHaveCount(1)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})

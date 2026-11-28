@@ -1,5 +1,5 @@
 import type { Furniture, Point } from '../../shared/project'
-import { ceilingFits, footprint, resolvedPlacement, surfacePlacement, wallPlacement } from './placement'
+import { ceilingFits, footprint, recessPlacement, resolvedPlacement, surfacePlacement, wallPlacement } from './placement'
 import type { PlacementContext } from './placement'
 import { tangentAt } from './wall-geometry'
 
@@ -80,7 +80,7 @@ function distanceMotion(f: Furniture, measure: WallDistance, ctx: PlacementConte
   if (p?.kind === 'surface' && f.type === 'dryer') return null
   const axis = measure.axis
   let direction: Point = axis === 0 ? [1,0] : [0,1]
-  if (p?.kind === 'wall'){
+  if (p?.kind === 'wall' || p?.kind === 'recess'){
     const wall = ctx.walls.get(p.wallId)
     if (!wall) return null
     direction = tangentAt(wall,p.t)
@@ -105,8 +105,9 @@ export function moveByWallDistance(f: Furniture, direction: WallDirection, targe
   const pose = resolvedPlacement(f,ctx)
   const next: Furniture = {...f,cx:pose.cx+dx,cy:pose.cy+dy}
   const anchor = f.placement
-  if (anchor?.kind === 'wall'){
-    const placement = wallPlacement(next,ctx,anchor.wallId,[next.cx,next.cy],anchor.side,anchor.bottom)
+  if (anchor?.kind === 'wall' || anchor?.kind === 'recess'){
+    const place = anchor.kind === 'recess' ? recessPlacement : wallPlacement
+    const placement = place(next,ctx,anchor.wallId,[next.cx,next.cy],anchor.side,anchor.bottom)
     if (!placement) return null
     next.placement = placement
   } else if (anchor?.kind === 'surface'){

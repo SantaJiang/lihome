@@ -30,6 +30,7 @@ export type FurniturePlacement =
   | { kind: 'surface'; hostId: string; x: number; y: number; rot: number }
   | { kind: 'wall'; wallId: string; side: 1 | -1; t: number; bottom: number }
   | { kind: 'ceiling' }
+  | { kind: 'recess'; wallId: string; side: 1 | -1; t: number; bottom: number }
 
 export interface Furniture {
   id: string

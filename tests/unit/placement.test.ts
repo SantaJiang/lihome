@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { architectureObjects } from '../../src/renderer/core/catalog'
 import { ALL_LIB, F } from '../../src/renderer/core/data'
 import { duplicateLevel, makeLevel } from '../../src/renderer/core/levels'
-import { canUseWall, furnitureHeight, placementContext, reconcilePlacements, resolvedPlacement, surfacePlacement, topHeight, wallItemHeight, wallPlacement } from '../../src/renderer/core/placement'
+import { canUseWall, furnitureHeight, placementContext, placementHeightFits, recessPlacement, recessVolume, reconcilePlacements, resolvedPlacement, surfacePlacement, topHeight, wallItemHeight, wallPlacement } from '../../src/renderer/core/placement'
 import { emptyShell, type Level, type ProjectDoc, type WallSeg } from '../../src/shared/project'
 
 const furniture = (type: string, x: number, y: number, w: number, d: number) => F(type,type,x,y,w,d,0,'#dadada')
@@ -98,7 +98,7 @@ describe('furniture placement', () => {
       return !(furnitureHeight(furniture(type, 0, 0, sample[2], sample[3])) >= 10)
     })
     expect(missing).toEqual([])
-    expect(furnitureHeight(furniture('toilet', 0, 0, 400, 700))).toBe(790)
+    expect(furnitureHeight(furniture('toilet', 0, 0, 400, 700))).toBe(796)
     expect(furnitureHeight(furniture('wardrobe', 0, 0, 2000, 600))).toBe(2200)
     expect(furnitureHeight(furniture('counter', 0, 0, 1600, 600))).toBe(860)
     expect(furnitureHeight(furniture('slidewardrobe', 0, 0, 1800, 630))).toBe(2200)
@@ -134,4 +134,25 @@ describe('furniture placement', () => {
       expect(furnitureHeight(tap)).toBe(height)
     }
   })
+})
+
+
+it('recesses furniture into a straight partition with a backing and rejects overlaps', () => {
+  const level = makeLevel('1F',emptyShell())
+  const f = furniture('builtinwardrobe',0,0,1200,560)
+  const wall: WallSeg = {id:'partition',kind:'n',a:[0,0],b:[4500,0],height:2800,thickness:200}
+  level.shell.walls.push(wall)
+  level.shell.openings.push({id:'window',wallId:wall.id,kind:'window',t:.75,width:1000,sill:900,head:2400})
+  level.plan.furniture.push(f)
+  const ctx = placementContext(project(level),level)
+  expect(recessPlacement(f,ctx,wall.id,[3400,100],1,0)).toBeNull()
+  f.placement = recessPlacement(f,ctx,wall.id,[1450,100],1,0)!
+  expect(recessVolume(f,ctx)).toMatchObject({depth:184,bottom:0,top:2244})
+  expect(resolvedPlacement(f,ctx)).toMatchObject({kind:'recess',cx:1450,cy:198,base:0,rot:0})
+  expect(placementHeightFits(f,2750,ctx)).toBe(true)
+  expect(placementHeightFits(f,2850,ctx)).toBe(false)
+  const second = furniture('applianceniche',0,0,800,500)
+  expect(recessPlacement(second,ctx,wall.id,[1450,-100],-1,0)).toBeNull()
+  wall.kind = 'b'
+  expect(resolvedPlacement(f,ctx).kind).toBe('floor')
 })

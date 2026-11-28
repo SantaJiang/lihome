@@ -23,11 +23,19 @@ export function furnSVG(t: string, w: number, d: number, c: string): string {
       s += pa(`M${x+w-15-Math.min(420,w*.3)} ${by}L${x+w-15} ${by}L${x+w-15} ${by+Math.min(420,w*.3)}Z`, shade(c,1.12));
       return s;
     }
+    case 'floorheadboard':
     case 'headboard': {
       let s = rc(x,y,w,d,shade(c,.76),'rx="12"') + rc(x+w*.02,y+d*.24,w*.96,d*.68,c,'rx="8"');
       for (let i = 1; i < 6; i++) s += ln(x+w*i/6,y+d*.27,x+w*i/6,y+d*.88,'opacity=".45"');
+      if (t === 'floorheadboard') s += rc(x+w*.025,y+d*.79,w*.95,d*.16,shade(c,.74),'rx="7"');
       return s;
     }
+    case 'builtinwardrobe':
+      return rc(x,y,w,d,c) + ln(x,y+d*.82,x+w,y+d*.82,'') +
+        ln(x+w/3,y,x+w/3,y+d*.81,'') + ln(x+2*w/3,y,x+2*w/3,y+d*.81,'');
+    case 'ovencavity':
+    case 'applianceniche':
+      return rc(x,y,w,d,c) + pa(`M${x+w*.06} ${y+d}V${y+d*.07}H${x+w*.94}V${y+d}`,'none',DASH);
     case 'sofa': case 'armchair': {
       const b = d*.24, a = Math.min(200,w*.13), n = t==='armchair' ? 1 : (w>2200 ? 3 : 2), cw = (w-2*a)/n, dk = shade(c,.85);
       let s = rc(x,y,w,d,dk,'rx="60"');

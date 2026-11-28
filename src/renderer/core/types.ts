@@ -60,7 +60,7 @@ export interface Layers {
 }
 
 export type Selection =
-  | { kind: 'furn' | 'room' | 'wall' | 'opening'; id: string }
+  | { kind: 'furn' | 'room' | 'wall' | 'opening' | 'measure'; id: string }
   | null
 
 export interface UIState {
@@ -90,7 +90,7 @@ export interface View3DAPI {
   sync(force?: boolean): void
   shot(): void
   groundAt(x: number, y: number): GroundPoint | null
-  placementAt(f: Furniture, x: number, y: number, mode: 'wall' | 'surface' | 'ceiling'): {
+  placementAt(f: Furniture, x: number, y: number, mode: 'wall' | 'surface' | 'ceiling' | 'recess'): {
     furniture: Furniture | null
     error?: 'target' | 'fit' | 'arc'
   }

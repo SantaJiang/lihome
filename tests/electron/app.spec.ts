@@ -75,7 +75,7 @@ test('app boots offline, loads the exact default plan, and runs 3D', async () =>
       view3d: !!window.View3D,
       lang: document.documentElement.lang
     }))
-    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 238, desktop: true, view3d: true, lang: 'zh-CN' })
+    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 242, desktop: true, view3d: true, lang: 'zh-CN' })
     expect(info.node).toBe('undefined')
     expect(info.process).toBe('undefined')
 

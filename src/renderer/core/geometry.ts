@@ -26,10 +26,12 @@ export function shade(h: string, k: number): string { const f = (v: number) => M
 
 /* ======================= 吸附 ======================= */
 export const grid = (): number => 10;
-export function snapMove(f: Furniture, cx: number, cy: number): [number, number]{
-  let nx = Math.round(cx/grid())*grid(), ny = Math.round(cy/grid())*grid();
-  if (!ui.layers.wallSnap) return [nx, ny];
-  const {hw, hh} = aabb(f), tol = 10/view.s;
+export function snapMove(f: Furniture, cx: number, cy: number, free = false): [number, number]{
+  const desktop = typeof window !== 'undefined' && !!window.desktop;
+  const step = desktop ? 1 : grid();
+  let nx = Math.round(cx/step)*step, ny = Math.round(cy/step)*step;
+  if (free || !ui.layers.wallSnap) return [nx, ny];
+  const {hw, hh} = aabb(f), tol = desktop ? Math.min(120,7/view.s) : 10/view.s;
   let bx = tol, by = tol;
   const apply = (r: Rect) => {
     if (!(r[3] < cy-hh-tol || r[1] > cy+hh+tol)) for (const ex of [r[0], r[2]]) for (const c of [ex+hw, ex-hw]) if (Math.abs(c-cx) < bx){ bx = Math.abs(c-cx); nx = c; }
@@ -38,11 +40,13 @@ export function snapMove(f: Furniture, cx: number, cy: number): [number, number]
   for (const r of snapRects()) apply(r);
   // Desktop-only: furniture also snaps to neighbouring furniture (tables/chairs, beds/nightstands).
   // Gated so the Web/parity build keeps the original wall+grid behaviour.
-  if (typeof window !== 'undefined' && window.desktop){
+  if (desktop){
     for (const o of state.furniture){
       if (o.id === f.id) continue;
       const b = aabb(o);
       apply([o.cx-b.hw, o.cy-b.hh, o.cx+b.hw, o.cy+b.hh]);
+      if (Math.abs(o.cx-cx) < bx && Math.abs(o.cy-cy) <= hh+b.hh+tol){ bx = Math.abs(o.cx-cx); nx = o.cx; }
+      if (Math.abs(o.cy-cy) < by && Math.abs(o.cx-cx) <= hw+b.hw+tol){ by = Math.abs(o.cy-cy); ny = o.cy; }
     }
   }
   return [nx, ny];

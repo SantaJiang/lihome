@@ -462,6 +462,27 @@ function roomModel(type: string, k: Kit, ceiling: number) {
       box(1,.04,1,0,.96)
       panels(1,2,.10,.94,true,c,0,.96)
       return true
+    case 'floorheadboard':
+      box(1,1,.70,0,0,-.15,dark)
+      for (let i = 0; i < 6; i++){
+        box(.155,.955,.55,(i - 2.5)/6,.022,.225,c)
+      }
+      return true
+    case 'builtinwardrobe':
+      carcass(0)
+      panels(3,1,.045,.955,false,c,0,.95)
+      for (const x of [-.485,.485]) box(.03,1,.07,x,0,.465,light)
+      box(1,.034,.07,0,.966,.465,light)
+      return true
+    case 'ovencavity':
+    case 'applianceniche':
+      // Leave the face unobstructed so another independent asset can occupy the bay.
+      box(1,.045,1,0,.955,0,light)
+      box(1,.055,1,0,0,0,light)
+      box(.92,.90,.04,0,.055,-.48,dark)
+      for (const x of [-.478,.478]) box(.044,.90,1,x,.055)
+      if (type === 'ovencavity') box(.952,.038,.94,0,.16,.01,light)
+      return true
     case 'headboard':
       for (const x of [-.39, .39]) box(.085,.32,.65,x,0,-.08,dark)
       box(1,.72,.57,0,.28,-.215,dark)

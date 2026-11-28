@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.12 — 2026-11-28
+
+- Select walls with Cmd/Ctrl and bind or unbind them from the selection bar. Snap nearby wall endpoints exactly and hold Shift to move freely.
+- Select and delete individual measurements, switch furniture within its library category, and duplicate items with copy/paste or Cmd/Ctrl-drag.
+- Set exact model and worktop heights while keeping supported items mounted. Show available wall distances during 2D and 3D drags.
+- Zoom faster with the mouse wheel or trackpad in 3D.
+- Recess compatible items into straight interior partitions. Add a built-in wardrobe, two kitchen appliance bays, and a floor-standing upholstered headboard.
+
 ## 1.0.11 — 2026-11-28
 
 - Set the height of any furniture item. Worktops use that height as the surface other items sit on.

@@ -243,18 +243,20 @@ export function detachWallEnd(shell: ShellDoc, id: string, end: WallEnd): boolea
   return true
 }
 
+export function wallEndpointsFit(shell: ShellDoc, wall: WallSeg): boolean {
+  if (dist(wall.a,wall.b) < MIN_WALL) return false
+  const len = wallLength(wall)
+  const ranges = shell.openings.filter(o => o.wallId === wall.id)
+    .map(o => [o.t * len - o.width / 2, o.t * len + o.width / 2])
+    .sort((a,b) => a[0]-b[0])
+  return !ranges.some(([start,finish],i) => start < -.001 || finish > len + .001 || (i > 0 && start < ranges[i-1][1] - .001))
+}
+
 export function bindWallEnds(shell: ShellDoc, id: string, end: WallEnd, targetId: string, targetEnd: WallEnd): boolean {
   const wall = shell.walls.find(w => w.id === id), target = shell.walls.find(w => w.id === targetId)
   if (!wall || !target || wall === target || wallJointEnds(shell.walls,wall,end).length > 1) return false
   const next = { ...wall, [end]:target[targetEnd] }
-  if (dist(next.a,next.b) < MIN_WALL) return false
-  const len = wallLength(next)
-  const ranges = shell.openings.filter(o => o.wallId === id)
-    .map(o => [o.t * len - o.width / 2, o.t * len + o.width / 2])
-    .sort((a,b) => a[0]-b[0])
-  if (ranges.some(([start,finish],i) => start < -.001 || finish > len + .001 || (i > 0 && start < ranges[i-1][1] - .001))){
-    return false
-  }
+  if (!wallEndpointsFit(shell,next)) return false
   wall[end] = [...target[targetEnd]]
   for (const [segment,key] of [[wall,end],[target,targetEnd]] as const){
     const remaining = wallEnds.filter(other => other !== key && isWallEndDetached(segment,other))

@@ -139,13 +139,13 @@ test('furniture categories give wardrobes one location and search across categor
   const ctx = await launch()
   try {
     await expect(ctx.page.locator('[data-libtab]')).toHaveText(['建筑', '家具'])
-    await expect(ctx.page.locator('.item')).toHaveCount(238)
+    await expect(ctx.page.locator('.item')).toHaveCount(242)
     await preview(ctx.page,'.item[data-key="0:0"]')
     const category = ctx.page.locator('#libCategory')
     await category.selectOption('wardrobes')
     await expect(ctx.page.locator('#libItems h4')).toHaveText('衣柜与衣架')
     await expect(ctx.page.locator('.item b')).toHaveText([
-      '衣柜', '小衣柜', '移门衣柜', '转角衣柜', '开放式衣帽柜',
+      '衣柜', '小衣柜', '嵌入式衣柜', '移门衣柜', '转角衣柜', '开放式衣帽柜',
       '衣柜挂衣模块', '衣柜叠衣模块', '衣柜抽屉模块', '落地衣架'
     ])
     const wardrobe = await preview(ctx.page,'.item[data-type="slidewardrobe"]')
@@ -231,5 +231,35 @@ test('cabinet modules have previews and furniture clearance can be toggled', asy
   } finally {
     await ctx.app.close()
     rmSync(ctx.dir, { recursive:true, force:true })
+  }
+})
+
+test('countertops, fixtures and the floor headboard respect exact heights, and 3D wheel zoom responds', async () => {
+  const ctx = await launch()
+  try {
+    const { page } = ctx
+    const ids: string[] = []
+    for (const [type,query,height] of [
+      ['toilet','马桶',940], ['counter','橱柜',1010], ['floorheadboard','落地床头',1225]
+    ] as const){
+      await page.locator('#libSearch').fill(query)
+      await page.locator(`.item[data-type="${type}"]`).first().click()
+      await page.locator('#fHeight').fill(String(height))
+      await page.locator('#fHeight').blur()
+      ids.push(await page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string))
+    }
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => !document.body.classList.contains('busy') && (window.View3D as any).testAnimationDone())
+    const bounds = await page.evaluate(ids => ids.map(id => (window.View3D as any).testFurnitureBounds(id)), ids)
+    expect(bounds).toEqual([{bottom:0,top:940},{bottom:0,top:1010},{bottom:0,top:1225}])
+    const distance = () => page.evaluate(() => (window.View3D as any).testOrbitDistance() as number)
+    const before = await distance()
+    await page.locator('#view3d canvas').hover()
+    await page.mouse.wheel(0,-100)
+    await expect.poll(distance).toBeLessThan(before*.91)
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir,{recursive:true,force:true})
   }
 })

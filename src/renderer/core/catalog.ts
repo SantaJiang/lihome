@@ -70,6 +70,8 @@ export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
   '卧室': [
     ['headlessbed', '无床头双人床', 'Headboard-free Double Bed', 1800, 2000, 830, '#c9d6df'],
     ['headboard', '独立软包床头板', 'Freestanding Upholstered Headboard', 1800, 85, 1080, '#bca38b'],
+    ['floorheadboard', '落地软包床头板', 'Floor-standing Upholstered Headboard', 1800, 105, 1100, '#bca38b'],
+    ['builtinwardrobe', '嵌入式衣柜', 'Built-in Wardrobe', 1800, 590, 2240, '#bbac9b'],
     ['floornightstand', '落地床头柜', 'Floor-standing Bedside Cabinet', 480, 420, 540, '#ad8e6d'],
     ['loftbed', '高架床带书桌', 'Loft Bed with Desk', 1050, 2050, 1850, '#acb8a9'],
     ['murphybed', '壁床', 'Wall Bed', 1580, 460, 2200, '#baa48b'],
@@ -84,6 +86,8 @@ export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
     ['ceilingpendant', '餐吊灯', 'Pendant Light', 400, 400, 520, '#c18f61'],
   ],
   '餐厨': [
+    ['ovencavity', '嵌入式烤箱柜位', 'Built-in Oven Cabinet Bay', 620, 610, 920, '#acb9ac'],
+    ['applianceniche', '嵌入式家电柜位', 'Built-in Appliance Niche', 830, 590, 660, '#b4b4a6'],
     ['pantrypullout', '高柜抽拉篮', 'Pull-out Pantry', 450, 600, 2050, '#b5ad9c'],
     ['cornerbasecab', '转角橱柜', 'Corner Base Cabinet', 1000, 1000, 900, '#aeb9ac'],
     ['platehutch', '上架式餐具柜', 'Plate-rack Hutch', 1200, 460, 1900, '#bb9e7d'],

@@ -68,7 +68,7 @@ export function transformProject(project: ProjectDoc, transform: PlanTransform) 
       if (p?.kind === 'surface'){
         p.x = -p.x
         p.rot = angle(-p.rot)
-      } else if (p?.kind === 'wall'){
+      } else if (p?.kind === 'wall' || p?.kind === 'recess'){
         p.side = p.side === 1 ? -1 : 1
       }
     }

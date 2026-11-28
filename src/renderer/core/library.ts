@@ -13,7 +13,7 @@ const applianceCards = [...applianceTypes, ...APPLIANCE_MODELS.map(([type]) => t
 
 const groups: FurnitureGroup[] = [
   { id: 'beds', zh: '床与卧具', en: 'Beds & Bedding', types: [
-    'bed', 'headlessbed', 'headboard', 'crib', 'bunkbed', 'sofabed', 'tatami', 'loftbed', 'murphybed', 'daybed', 'canopybed'
+    'bed', 'headlessbed', 'headboard', 'floorheadboard', 'crib', 'bunkbed', 'sofabed', 'tatami', 'loftbed', 'murphybed', 'daybed', 'canopybed'
   ] },
   { id: 'seating', zh: '沙发与座椅', en: 'Sofas & Seating', types: [
     'sofa', 'cornersofa', 'armchair', 'chaise', 'beanbag', 'pouf', 'chair', 'officechair',
@@ -24,7 +24,7 @@ const groups: FurnitureGroup[] = [
     'sidecabinetdesk', 'standingdesk', 'cornerdesk', 'workbench', 'dresser', 'changingtable', 'sewingcab'
   ] },
   { id: 'wardrobes', zh: '衣柜与衣架', en: 'Wardrobes & Clothes Racks', types: [
-    'wardrobe', 'slidewardrobe', 'cornerwardrobe', 'openwardrobe',
+    'wardrobe', 'builtinwardrobe', 'slidewardrobe', 'cornerwardrobe', 'openwardrobe',
     'wardroberail', 'wardrobeshelves', 'wardrobedrawers', 'clothesrack'
   ] },
   { id: 'entryway', zh: '鞋柜与玄关', en: 'Shoe Storage & Entryway', types: [
@@ -43,7 +43,7 @@ const groups: FurnitureGroup[] = [
   ] },
   { id: 'kitchen', zh: '厨房橱柜与台面', en: 'Kitchen Cabinets & Counters', types: [
     'counter', 'island', 'breakfastbar', 'wallcab', 'cornerbasecab', 'pantrypullout', 'ovencol',
-    'sinkbase', 'hobbase', 'drawerbase', 'dishwasherbay', 'fridgehousing', 'narrowbase', 'cabinetfiller',
+    'ovencavity', 'applianceniche', 'sinkbase', 'hobbase', 'drawerbase', 'dishwasherbay', 'fridgehousing', 'narrowbase', 'cabinetfiller',
     'ksink', 'cart', 'kitchenshelf', 'potrack', 'platehutch', 'winecab'
   ] },
   { id: 'bathroom', zh: '卫浴洁具与配件', en: 'Bathroom Fixtures & Accessories', types: [
@@ -92,6 +92,10 @@ export const FURNITURE_SEARCH_ALIASES: Partial<Record<string, string>> = {
   sidecabinetdesk: '带侧边柜书桌 写字台 办公桌 开放格',
   headlessbed: '无床头板 不带床头 平台床 platform bed',
   headboard: '单独床头 床靠背',
+  floorheadboard: '落地床头 单独床头 床靠背',
+  builtinwardrobe: '入墙衣柜 暗装衣橱',
+  ovencavity: '嵌装烤箱空间 烤箱预留',
+  applianceniche: '壁龛 橱柜预留 家电空间',
   floornightstand: '窗头柜 窗边矮柜 独立床头柜 双抽床头柜 nightstand',
   ksink: '洗菜盆 kitchen sink',
   wallfaucet: '水龙头 面盆龙头 入墙龙头 wall faucet',
