@@ -61,6 +61,8 @@ const FRIDGE_REPLACEMENTS: Appliance[] = [
 ]
 export const APPLIANCE_MODELS = APPLIANCE_SECTIONS.flatMap(section => section.additions).concat(FRIDGE_REPLACEMENTS)
 export const applianceTypes = new Set(APPLIANCE_SECTIONS.flatMap(section => section.existing))
+/** Every appliance card, including variants that replace legacy cards. */
+export const allApplianceTypes = new Set([...applianceTypes, ...APPLIANCE_MODELS.map(([type]) => type)])
 
 /** Translate generic legacy cards into models with explicit layouts. */
 export function applianceCard([type, name, w, d, color]: LibItem): LibItem {

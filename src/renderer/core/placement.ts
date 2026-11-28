@@ -1,5 +1,6 @@
 import { DEFAULT_STOREY_HEIGHT, type Furniture, type FurniturePlacement, type Level, type Point, type ProjectDoc, type Rect, type WallSeg } from '../../shared/project'
 import { arcInfo, normalAt, openingRange, pointAt, pointInPolygon, projectToWall, tangentAt, wallLength } from './wall-geometry'
+import { allApplianceTypes } from './appliances'
 import { modelHeights } from './catalog'
 import { DEMO_WALL_RECTS } from './data'
 import { effectiveFloorHoles } from './levels'
@@ -158,6 +159,16 @@ export interface PlacementContext {
   rooms: Level['shell']['rooms']
 }
 
+/** Appliances can be lifted off their normal support. Wall/recess items use placement.bottom instead. */
+function withFloorClearance(f: Furniture, ctx: PlacementContext, pose: Pose): Pose {
+  const offset = f.floorClearance
+  if (!allApplianceTypes.has(f.type) || pose.kind === 'wall' || pose.kind === 'recess' ||
+      !Number.isFinite(offset) || offset === 0) return pose
+  const height = pose.kind === 'ceiling' ? ceilingItemHeight(f) : furnitureHeight(f, ctx.ceiling)
+  const base = Math.max(0, Math.min(pose.base + offset!, ctx.ceiling - height))
+  return base === pose.base ? pose : { ...pose, base }
+}
+
 export function placementContext(project: ProjectDoc, level: Level, plan = level.plan): PlacementContext {
   const { shell } = level
   const legacy = shell.template === 'demo' && !shell.edited
@@ -314,35 +325,35 @@ export function ceilingFits(f: Furniture, ctx: PlacementContext): boolean {
 export function resolvedPlacement(f: Furniture, ctx: PlacementContext, ancestors = new Set<string>()): Pose {
   const fallback: Pose = { cx:f.cx, cy:f.cy, rot:f.rot, base:0, kind:requiresPlacement(f.type) ? 'pending' : 'floor' }
   const p = f.placement
-  if (!p) return usesCeiling(f.type) && ceilingFits(f,ctx)
-    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : fallback
+  if (!p) return withFloorClearance(f,ctx,usesCeiling(f.type) && ceilingFits(f,ctx)
+    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : fallback)
   const pending: Pose = { ...fallback, kind:'pending' }
   if (p.kind === 'recess'){
     const volume = recessVolume(f,ctx)
-    if (!volume || !recessAvailable(f,ctx,volume)) return fallback
+    if (!volume || !recessAvailable(f,ctx,volume)) return withFloorClearance(f,ctx,fallback)
     const {wall,depth,side} = volume
     const [x,y] = pointAt(wall,p.t), [nx,ny] = normalAt(wall,p.t)
     const [tx,ty] = tangentAt(wall,p.t)
     const offset = side * (wall.thickness/2 + f.d/2-depth+2)
     return {cx:x+nx*offset,cy:y+ny*offset,rot:normAngle(degrees(Math.atan2(ty,tx))+(side < 0 ? 180 : 0)),base:p.bottom,kind:'recess'}
   }
-  if (!requiresPlacement(f.type) && !canUseSurface(f.type)) return fallback
-  if (p.kind === 'wall') return resolveWall(f,p,ctx) ?? pending
-  if (p.kind === 'ceiling') return usesCeiling(f.type) && ceilingFits(f,ctx)
-    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : pending
-  if (p.kind !== 'surface' || ancestors.has(f.id)) return pending
+  if (!requiresPlacement(f.type) && !canUseSurface(f.type)) return withFloorClearance(f,ctx,fallback)
+  if (p.kind === 'wall') return withFloorClearance(f,ctx,resolveWall(f,p,ctx) ?? pending)
+  if (p.kind === 'ceiling') return withFloorClearance(f,ctx,usesCeiling(f.type) && ceilingFits(f,ctx)
+    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : pending)
+  if (p.kind !== 'surface' || ancestors.has(f.id)) return withFloorClearance(f,ctx,pending)
   const host = ctx.furniture.get(p.hostId)
-  if (!host || !compatible(f,host) || ![p.x,p.y,p.rot].every(Number.isFinite)) return pending
+  if (!host || !compatible(f,host) || ![p.x,p.y,p.rot].every(Number.isFinite)) return withFloorClearance(f,ctx,pending)
   const [w,d] = footprint(f,'surface')
   const contactWidth = f.type === 'tv' ? w*.764 : w
   // A dryer uses the whole appliance as its base. A TV's screen can extend
   // past the support as long as both feet are completely on the surface.
-  if (!insideTop(host,corners(p.x,p.y,contactWidth,d,p.rot))) return pending
+  if (!insideTop(host,corners(p.x,p.y,contactWidth,d,p.rot))) return withFloorClearance(f,ctx,pending)
   const anchor = resolvedPlacement(host,ctx,new Set([...ancestors,f.id]))
   const base = anchor.base + topHeight(host)!
-  if (anchor.kind === 'pending' || base >= ctx.ceiling) return pending
+  if (anchor.kind === 'pending' || base >= ctx.ceiling) return withFloorClearance(f,ctx,pending)
   const [x,y] = rotate(p.x,p.y,anchor.rot)
-  return { cx:anchor.cx+x, cy:anchor.cy+y, rot:normAngle(anchor.rot+p.rot), base, kind:'surface' }
+  return withFloorClearance(f,ctx,{ cx:anchor.cx+x, cy:anchor.cy+y, rot:normAngle(anchor.rot+p.rot), base, kind:'surface' })
 }
 
 export function surfacePlacement(f: Furniture, ctx: PlacementContext, point: Point, hostId?: string): Relation | null {

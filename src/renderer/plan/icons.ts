@@ -352,6 +352,9 @@ function catalogPlan(type: string, w: number, d: number, color: string): string 
     case 'cube': return base + dividers(4);
     case 'step': return base + dividers(3);
     case 'wire': case 'crate': case 'industrial': return base + inset() + dividers(6,true) + dividers(4);
+    case 'metalrack5': return base + inset(light) + dividers(5,true)
+      + r(.02,.02,.09,.09,dark) + r(.89,.02,.09,.09,dark)
+      + r(.02,.89,.09,.09,dark) + r(.89,.89,.09,.09,dark);
     case 'toy': case 'bins': case 'laundry': return base + inset(dark) + dividers(layout === 'toy' ? 2 : 3);
     case 'trolley': case 'woven': case 'fabric': case 'trays': case 'sports': return base + inset();
     case 'trunk': return base + r(.13,0,.08,1,dark) + r(.79,0,.08,1,dark);

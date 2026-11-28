@@ -75,7 +75,7 @@ test('app boots offline, loads the exact default plan, and runs 3D', async () =>
       view3d: !!window.View3D,
       lang: document.documentElement.lang
     }))
-    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 243, desktop: true, view3d: true, lang: 'zh-CN' })
+    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 244, desktop: true, view3d: true, lang: 'zh-CN' })
     expect(info.node).toBe('undefined')
     expect(info.process).toBe('undefined')
 
@@ -225,11 +225,13 @@ test('window bounds are restored between launches', async () => {
     return app
   }
   let app = await launchAt()
+  let originalBounds: { width: number; height: number }
   try {
-    await app.evaluate(({ BrowserWindow }) => {
+    originalBounds = await app.evaluate(({ BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows()[0]
       w.unmaximize()
       w.setBounds({ x: 120, y: 140, width: 1120, height: 760 })
+      return w.getNormalBounds()
     })
     await new Promise((r) => setTimeout(r, 500))
   } finally {
@@ -238,8 +240,9 @@ test('window bounds are restored between launches', async () => {
   app = await launchAt()
   try {
     const bounds = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds())
-    expect(bounds.width).toBe(1120)
-    expect(bounds.height).toBe(760)
+    // Fractional display scaling can round a DIP to a neighboring value.
+    expect(Math.abs(bounds.width - originalBounds.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(bounds.height - originalBounds.height)).toBeLessThanOrEqual(1)
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

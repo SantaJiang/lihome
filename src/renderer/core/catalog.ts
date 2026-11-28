@@ -23,6 +23,7 @@ export const STORAGE = [
   ['stepshelf', '阶梯格架', 'Stepped Cubby Shelf', 1200, 380, 1200, '#b88663', 'step'],
   ['cornershelf', '转角层架', 'Corner Shelving', 520, 520, 1580, '#ae9576', 'cornerShelf'],
   ['garagerack', '重型仓储架', 'Heavy-duty Shelving', 1200, 550, 1900, '#647985', 'industrial'],
+  ['metalrack5', '白色五层货架', 'White 5-Tier Metal Shelving', 1500, 500, 2500, '#e3e9e6', 'metalrack5'],
   ['wallrails', '壁轨置物系统', 'Wall-track Shelving', 1050, 360, 1350, '#a79379', 'rails'],
   ['pegboard', '洞洞板收纳', 'Pegboard Organizer', 760, 135, 570, '#c09d75', 'peg'],
   ['floatingshelf', '壁挂一字搁板', 'Floating Shelf', 900, 240, 50, '#af8966', 'ledge'],
