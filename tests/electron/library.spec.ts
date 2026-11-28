@@ -263,3 +263,32 @@ test('countertops, fixtures and the floor headboard respect exact heights, and 3
     rmSync(ctx.dir,{recursive:true,force:true})
   }
 })
+
+test('appliances start on the floor and only gain clearance from the inspector', async () => {
+  const ctx = await launch()
+  try {
+    const { page } = ctx
+    await page.locator('#libSearch').fill('冰箱')
+    await page.locator('.item[data-type="fridgebottom"]').first().click()
+    expect(await page.evaluate(() => (window.__floorcraft as any).ui.sel?.kind)).toBe('furn')
+    expect(await page.locator('#fFloorClearance')).toHaveValue('0')
+    const id = await page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string)
+    expect(await page.evaluate(id => (window.__floorcraft as any).state.furniture.find((f: any) => f.id === id).floorClearance, id)).toBeUndefined()
+
+    await page.locator('#fFloorClearance').fill('240')
+    await page.locator('#fFloorClearance').blur()
+    expect(await page.evaluate(id => (window.__floorcraft as any).state.furniture.find((f: any) => f.id === id).floorClearance, id)).toBe(240)
+
+    await page.locator('#libSearch').fill('衣柜')
+    await page.locator('.item[data-type="wardrobe"]').first().click()
+    await expect(page.locator('#fFloorClearance')).toHaveCount(0)
+
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => !document.body.classList.contains('busy') && (window.View3D as any).testAnimationDone())
+    expect((await page.evaluate(id => (window.View3D as any).testFurnitureBounds(id), id)) as {bottom:number}).toEqual({bottom:240,top:2040})
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir,{recursive:true,force:true})
+  }
+})

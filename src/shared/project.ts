@@ -45,6 +45,8 @@ export interface Furniture {
    * every other item stores its model height. Omitted means the catalog size.
    */
   height?: number
+  /** Optional vertical offset in mm from the item's normal support. Appliances only. */
+  floorClearance?: number
   /** Reflect the furniture model across its local left–right axis. */
   mirrored?: boolean
   rot: number

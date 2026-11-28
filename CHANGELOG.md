@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.23 — 2026-11-28
+
+- Let every appliance have an adjustable floor clearance in the right-hand properties panel. Freestanding appliances default to zero lift; countertop and hanging appliances show their current bottom height. Wall-mounted and recessed appliances keep using Z1/Z2.
+
 ## 1.0.22 — 2026-11-28
 
 - Add a white five-tier metal shelving rack (1500 × 500 × 2500 mm) to the Storage & Shelving library, with matching 2D and 3D models.

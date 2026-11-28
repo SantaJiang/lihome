@@ -1,4 +1,4 @@
-import { APPLIANCE_MODELS, applianceTypes } from './appliances'
+import { allApplianceTypes } from './appliances'
 import { ALL_LIB } from './data'
 import type { LibItem } from './types'
 
@@ -9,7 +9,7 @@ interface FurnitureGroup {
   types: readonly string[]
 }
 
-const applianceCards = [...applianceTypes, ...APPLIANCE_MODELS.map(([type]) => type)]
+const applianceCards = [...allApplianceTypes]
 
 const groups: FurnitureGroup[] = [
   { id: 'beds', zh: '床与卧具', en: 'Beds & Bedding', types: [
