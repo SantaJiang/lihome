@@ -212,12 +212,12 @@ if (!gotLock) {
   }
 
   function installIpc(){
-    ipcMain.handle(IPC.openPlan, (event) => {
+    ipcMain.handle(IPC.openPlan, (event, title?: unknown) => {
       if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return { canceled: true, error: 'Untrusted sender' }
-      return openPlanFile(BrowserWindow.fromWebContents(event.sender))
+      return openPlanFile(BrowserWindow.fromWebContents(event.sender), typeof title === 'string' ? title : undefined)
     })
 
-    ipcMain.handle(IPC.saveFile, (event, payload: { name?: string; bytes?: Uint8Array; kind?: SaveKind }) => {
+    ipcMain.handle(IPC.saveFile, (event, payload: { name?: string; bytes?: Uint8Array; kind?: SaveKind; title?: string }) => {
       if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return { saved: false, error: 'Untrusted sender' }
       const name = typeof payload?.name === 'string' ? payload.name.slice(0, 200) : 'lihome-plan.json'
       const kind: SaveKind = payload?.kind === 'png' ? 'png' : 'json'
@@ -225,7 +225,13 @@ if (!gotLock) {
       if (!(bytes instanceof Uint8Array) || bytes.byteLength > 200 * 1024 * 1024) {
         return { saved: false, error: 'Invalid payload' }
       }
-      return saveFile(BrowserWindow.fromWebContents(event.sender), name, bytes, kind)
+      return saveFile(
+        BrowserWindow.fromWebContents(event.sender),
+        name,
+        bytes,
+        kind,
+        typeof payload?.title === 'string' ? payload.title : undefined
+      )
     })
 
     ipcMain.on(IPC.setLanguage, (event, lang: Lang) => {

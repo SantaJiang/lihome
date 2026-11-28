@@ -212,7 +212,8 @@ export async function exportProjectFile(scope: 'all' | 'floor' = 'all'){
       levels: current.levels.map(floor => floor.id === level.id ? {...level,plan:state} : floor)
     },scope)
     const bytes = new TextEncoder().encode(JSON.stringify(file, null, 2))
-    const res = await desktop().saveFile(`${file.name || 'floor-plan'}.json`, bytes, 'json')
+    const title = scope === 'floor' ? tr('导出户型', 'Export Floor Plan') : tr('导出全部', 'Export All')
+    const res = await desktop().saveFile(`${file.name || 'floor-plan'}.json`, bytes, 'json', title)
     if (!res.saved && res.error) toast(tr('导出失败', 'Export failed'))
   } catch {
     toast(tr('导出失败', 'Export failed'))

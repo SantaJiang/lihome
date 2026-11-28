@@ -5,9 +5,14 @@ import type { OpenResult, SaveKind, SaveResult } from '../shared/types'
 
 const MAX_PLAN_BYTES = 50 * 1024 * 1024
 
-export async function openPlanFile(win: BrowserWindow | null): Promise<OpenResult> {
+function dialogTitle(title: string | undefined, fallback: string){
+  const text = typeof title === 'string' ? title.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 80) : ''
+  return text || fallback
+}
+
+export async function openPlanFile(win: BrowserWindow | null, title?: string): Promise<OpenResult> {
   const res = await dialog.showOpenDialog(win ?? undefined as unknown as BrowserWindow, {
-    title: 'Open Plan',
+    title: dialogTitle(title, 'Import All'),
     properties: ['openFile'],
     filters: [
       { name: 'Plan JSON', extensions: ['json'] },
@@ -29,11 +34,12 @@ export async function saveFile(
   win: BrowserWindow | null,
   name: string,
   bytes: Uint8Array,
-  kind: SaveKind
+  kind: SaveKind,
+  title?: string
 ): Promise<SaveResult> {
   const safeName = safeFilename(name, kind)
   const res = await dialog.showSaveDialog(win ?? undefined as unknown as BrowserWindow, {
-    title: kind === 'png' ? 'Export Image' : 'Save Plan',
+    title: dialogTitle(title, kind === 'png' ? 'Export Image' : 'Export All'),
     defaultPath: safeName,
     filters:
       kind === 'png'

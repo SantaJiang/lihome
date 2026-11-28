@@ -35,7 +35,11 @@ Electron test suite.
 
 - **New** — name + template (blank/sample); the document is created in the project store
   and opened.
-- **Open** — a card in the library, or “Import Plan File…” (creates a new project).
+- **Open** — a card in the library, **Import All…**, or **Import Floor Plan…**.
+  Both imports create a new project. Import All restores every floor. Import Floor
+  Plan restores the floor that was active in the file, including its walls and openings.
+- **Export** — **Export All…** writes every floor. **Export Floor Plan…** writes the
+  active floor as a project that either import command can open.
 - **Close** — flush the active project, leave 3D, return to the library; `lastProjectId`
   is kept so the next launch reopens it.
 - **Rename/Duplicate/Delete** — library card actions. Delete prefers the OS trash and

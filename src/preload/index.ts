@@ -29,11 +29,11 @@ const projects: DesktopAPI['projects'] = {
 
 const api: DesktopAPI = {
   isDesktop: true,
-  saveFile(name: string, bytes: Uint8Array, kind: SaveKind) {
-    return ipcRenderer.invoke(IPC.saveFile, { name, bytes, kind })
+  saveFile(name: string, bytes: Uint8Array, kind: SaveKind, title?: string) {
+    return ipcRenderer.invoke(IPC.saveFile, { name, bytes, kind, title })
   },
-  openPlanFile() {
-    return ipcRenderer.invoke(IPC.openPlan)
+  openPlanFile(title?: string) {
+    return ipcRenderer.invoke(IPC.openPlan, title)
   },
   onMenuAction(cb: (action: MenuAction) => void) {
     const handler = (_event: Electron.IpcRendererEvent, action: MenuAction) => cb(action)

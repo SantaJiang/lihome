@@ -69,7 +69,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     appName: '立家',
     file: {
       menu: '文件',
-      open: '打开方案…',
+      open: '导入户型…',
       exportFloor: '导出户型…',
       exportPng: '导出图片…',
       reset: '重置为默认方案',
@@ -79,7 +79,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       gallery: '项目库…',
       closeProject: '关闭项目',
       saveNow: '立即保存',
-      importProject: '导入方案文件…',
+      importProject: '导入全部…',
       exportProject: '导出全部…'
     },
     edit: {
@@ -127,7 +127,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     appName: '立家',
     file: {
       menu: '檔案',
-      open: '開啟方案…',
+      open: '匯入戶型…',
       exportFloor: '匯出戶型…',
       exportPng: '匯出圖片…',
       reset: '重設為預設方案',
@@ -137,7 +137,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       gallery: '專案庫…',
       closeProject: '關閉專案',
       saveNow: '立即儲存',
-      importProject: '匯入方案檔案…',
+      importProject: '匯入全部…',
       exportProject: '匯出全部…'
     },
     edit: {
@@ -185,7 +185,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     appName: 'Lihome',
     file: {
       menu: 'File',
-      open: 'Open Plan…',
+      open: 'Import Floor Plan…',
       exportFloor: 'Export Floor Plan…',
       exportPng: 'Export Image…',
       reset: 'Reset to Default Plan',
@@ -195,7 +195,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       gallery: 'Project Library…',
       closeProject: 'Close Project',
       saveNow: 'Save Now',
-      importProject: 'Import Plan File…',
+      importProject: 'Import All…',
       exportProject: 'Export All…'
     },
     edit: {
