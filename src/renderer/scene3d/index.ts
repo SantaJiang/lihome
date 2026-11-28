@@ -109,14 +109,22 @@ function init(){
 
   const cv = renderer.domElement; let downAt = null, look = null;
   cv.addEventListener('pointerdown', e => {
-    downAt = [e.clientX, e.clientY]; window.closeDrawers();
+    if (!window.desktop || e.isPrimary && e.button === 0){
+      downAt = {id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+    } else if (downAt) downAt.moved = true;
+    window.closeDrawers();
     if (touchWalk && !look){ look = {id:e.pointerId, x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', e => {
+    if (window.desktop && downAt?.id === e.pointerId &&
+        Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y) >= TAP) downAt.moved = true;
     if (!look || e.pointerId !== look.id) return;
     lookBy(e.clientX - look.x, e.clientY - look.y); look.x = e.clientX; look.y = e.clientY;
   });
-  cv.addEventListener('pointercancel', e => { if (look?.id === e.pointerId) look = null; });
+  cv.addEventListener('pointercancel', e => {
+    if (look?.id === e.pointerId) look = null;
+    if (downAt?.id === e.pointerId) downAt = null;
+  });
 
   // Capture furniture drags before OrbitControls can start moving the camera.
   let fdrag = null;
@@ -124,11 +132,13 @@ function init(){
     if (e.target !== cv || !e.isPrimary || (window.desktop && e.button !== 0) || anim || opt.mode !== 'orbit' || placementTool() || placingLibraryAsset()) return;
     const h = pick(e), f = h?.fid && getF(h.fid);
     if (!f) return;
+    const selected = ui.sel?.kind === 'furn' && ui.sel.id === f.id;
+    if (window.desktop && !selected) return;
     const g = groundAt(e.clientX, e.clientY);
     const targetMode = window.desktop && (['wall','recess'].includes(f.placement?.kind) ? f.placement.kind :
       usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null);
     if (!g && !targetMode) return;
-    if (ui.sel?.kind !== 'furn' || ui.sel.id !== f.id) window.select?.({kind:'furn', id:f.id});
+    if (!selected) window.select?.({kind:'furn', id:f.id});
     fdrag = {
       id:f.id, pid:e.pointerId, sx:e.clientX, sy:e.clientY, ox:g ? g.x - f.cx : 0, oy:g ? g.y - f.cy : 0,
       before:snap(), initial:{...f}, moved:false, targetMode, candidate:null, error:null,
@@ -226,7 +236,9 @@ function init(){
   });
 
   cv.addEventListener('pointerup', e => {
-    const tap = downAt && Math.hypot(e.clientX-downAt[0], e.clientY-downAt[1]) <= TAP;
+    const tap = downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y) <= TAP &&
+      (!window.desktop || downAt.id === e.pointerId && !downAt.moved);
+    if (window.desktop && downAt?.id === e.pointerId) downAt = null;
     if (look?.id === e.pointerId){
       look = null;
       if (tap){ const h = pick(e); if (h?.door && h.dist < 3.5) h.door.open = !h.door.open; }   // 漫游时点门开关

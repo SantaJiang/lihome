@@ -330,3 +330,48 @@ test('a wall faucet uses fixed axis names and can be positioned from the floor o
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('3D dragging orbits over an unselected object and moves it after a separate click', async () => {
+  const dir = mkdtempSync(join(tmpdir(),'lihome-3d-select-drag-'))
+  const app = await electron.launch({
+    cwd:process.cwd(), args:process.platform === 'linux' ? ['--no-sandbox','.'] : ['.'],
+    env:{...process.env,FLOORCRAFT_USER_DATA:dir,FLOORCRAFT_E2E:'editor'}
+  })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForFunction(() => !!window.__floorcraft)
+    const cabinet = await page.evaluate(() => (window.__floorcraft as any).state.furniture
+      .find((f: Furniture) => f.type === 'tvstand') as Furniture)
+    await page.locator('[data-view="3d"]').click()
+    await ready3D(page)
+    const setCamera = () => page.evaluate(([x,z]) =>
+      (window.View3D as any).testCamera([x+650,3000,z+2400],[x,430,z]),[cabinet.cx,cabinet.cy])
+    await setCamera()
+    await page.keyboard.press('Escape')
+    const selection = () => page.evaluate(() => (window.__floorcraft as any).ui.sel)
+    expect(await selection()).toBeNull()
+    const a = await worldPoint(page,cabinet.cx,430,cabinet.cy)
+    const reference = () => worldPoint(page,cabinet.cx+1000,0,cabinet.cy+300)
+    const beforeOrbit = await reference()
+    await drag(page,a,{x:a.x+65,y:a.y+24})
+    expect(await selection()).toBeNull()
+    expect(await furniture(page,cabinet.id)).toMatchObject({cx:cabinet.cx,cy:cabinet.cy})
+    await expect.poll(async () => {
+      const p = await reference()
+      return Math.hypot(p.x-beforeOrbit.x,p.y-beforeOrbit.y)
+    }).toBeGreaterThan(10)
+
+    await setCamera()
+    const click = await worldPoint(page,cabinet.cx,430,cabinet.cy)
+    await page.mouse.click(click.x,click.y)
+    expect(await selection()).toMatchObject({kind:'furn',id:cabinet.id})
+    expect(await furniture(page,cabinet.id)).toMatchObject({cx:cabinet.cx,cy:cabinet.cy})
+    await drag(page,click,await worldPoint(page,cabinet.cx+850,0,cabinet.cy+550))
+    const moved = await furniture(page,cabinet.id)
+    expect(Math.hypot(moved.cx-cabinet.cx,moved.cy-cabinet.cy)).toBeGreaterThan(300)
+    expect(await selection()).toMatchObject({kind:'furn',id:cabinet.id})
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})

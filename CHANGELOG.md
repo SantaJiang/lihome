@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.19 — 2026-11-28
+
+- Select a furniture item before dragging it in 3D. Dragging over an unselected item orbits the camera.
+
 ## 1.0.18 — 2026-11-28
 
 - Label plan clearances X1, X2, Y1, and Y2. Adjust a wall-mounted item's height from either the floor (Z1) or the ceiling (Z2).
