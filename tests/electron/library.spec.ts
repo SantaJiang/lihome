@@ -272,6 +272,10 @@ test('appliances start on the floor and only gain clearance from the inspector',
     await page.locator('.item[data-type="fridgebottom"]').first().click()
     expect(await page.evaluate(() => (window.__floorcraft as any).ui.sel?.kind)).toBe('furn')
     expect(await page.locator('#fFloorClearance')).toHaveValue('0')
+    // The field lives in the main furniture form (after the distance fields), not in a separate section.
+    expect(await page.locator('#panel .form > #fFloorClearance, #panel .form label:has(> #fFloorClearance)').count()).toBe(1)
+    expect(await page.locator('#panel .place-panel label:has(> #fFloorClearance)').count()).toBe(0)
+    expect(await page.locator('#panel [data-placement-status]').count()).toBe(0)
     const id = await page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string)
     expect(await page.evaluate(id => (window.__floorcraft as any).state.furniture.find((f: any) => f.id === id).floorClearance, id)).toBeUndefined()
 

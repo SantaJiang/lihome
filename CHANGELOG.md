@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.24 — 2026-11-28
+
+- Move the appliance floor clearance field into the main furniture form next to Y2, aligned with the other fields, and drop the separate "On floor" status label.
+
 ## 1.0.23 — 2026-11-28
 
 - Let every appliance have an adjustable floor clearance in the right-hand properties panel. Freestanding appliances default to zero lift; countertop and hanging appliances show their current bottom height. Wall-mounted and recessed appliances keep using Z1/Z2.
