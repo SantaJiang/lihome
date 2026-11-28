@@ -51,8 +51,8 @@ import { installEditorChrome } from './editor-chrome'
 import { clearanceSVG } from './clearance'
 import { beginResize, resizeOutline } from '../core/resize-snap'
 import { wallDistancesSVG } from './wall-distances'
-import { canEditWallDistance, furnitureWallDistances, moveByWallDistance, outlineWallDistances, placedWallDistances, wallDirections } from '../core/wall-distances'
-import type { WallDirection, WallDistance } from '../core/wall-distances'
+import { canEditWallDistance, furnitureWallDistances, moveByMountClearance, moveByWallDistance, mountClearances, outlineWallDistances, placedWallDistances, wallAxisLabel, wallDirections } from '../core/wall-distances'
+import type { MountAxis, MountClearances, WallDirection, WallDistance } from '../core/wall-distances'
 import { wallStartsSVG } from './wall-starts'
 import { furnSVG } from './icons'
 import { architectureObjects, stairTypes } from '../core/catalog'
@@ -240,7 +240,7 @@ function openingGuideDistances(wall: WallSeg, start: number, end: number, shell:
   return results;
 }
 
-export function selectedArchitectureGuides(): { distances: WallDistance[]; base: number } | null {
+export function selectedArchitectureGuides(): { distances: WallDistance[]; base: number; vertical?: MountClearances | null } | null {
   const selection = ui.sel;
   const shell = shellNow();
   if (selection?.kind === 'wall'){
@@ -259,7 +259,7 @@ export function selectedArchitectureGuides(): { distances: WallDistance[]; base:
     const ctx = currentPlacements();
     return {
       distances:placedWallDistances(f,wallDistanceOutlines(),ctx),
-      base:resolvedPlacement(f,ctx).base
+      base:resolvedPlacement(f,ctx).base, vertical:mountClearances(f,ctx)
     };
   }
   return null;
@@ -733,13 +733,9 @@ function furnPanel(f){
     </select></label>` : '';
   const attached = ctx && ['wall','surface','recess'].includes(f.placement?.kind);
   const fixedAngle = ctx && (['wall','recess'].includes(f.placement?.kind) || f.placement?.kind === 'surface' && ['tv','dryer'].includes(f.type));
-  const distanceLabels = {
-    left:tr('距左墙','Left wall'), right:tr('距右墙','Right wall'),
-    top:tr('距上墙','Top wall'), bottom:tr('距下墙','Bottom wall')
-  };
   const distances = ctx ? placedWallDistances(f,wallDistanceOutlines(),ctx).map(m => {
     const adjustable = canEditWallDistance(f,m,ctx);
-    return `<label>${distanceLabels[m.direction]} (mm)<input type="number" min="0" step="1" data-wall-distance="${m.direction}"
+    return `<label>${wallAxisLabel[m.direction]} (mm)<input type="number" min="0" step="1" data-wall-distance="${m.direction}" data-axis="${wallAxisLabel[m.direction]}"
       value="${Math.round(m.distance)}" ${adjustable ? '' : 'readonly'}></label>`;
   }).join('') : '';
   return `<section><h3>${tr('家具属性','Furniture')}</h3>
@@ -778,9 +774,13 @@ function placementPanel(f,ctx){
     wall: tr('墙面安装','Wall-mounted'), surface: tr('台面摆放','On surface'), recess: tr('已嵌入墙体','Recessed into wall')
   }[pose.kind];
   const host = p?.kind === 'surface' && ctx.furniture.get(p.hostId);
+  const vertical = mountClearances(f,ctx);
   return `<div class="place-panel">
     <div class="muted" data-placement-status="${pose.kind}">${status}${host ? ` · ${esc(nm(host.name))}` : ''}</div>
-    ${['wall','recess'].includes(pose.kind) ? `<label>${tr('底部离地高度','Bottom above floor')} (mm)<input type="number" id="mountHeight" min="0" step="10" value="${p.bottom}"></label>` : ''}
+    ${vertical ? `<div class="form">
+      <label>Z1 · ${tr('离地','Floor clearance')} (mm)<input type="number" id="mountHeight" data-mount-axis="Z1" min="0" step="1" value="${Math.round(vertical.bottom)}"></label>
+      <label>Z2 · ${tr('距天花','Ceiling clearance')} (mm)<input type="number" id="mountCeilingGap" data-mount-axis="Z2" min="0" step="1" value="${Math.max(0,Math.round(vertical.ceiling-vertical.top))}"></label>
+    </div>` : ''}
     <div class="actions">
       ${canUseSurface(f.type) ? `<button class="btn" id="placeSurface">${f.type === 'dryer' ? tr('叠放到洗衣机','Stack on washer') : tr('放到台面','Place on surface')}</button>` : ''}
       ${canUseWall(f.type) ? `<button class="btn" id="placeWall">${tr('挂到墙上','Mount on wall')}</button>` : ''}
@@ -975,12 +975,13 @@ function bindFurnPanel(f){
   if ($('#placeRecess')) $('#placeRecess').onclick = () => void beginPlacement(f,'recess');
   if ($('#placeWall')) $('#placeWall').onclick = () => void beginPlacement(f,'wall');
   if ($('#placeFloor')) $('#placeFloor').onclick = () => void beginPlacement(f,'floor');
-  if ($('#mountHeight')) $('#mountHeight').onchange = e => {
-    const p = f.placement;
-    const placement = (p.kind === 'recess' ? recessPlacement : wallPlacement)(f,currentPlacements(),p.wallId,[f.cx,f.cy],p.side,e.target.valueAsNumber);
-    if (placement) mutate(() => f.placement = placement);
-    else { e.target.value = p.bottom; reportPlacementFailure('wall','fit'); }
-  };
+  document.querySelectorAll<HTMLInputElement>('#panel [data-mount-axis]').forEach(input => {
+    input.onchange = () => {
+      const placement = moveByMountClearance(f,input.dataset.mountAxis as MountAxis,input.valueAsNumber,currentPlacements());
+      if (placement) upd(g => g.placement = placement);
+      else { input.value = input.defaultValue; reportPlacementFailure(f.placement.kind,'fit'); }
+    };
+  });
 }
 
 /* ======================= 操作 ======================= */

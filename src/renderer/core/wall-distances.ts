@@ -1,10 +1,38 @@
 import type { Furniture, Point } from '../../shared/project'
-import { ceilingFits, footprint, recessPlacement, resolvedPlacement, surfacePlacement, wallPlacement } from './placement'
+import { ceilingFits, footprint, furnitureHeight, recessPlacement, resolvedPlacement, surfacePlacement, wallPlacement } from './placement'
 import type { PlacementContext } from './placement'
-import { tangentAt } from './wall-geometry'
+import { pointAt, tangentAt } from './wall-geometry'
 
 export const wallDirections = ['left','right','top','bottom'] as const
 export type WallDirection = typeof wallDirections[number]
+export const wallAxisLabel = {left:'X1',right:'X2',top:'Y1',bottom:'Y2'} as const
+
+export type MountAxis = 'Z1' | 'Z2'
+export interface MountClearances {
+  point: Point
+  bottom: number
+  top: number
+  ceiling: number
+}
+
+export function mountClearances(f: Furniture, ctx: PlacementContext): MountClearances | null {
+  const pose = resolvedPlacement(f,ctx)
+  if (pose.kind !== 'wall' && pose.kind !== 'recess') return null
+  return {point:[pose.cx,pose.cy],bottom:pose.base,top:pose.base+furnitureHeight(f,ctx.ceiling),ceiling:ctx.ceiling}
+}
+
+export function moveByMountClearance(f: Furniture, axis: MountAxis, target: number, ctx: PlacementContext) {
+  const p = f.placement
+  if (!Number.isFinite(target) || target < 0 || (p?.kind !== 'wall' && p?.kind !== 'recess')) return null
+  const guides = mountClearances(f,ctx), wall = ctx.walls.get(p.wallId)
+  if (!guides || !wall) return null
+  const height = guides.top-guides.bottom
+  const bottom = Math.round(axis === 'Z1' ? target : guides.ceiling-height-target)
+  if (bottom < 0 || bottom+height > guides.ceiling+.5) return null
+  const place = p.kind === 'wall' ? wallPlacement : recessPlacement
+  return place(f,ctx,p.wallId,pointAt(wall,p.t),p.side,bottom)
+}
+
 type Footprint = Pick<Furniture,'cx' | 'cy' | 'w' | 'd' | 'rot'>
 
 export interface WallDistance {

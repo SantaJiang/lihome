@@ -4,7 +4,7 @@ import { makeBlankProject } from '../../src/renderer/projects/factory'
 import { placementContext, resolvedPlacement } from '../../src/renderer/core/placement'
 import { addWall } from '../../src/renderer/core/shell-edit'
 import { wallOutline } from '../../src/renderer/core/wall-geometry'
-import { canEditWallDistance, moveByWallDistance, placedWallDistances } from '../../src/renderer/core/wall-distances'
+import { canEditWallDistance, mountClearances, moveByMountClearance, moveByWallDistance, placedWallDistances } from '../../src/renderer/core/wall-distances'
 
 const item = (id: string,type: string, cx: number,cy: number,w: number,d: number): Furniture =>
   ({ id,type,name:type,cx,cy,w,d,rot:0,color:'#aaa' })
@@ -45,4 +45,20 @@ describe('furniture wall distances', () => {
     expect(moved.placement).toMatchObject({kind:'wall',wallId:top.id,side:1,bottom:850})
     expect(resolvedPlacement(moved,ctx).cx).toBeCloseTo(140)
   })
+})
+
+
+it('positions wall fixtures by their floor or ceiling clearance without changing the wall offset', () => {
+  const {project,level,top} = room()
+  top.height = level.storeyHeight
+  const faucet = item('tap','wallfaucet',0,0,160,220)
+  faucet.placement = {kind:'wall',wallId:top.id,side:1,t:.5,bottom:904}
+  level.plan.furniture.push(faucet)
+  const ctx = placementContext(project,level)
+  expect(mountClearances(faucet,ctx)).toMatchObject({bottom:904,top:1084,ceiling:level.storeyHeight})
+  expect(moveByMountClearance(faucet,'Z1',980,ctx)).toMatchObject({wallId:top.id,t:.5,bottom:980})
+  expect(moveByMountClearance(faucet,'Z2',450,ctx)).toMatchObject({wallId:top.id,t:.5,bottom:level.storeyHeight-630})
+  expect(moveByMountClearance(faucet,'Z2',level.storeyHeight,ctx)).toBeNull()
+  top.height = 1200
+  expect(moveByMountClearance(faucet,'Z2',450,ctx)).toBeNull()
 })

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.18 — 2026-11-28
+
+- Label plan clearances X1, X2, Y1, and Y2. Adjust a wall-mounted item's height from either the floor (Z1) or the ceiling (Z2).
+
 ## 1.0.17 — 2026-11-28
 
 - Add a single-bowl kitchen sink with a countertop cutout that follows its placement.

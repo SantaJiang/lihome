@@ -286,3 +286,47 @@ test('desktop composes worktop appliances, laundry and ceiling fixtures across f
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('a wall faucet uses fixed axis names and can be positioned from the floor or ceiling', async () => {
+  const dir = mkdtempSync(join(tmpdir(),'lihome-faucet-clearance-'))
+  const app = await electron.launch({
+    cwd:process.cwd(), args:process.platform === 'linux' ? ['--no-sandbox','.'] : ['.'],
+    env:{...process.env,FLOORCRAFT_USER_DATA:dir,FLOORCRAFT_E2E:'editor'}
+  })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForFunction(() => !!window.__floorcraft)
+    await page.locator('#libSearch').fill('墙式水龙头')
+    await page.locator('.item[data-type="wallfaucet"]').click()
+    const faucet = await selected(page)
+    await page.locator('#placeWall').click()
+    await ready3D(page)
+    await page.evaluate(() => (window.View3D as any).testCamera([7800,3600,10800],[7600,950,7210]))
+    const wall = await worldPoint(page,8200,1350,6610)
+    await page.mouse.click(wall.x,wall.y)
+    await page.locator('#confirmPlacement').click()
+    const z1 = page.locator('[data-mount-axis="Z1"]'), z2 = page.locator('[data-mount-axis="Z2"]')
+    const ceiling = Number(await z1.inputValue())+Number(await z2.inputValue())+180
+    await z1.fill('904')
+    await z1.blur()
+    await expect(z2).toHaveValue(String(ceiling-1084))
+    await expect(page.locator('.wall-distance-3d[data-axis="Z1"]')).toHaveText('Z1 904 mm')
+    await expect(page.locator('.wall-distance-3d[data-axis="Z2"]')).toHaveText(`Z2 ${ceiling-1084} mm`)
+    await expect(page.locator('#panel label').filter({has:page.locator('[data-wall-distance="left"]')})).toHaveText('X1 (mm)')
+    await expect(page.locator('#panel label').filter({has:page.locator('[data-wall-distance="top"]')})).toHaveText('Y1 (mm)')
+    await z2.fill('1100')
+    await z2.blur()
+    const bottom = ceiling-1280
+    await expect(z1).toHaveValue(String(bottom))
+    expect((await furniture(page,faucet.id)).placement).toMatchObject({kind:'wall',bottom})
+    expect((await bounds(page,faucet.id)).bottom).toBe(bottom)
+    expect(Math.abs((await bounds(page,faucet.id)).top-bottom-180)).toBeLessThan(3)
+    await z2.fill(String(ceiling+1))
+    await z2.blur()
+    await expect(z2).toHaveValue('1100')
+    await expect(z1).toHaveValue(String(bottom))
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})

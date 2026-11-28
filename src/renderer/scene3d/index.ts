@@ -6,7 +6,7 @@ import { carveCabinetRecesses, carveSinkOpening } from './cabinet-recesses'
 import { cabinetLayouts } from '../core/catalog'
 import { cutWall } from './wall-cutouts'
 import { DragWallGuides } from './drag-wall-guides'
-import { placedWallDistances } from '../core/wall-distances'
+import { mountClearances, placedWallDistances } from '../core/wall-distances'
 import { $ } from '../plan/dom'
 import { ROOMS, WALLS, WALL_IDS, WINS, DOORS, SLIDES, LEVEL_REVISION, DEMO_WALL_RECTS } from '../core/data'
 import { WORLD_ORIGIN } from '../core/env'
@@ -186,7 +186,7 @@ function init(){
   function showDragWallDistances(f,ctx = currentPlacements()){
     if (!f || !fdrag.wallOutlines){ dragWallGuides?.clear(); return; }
     const pose = resolvedPlacement(f,ctx);
-    dragWallGuides.show(placedWallDistances(f,fdrag.wallOutlines,ctx),activeElevM + M(pose.base) + .045,OX,OY);
+    dragWallGuides.show(placedWallDistances(f,fdrag.wallOutlines,ctx),activeElevM + M(pose.base) + .045,OX,OY,mountClearances(f,ctx),activeElevM);
   }
   cv.addEventListener('pointermove', e => {
     if (!fdrag || e.pointerId !== fdrag.pid || (!fdrag.moved && Math.hypot(e.clientX-fdrag.sx,e.clientY-fdrag.sy) < TAP)) return;
@@ -1301,7 +1301,7 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
       const anchor = ceilingMount || f.type === 'ceilingbeam' ? bounds.max.y : worktop && !mounted ? 0 : bounds.min.y;
       const nativeHeight = worktop ? M(defaultFurnitureHeight(f,ceiling*1000)) - (mounted ? bounds.min.y : 0) : bounds.max.y-bounds.min.y;
       const requested = M(furnitureHeight(f,ceiling*1000));
-      const ratio = f.height !== undefined && nativeHeight > .0001 ? requested/nativeHeight : 1;
+      const ratio = (f.height !== undefined || pose?.kind === 'wall') && nativeHeight > .0001 ? requested/nativeHeight : 1;
       const y = f.type === 'ksinksingle' ? (mounted ? 0 : .862)-singleSinkDeck*ratio
         : ceilingMount ? M(ceilingItemHeight(f)) : mounted ? 0 : anchor;
       for (const piece of g.children){
@@ -1481,7 +1481,7 @@ function buildLevelMassing(level, group){
   } else {
     buildCustomStructure(shell, group, false, cutHeight(level), cuts);
   }
-  group.add(...buildFurnitureModels(level.plan.furniture,ctx,storeyMetres(level),false));
+  for (const model of buildFurnitureModels(level.plan.furniture,ctx,storeyMetres(level),false)) group.add(model);
 }
 
 function buildAllFloorsAux(){
@@ -1697,7 +1697,7 @@ function buildFurnitureModels(items,ctx,ceiling,showPending){
 function buildFurn(){
   clearGroup(furnG);
   const ctx = window.desktop ? currentPlacements() : null;
-  furnG.add(...buildFurnitureModels(state.furniture,ctx,storeyMetres(),true));
+  for (const model of buildFurnitureModels(state.furniture,ctx,storeyMetres(),true)) furnG.add(model);
   furnG.scale.y = 1; furnG.position.y = 0; selKey = null;
   if (furnG.children.length){
     _furnBox.setFromObject(furnG);
@@ -2060,7 +2060,7 @@ function updateArchitectureGuides(){
   if (key === architectureGuideKey) return;
   architectureGuideKey = key;
   const guide = selected && selectedArchitectureGuides();
-  if (guide) dragWallGuides.show(guide.distances,activeElevM+M(guide.base)+.045,OX,OY);
+  if (guide) dragWallGuides.show(guide.distances,activeElevM+M(guide.base)+.045,OX,OY,guide.vertical,activeElevM);
   else dragWallGuides.clear();
 }
 

@@ -1,15 +1,15 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, LineBasicMaterial, LineSegments } from 'three'
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js'
-import type { WallDistance } from '../core/wall-distances'
+import { wallAxisLabel, type MountClearances, type WallDistance } from '../core/wall-distances'
 
 export class DragWallGuides {
   readonly group = new Group()
-  private readonly vertices = new BufferAttribute(new Float32Array(4*6*3),3).setUsage(DynamicDrawUsage)
+  private readonly vertices = new BufferAttribute(new Float32Array(6*6*3),3).setUsage(DynamicDrawUsage)
   private readonly lines = new LineSegments(
     new BufferGeometry().setAttribute('position',this.vertices),
     new LineBasicMaterial({color:0x27636b,depthTest:false,depthWrite:false,transparent:true})
   )
-  private readonly labels = Array.from({length:4},() => {
+  private readonly labels = Array.from({length:6},() => {
     const el = document.createElement('div')
     el.className = 'wall-distance-3d'
     return new CSS2DObject(el)
@@ -22,7 +22,7 @@ export class DragWallGuides {
     this.clear()
   }
 
-  show(distances: WallDistance[], y: number, originX: number, originY: number) {
+  show(distances: WallDistance[], y: number, originX: number, originY: number, vertical?: MountClearances | null, floorY = 0) {
     const x = (v: number) => (v-originX)/1000
     const z = (v: number) => (v-originY)/1000
     let vertex = 0
@@ -31,7 +31,7 @@ export class DragWallGuides {
       this.vertices.setXYZ(vertex++,x(c),y,z(d))
     }
     for (const [i,label] of this.labels.entries()){
-      const distance = distances[i]
+      const distance = i < 4 ? distances[i] : undefined
       label.visible = !!distance
       if (!distance) continue
       const {from:[x1,y1],to:[x2,y2],axis} = distance
@@ -41,7 +41,27 @@ export class DragWallGuides {
       add(x2-dx,y2-dy,x2+dx,y2+dy)
       label.position.set(x((x1+x2)/2),y+.095,z((y1+y2)/2))
       label.element.dataset.direction = distance.direction
-      label.element.textContent = `${Math.round(distance.distance)} mm`
+      label.element.dataset.axis = wallAxisLabel[distance.direction]
+      label.element.textContent = `${wallAxisLabel[distance.direction]} ${Math.round(distance.distance)} mm`
+    }
+    if (vertical){
+      const bx = x(vertical.point[0]), bz = z(vertical.point[1]);
+      const ranges = [[0,vertical.bottom],[vertical.top,vertical.ceiling]];
+      for (const [i,[from,to]] of ranges.entries()){
+        if (to-from < .5) continue;
+        const label = this.labels[i+4], axis = i === 0 ? 'Z1' : 'Z2';
+        const y1 = floorY+from/1000, y2 = floorY+to/1000;
+        this.vertices.setXYZ(vertex++,bx,y1,bz);
+        this.vertices.setXYZ(vertex++,bx,y2,bz);
+        for (const h of [y1,y2]){
+          this.vertices.setXYZ(vertex++,bx-.04,h,bz-.04);
+          this.vertices.setXYZ(vertex++,bx+.04,h,bz+.04);
+        }
+        label.position.set(bx,(y1+y2)/2,bz);
+        label.element.dataset.axis = axis;
+        label.element.textContent = `${axis} ${Math.round(to-from)} mm`;
+        label.visible = true;
+      }
     }
     this.lines.visible = vertex > 0
     this.group.visible = vertex > 0
