@@ -885,3 +885,58 @@ test('ordinary wardrobe placement carves thick wall geometry and moving it resto
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('resizing on the plan snaps at a neighbour and allows overlap after the cursor pulls through', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lihome-resize-snap-'))
+  const {app,page,errors} = await launch(dir)
+  try {
+    await createBlank(page)
+    await page.locator('#archGuideRect').click()
+    await page.locator('[data-libtab="furn"]').click()
+    const search = page.locator('#libSearch')
+    const adjust = async (fields: [string,string][]) => {
+      for (const [id,value] of fields){
+        await page.locator('#'+id).fill(value)
+        await page.locator('#'+id).blur()
+      }
+    }
+    await search.fill('书桌')
+    await page.locator('.item[data-type="desk"]').first().click()
+    await adjust([['fW','1000'],['fD','600'],['fX','-1500'],['fY','0']])
+    await search.fill('小衣柜')
+    await page.locator('.item[data-type="wardrobe"]').click()
+    await adjust([['fW','500'],['fD','600'],['fX','-300'],['fY','0']])
+    const point = (x: number,y: number) => page.locator('#plan').evaluate((el,[x,y]) => {
+      const p = new DOMPoint(x,y).matrixTransform((el as SVGSVGElement).getScreenCTM()!)
+      return {x:p.x,y:p.y}
+    },[x,y])
+    const desk = await point(-1500,0)
+    await page.mouse.click(desk.x,desk.y)
+    const handle = await page.locator('#gSel rect[data-handle="size"]').boundingBox()
+    if (!handle) throw new Error('resize handle is hidden')
+    const sx = handle.x+handle.width/2, sy = handle.y+handle.height/2
+    const edge = await point(-1000,300), wall = await point(-550,300)
+    const contact = sx+wall.x-edge.x
+    const guide = page.locator('#gSel [data-resize-snap="contact"]')
+    await page.mouse.move(sx,sy)
+    await page.mouse.down()
+    await page.mouse.move(contact-2,sy,{steps:14})
+    await expect(guide).toHaveCount(1)
+    const snappedEdge = await guide.getAttribute('x1')
+    await page.mouse.move(contact+6,sy,{steps:5})
+    expect(await guide.getAttribute('x1')).toEqual(snappedEdge)
+    await page.mouse.move(contact+25,sy,{steps:8})
+    await expect(guide).toHaveCount(0)
+    await page.mouse.up()
+    const width = Number(await page.locator('#fW').inputValue())
+    expect(width).toBeGreaterThan(1450)
+    const center = Number(await page.locator('#fX').inputValue())
+    expect(Math.abs(center-width/2+2000)).toBeLessThanOrEqual(.5)
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z')
+    await expect(page.locator('#fW')).toHaveValue('1000')
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})

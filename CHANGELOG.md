@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.15 — 2026-11-28
+
+- Snap furniture edges to nearby objects and walls while resizing in 2D. Pause at first contact and allow overlap when the pointer continues past it. Hold Shift to bypass snapping.
+
 ## 1.0.14 — 2026-11-28
 
 - Carve recesses into 3D walls where furniture overlaps them. Open each recess toward the furniture front and restore the wall when the furniture is moved away.

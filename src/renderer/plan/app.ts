@@ -49,6 +49,7 @@ import type { LibItem, Tool } from '../core/types'
 import { $, svg } from './dom'
 import { installEditorChrome } from './editor-chrome'
 import { clearanceSVG } from './clearance'
+import { beginResize, resizeOutline } from '../core/resize-snap'
 import { wallDistancesSVG } from './wall-distances'
 import { canEditWallDistance, furnitureWallDistances, moveByWallDistance, outlineWallDistances, placedWallDistances, wallDirections } from '../core/wall-distances'
 import type { WallDirection, WallDistance } from '../core/wall-distances'
@@ -455,9 +456,17 @@ function renderSel(){
       const p = 5*k, A = 'stroke="#b5653a" vector-effect="non-scaling-stroke"', hs = COARSE ? 1.7 : 1, ro = (COARSE ? 40 : 26)*k, hit = (COARSE ? 24 : 11)*k;
       const sx = f.w/2+p, sy = f.d/2+p;
       const fixedFootprint = f.kind === 'surface' && f.type === 'tv';
+      const [widthSnap,depthSnap] = drag?.kind === 'size' && drag.id === f.id ? drag.snaps ?? [] : [];
+      const guides = [
+        widthSnap && [widthSnap.kind,widthSnap.side*f.w/2,-f.d/2,widthSnap.side*f.w/2,f.d/2],
+        depthSnap && [depthSnap.kind,-f.w/2,depthSnap.side*f.d/2,f.w/2,depthSnap.side*f.d/2]
+      ].filter(Boolean).map(([kind,x1,y1,x2,y2]) =>
+        `<line data-resize-snap="${kind}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+          stroke="${kind === 'contact' ? '#b5653a' : '#27636b'}" stroke-width="3"
+          vector-effect="non-scaling-stroke" pointer-events="none"/>`).join('');
       s += `<g transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">
         <rect x="${-f.w/2-p}" y="${-f.d/2-p}" width="${f.w+2*p}" height="${f.d+2*p}" fill="none" ${A} stroke-width="1.5" stroke-dasharray="5 3" pointer-events="none"/>
-        ${fixedAngle || moving ? '' : `<line x1="0" y1="${-f.d/2-p}" x2="0" y2="${-f.d/2-ro}" ${A} stroke-width="1" pointer-events="none"/>
+        ${guides}${fixedAngle || moving ? '' : `<line x1="0" y1="${-f.d/2-p}" x2="0" y2="${-f.d/2-ro}" ${A} stroke-width="1" pointer-events="none"/>
         <circle data-handle="rot" cx="0" cy="${-f.d/2-ro}" r="${hit}" fill="transparent"/>
         <circle data-handle="rot" cx="0" cy="${-f.d/2-ro}" r="${6*hs*k}" fill="#fff" ${A} stroke-width="1.5"><title>${tr('拖动旋转（Shift 自由角度）','Drag to rotate (Shift for free angle)')}</title></circle>`}
         ${fixedFootprint || moving ? '' : `<circle data-handle="size" cx="${sx}" cy="${sy}" r="${hit}" fill="transparent"/>
@@ -1857,7 +1866,25 @@ svg.addEventListener('pointerdown', e => {
     }
   }
   if (h && ui.sel?.kind === 'furn'){
-    drag = {kind:h.dataset.handle, id:ui.sel.id, sx:e.clientX, sy:e.clientY, before:snap(), initial:{...getF(ui.sel.id)}, moved:false};
+    const initial = {...getF(ui.sel.id)};
+    drag = {kind:h.dataset.handle, id:initial.id, sx:e.clientX, sy:e.clientY, before:snap(), initial, moved:false};
+    if (window.desktop && drag.kind === 'size'){
+      const ctx = currentPlacements(), item = planFurniture(initial,ctx);
+      const centered = ['surface','wall','recess'].includes(item.kind);
+      const top = item.base+furnitureHeight(initial,ctx.ceiling);
+      const targets = state.furniture.filter(f => f.id !== initial.id).flatMap(f => {
+        const neighbour = planFurniture(f,ctx);
+        if (neighbour.kind === 'pending') return [];
+        const blocks = neighbour.base < top && neighbour.base+furnitureHeight(f,ctx.ceiling) > item.base;
+        return [{outline:resizeOutline(neighbour),blocks}];
+      });
+      if (!ui.layers.furn) targets.length = 0;
+      for (const outline of wallDistanceOutlines(item.kind === 'recess' ? initial.placement.wallId : undefined)){
+        targets.push({outline,blocks:true});
+      }
+      drag.resize = beginResize(item,[p.x,p.y],[centered,centered && item.kind !== 'wall'],targets);
+      drag.centered = centered;
+    }
   } else if (h && ui.sel?.kind === 'wall' && h.dataset.handle?.startsWith('wall-')){
     const w = shellNow().walls.find(x => x.id === ui.sel!.id);
     if (w){
@@ -2006,6 +2033,11 @@ svg.addEventListener('pointermove', e => {
   } else if (drag.kind === 'rot'){
     const a = Math.atan2(p.y-f.cy, p.x-f.cx)*180/Math.PI + 90;
     rotateFurniture(f,e.shiftKey ? a : Math.round(a/15)*15);
+  } else if (drag.kind === 'size' && drag.resize){
+    const {cx,cy,w,d,snaps} = drag.resize([p.x,p.y],view.s,ui.layers.wallSnap && !e.shiftKey);
+    if (!drag.centered){ f.cx = cx; f.cy = cy; }
+    f.w = w; f.d = d;
+    drag.snaps = snaps;
   } else if (drag.kind === 'size'){
     const a = f.rot*Math.PI/180, c = Math.cos(a), s = Math.sin(a);
     const dx = p.x-f.cx, dy = p.y-f.cy, lx = dx*c + dy*s, ly = -dx*s + dy*c;
