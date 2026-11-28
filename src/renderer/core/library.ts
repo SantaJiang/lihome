@@ -33,7 +33,7 @@ const groups: FurnitureGroup[] = [
   { id: 'shelving', zh: '储物柜与置物架', en: 'Storage Cabinets & Shelving', types: [
     'cabinet', 'nightstand', 'floornightstand', 'tvstand', 'chest', 'floatingcab', 'filecab', 'rolltopcab', 'deskpedestal',
     'bookshelf', 'laddershelf', 'magazinerack', 'locker', 'glassdisplay', 'broomcloset', 'workshopcab',
-    'gardenlocker', 'recordcab', 'safe', 'cubeorganizer', 'stepshelf', 'cornershelf', 'garagerack',
+    'gardenlocker', 'recordcab', 'safe', 'cubeorganizer', 'stepshelf', 'cornershelf', 'garagerack', 'metalrack5',
     'wallrails', 'pegboard', 'floatingshelf', 'wirebasketunit', 'toybinrack', 'utilitytrolley',
     'partsbins', 'lettertray', 'modularbincab', 'sportorganizer', 'bikestand'
   ] },
@@ -99,6 +99,7 @@ export const FURNITURE_SEARCH_ALIASES: Partial<Record<string, string>> = {
   floornightstand: '窗头柜 窗边矮柜 独立床头柜 双抽床头柜 nightstand',
   ksink: '洗菜盆 双槽水槽 kitchen sink',
   ksinksingle: '单口水槽 单盆 洗菜盆 厨房水槽 kitchen sink',
+  metalrack5: '白色货架 五层货架 仓储货架 置物架 steel shelving rack',
   wallfaucet: '水龙头 面盆龙头 入墙龙头 wall faucet',
   showerhead: '花洒 淋浴头 shower head',
   bibcock: '水嘴 洗衣机龙头 拖把池龙头 bibcock',

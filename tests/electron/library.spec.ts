@@ -139,7 +139,7 @@ test('furniture categories give wardrobes one location and search across categor
   const ctx = await launch()
   try {
     await expect(ctx.page.locator('[data-libtab]')).toHaveText(['建筑', '家具'])
-    await expect(ctx.page.locator('.item')).toHaveCount(243)
+    await expect(ctx.page.locator('.item')).toHaveCount(244)
     await preview(ctx.page,'.item[data-key="0:0"]')
     const category = ctx.page.locator('#libCategory')
     await category.selectOption('wardrobes')

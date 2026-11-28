@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.22 — 2026-11-28
+
+- Add a white five-tier metal shelving rack (1500 × 500 × 2500 mm) to the Storage & Shelving library, with matching 2D and 3D models.
+
 ## 1.0.21 — 2026-11-28
 
 - Pair import with export. Import All restores every floor. Import Floor Plan restores the saved active floor, including its walls, openings, storey height and furnishings.
