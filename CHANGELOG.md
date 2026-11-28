@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.13 — 2026-11-28
+
+- Rename the inspector's model picker to Object. Keep the item's dimensions, finish, position, and rotation when switching models within a category.
+
 ## 1.0.12 — 2026-11-28
 
 - Select walls with Cmd/Ctrl and bind or unbind them from the selection bar. Snap nearby wall endpoints exactly and hold Shift to move freely.

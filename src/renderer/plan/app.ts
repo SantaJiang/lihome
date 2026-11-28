@@ -718,7 +718,7 @@ function furnPanel(f){
   const worktop = usesWorktopHeight(f.type);
   const heightMin = worktop ? 50 : 1;
   const category = ctx && itemCategory(f);
-  const categoryRow = category ? `<label class="full">${tr('品类','Category')}
+  const categoryRow = category ? `<label class="full">${tr('对象','Object')}
     <select id="fCategory"><option value="">${tr(category.zh,category.en)}</option>
       ${category.items.map(([,name],index) => `<option value="${index}">${esc(nm(name))}</option>`).join('')}
     </select></label>` : '';
@@ -918,12 +918,16 @@ function bindFurnPanel(f){
     if (e.target.value === '') return;
     const preset = itemCategory(f)?.items[+e.target.value];
     if (!preset) return;
-    const [type,name,w,d,color] = preset;
+    const [type,name] = preset;
     upd(g => {
-      if (g.type !== type) delete g.height;
-      Object.assign(g,{type,name,w,d,color});
       const ctx = currentPlacements();
-      if (g.placement && resolvedPlacement(g,ctx).kind !== g.placement.kind) delete g.placement;
+      const next = {...g,type,name};
+      const height = furnitureHeight(g,ctx.ceiling);
+      if (furnitureHeight(next,ctx.ceiling) !== height){
+        next.height = Math.max(usesWorktopHeight(type) ? 50 : 1,height);
+      }
+      if (next.placement && resolvedPlacement(next,ctx).kind !== next.placement.kind) next.placement = undefined;
+      Object.assign(g,next);
     });
   };
   $('#fName').onchange = e => upd(g => g.name = e.target.value.trim() || g.name);
