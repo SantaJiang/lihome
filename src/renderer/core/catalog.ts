@@ -70,6 +70,7 @@ export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
   '卧室': [
     ['headlessbed', '无床头双人床', 'Headboard-free Double Bed', 1800, 2000, 830, '#c9d6df'],
     ['headboard', '独立软包床头板', 'Freestanding Upholstered Headboard', 1800, 85, 1080, '#bca38b'],
+    ['floornightstand', '落地床头柜', 'Floor-standing Bedside Cabinet', 480, 420, 540, '#ad8e6d'],
     ['loftbed', '高架床带书桌', 'Loft Bed with Desk', 1050, 2050, 1850, '#acb8a9'],
     ['murphybed', '壁床', 'Wall Bed', 1580, 460, 2200, '#baa48b'],
     ['daybed', '三面围边床', 'Daybed', 930, 2040, 850, '#beaaa2'],

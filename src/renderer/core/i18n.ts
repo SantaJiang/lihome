@@ -7,7 +7,7 @@ export const LANGS: Lang[] = ['zh', 'zht', 'en'];             // 简体 / 繁體
 export let LANG: Lang = (() => { try { const l = localStorage.getItem(LANG_KEY); return LANGS.includes(l as Lang) ? l as Lang : 'zh'; } catch(e) { return 'zh'; } })();
 export function setLangCode(l: Lang){ LANG = l; try { localStorage.setItem(LANG_KEY, l); } catch(e) {} }
 // 简 → 繁：先按词替换一字多义的字，再逐字查表（表由 OpenCC s2tw 按本页用到的字生成）
-const S2T_PHRASES: [string, string][] = [['布置','佈置'],['布局','佈局'],['台面','檯面'],['复制','複製']];
+const S2T_PHRASES: [string, string][] = [['布置','佈置'],['布局','佈局'],['台面','檯面'],['复制','複製'],['花洒','花灑']];
 const S2T = new Map<string, string>(('与與两兩个個为為书書于於仅僅从從价價会會传傳体體余餘侧側倾傾储儲儿兒关關内內写寫净淨准準击擊则則刚剛删刪制製办辦动動势勢区區单單占佔卧臥卫衛厅廳历歷压壓厨廚双雙发發变變叶葉后後吗嗎听聽启啟哑啞围圍图圖圆圓场場坐座块塊垫墊墙牆处處备備复復头頭妆妝婴嬰实實宽寬对對导導层層屉屜属屬岛島带帶干乾并並库庫应應开開当當径徑态態总總悬懸懒懶户戶护護拟擬择擇挂掛挡擋挤擠损損换換据據摆擺摇搖撑撐数數无無时時显顯暂暫机機杂雜杆桿条條来來松鬆构構柜櫃标標栈棧栏欄样樣梁樑棱稜椭橢横橫橱櫥气氣没沒注註浅淺测測浏瀏游遊滚滾满滿灯燈灵靈点點热熱状狀独獨环環现現电電画畫监監盖蓋盘盤砖磚确確离離积積称稱竖豎筑築签籤类類约約级級线線结結绕繞绘繪给給统統继繼绿綠缀綴编編缝縫缩縮网網联聯脚腳获獲虚虛装裝见見视視览覽触觸计計认認让讓议議记記设設识識译譯该該语語请請读讀调調负負败敗质質贴貼赶趕转轉轮輪软軟轴軸轻輕载載较較辅輔辑輯边邊过過这這进進远遠适適选選邻鄰里裡针針钢鋼钮鈕铰鉸铺鋪销銷锁鎖键鍵镜鏡长長门門闭閉闲閒间間阅閱阳陽阴陰阶階随隨隐隱静靜页頁顶頂项項顺順颜顏飘飄飞飛马馬鸟鳥齐齊龙龍').match(/../gu)!.map(p => [...p] as [string, string]));
 const S2T_EXTRA = new Map<string, string>(('\u949f\u9418\u6742\u96dc\u53a8\u5eda\u70df\u7159\u9505\u934b\u6e7f\u6fd5\u98ce\u98a8\u7535\u96fb\u7ade\u7af6\u753b\u756b\u54d1\u555e\u94c3\u9234\u6570\u6578\u7801\u78bc\u6784\u69cb\u697c\u6a13\u7089\u7210\u8d35\u8cb4\u9c7c\u9b5a\u5907\u5099\u8f66\u8eca\u513f\u5152\u6302\u639b\u996e\u98f2\u626b\u6383\u57ab\u588a\u94a2\u92fc\u4e66\u66f8\u94fa\u92ea\u955c\u93e1\u6c14\u6c23\u996d\u98ef\u7ed3\u7d50').match(/../gu)!.map(p => [...p] as [string, string]));
 const CATALOG_S2T = new Map(('轨軌叠疊钩鉤网網伞傘纫紉筐筐闸閘悬懸篮籃侧側阀閥冻凍滤濾尘塵锥錐斜斜阶階凳凳脏髒晾晾躺躺门門架架缝縫腾騰钳鉗闩閂浆漿烘烘晒曬洁潔').match(/../gu)!.map(p => [...p] as [string, string]));
@@ -39,6 +39,7 @@ const NAMES_EN: Record<string, string> = {
   '酒柜':'Wine Cabinet', '吊柜':'Wall Cabinet', '咖啡机':'Coffee Machine', '卡座':'Banquette', '备餐车':'Kitchen Cart', '儿童餐椅':'High Chair',
   '厨房置物架':'Kitchen Shelf', '锅具挂架':'Pot Rack', '镜柜':'Medicine Cabinet', '毛巾架':'Towel Bar', '浴室凳':'Shower Bench',
   '蹲便器':'Squat Toilet', '小便器':'Urinal', '拖把池':'Mop Sink', '浴霸':'Bath Heater', '浴室置物架':'Bathroom Shelf',
+  '墙式水龙头':'Wall-mounted Faucet', '壁挂花洒':'Wall Shower Head', '壁挂水嘴':'Wall Bibcock', '淋浴混水阀':'Shower Mixer',
   '微波炉':'Microwave', '嵌入式烤箱':'Built-in Oven', '抽油烟机':'Range Hood', '电饭煲':'Rice Cooker', '饮水机':'Water Dispenser',
   '除湿机':'Dehumidifier', '落地扇':'Pedestal Fan', '扫地机器人':'Robot Vacuum', '文件柜':'File Cabinet', '打印机':'Printer',
   '电竞椅':'Gaming Chair', '画架':'Easel', '瑜伽垫':'Yoga Mat', '哑铃架':'Dumbbell Rack', '台球桌':'Pool Table',

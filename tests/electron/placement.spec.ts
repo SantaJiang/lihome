@@ -81,8 +81,14 @@ test('a standalone cabinet supports independent TVs and audio, including a wall 
 
     const mounted = await furniture(page,wideTV.id)
     const middle = 880 + mounted.w*.5625/2
-    await drag(page,await worldPoint(page,mounted.cx,middle,mounted.cy+35),
-      await worldPoint(page,mounted.cx+280,middle,6610))
+    const mountFrom = await worldPoint(page,mounted.cx,middle,mounted.cy+35)
+    const mountTo = await worldPoint(page,mounted.cx+280,middle,6610)
+    await page.mouse.move(mountFrom.x,mountFrom.y)
+    await page.mouse.down()
+    await page.mouse.move(mountTo.x,mountTo.y,{steps:12})
+    await expect(page.locator('.wall-distance-3d:visible').first()).toBeVisible()
+    await page.mouse.up()
+    await expect(page.locator('.wall-distance-3d:visible').first()).toBeVisible()
     const shifted = await furniture(page,wideTV.id)
     expect(shifted.placement).toMatchObject({kind:'wall',wallId:(mounted.placement as {wallId:string}).wallId})
     expect(shifted.cx).toBeGreaterThan(mounted.cx+150)

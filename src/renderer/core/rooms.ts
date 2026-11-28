@@ -1,11 +1,11 @@
-import type { Bounds, RoomDef, RoomState, ShellDoc, WallSeg } from '../../shared/project'
+import type { Bounds, Point, ProjectDoc, RoomDef, RoomState, ShellDoc, WallSeg } from '../../shared/project'
 import {
-  openingRange,
-  pointAt,
   pointInPolygon,
   polygonArea,
   polygonCentroid,
   sampleWallPoints,
+  wallCornerJoins,
+  wallSegmentOutline,
   wallLength
 } from './wall-geometry'
 import type { Opening } from '../../shared/project'
@@ -22,6 +22,7 @@ export interface RoomGenResult {
 
 const MIN_ROOM_MM2 = 500_000 // 0.5 m²
 const MAX_CELLS = 6_000_000
+const ROOM_GEOMETRY_VERSION = 2
 
 function solidIntervals(w: WallSeg, ops: Opening[]): [number, number][] {
   const len = Math.max(1, wallLength(w))
@@ -61,37 +62,41 @@ export function generateRooms(shell: ShellDoc, prevRooms: RoomDef[] = [], prevSt
 
   const gw = Math.ceil(width / cell), gh = Math.ceil(height / cell)
   const blocked = new Uint8Array(gw * gh)
-  const mark = (x: number, y: number, r: number) => {
-    const c0 = Math.max(0, Math.floor((x - r - minX) / cell)), c1 = Math.min(gw - 1, Math.ceil((x + r - minX) / cell))
-    const r0 = Math.max(0, Math.floor((y - r - minY) / cell)), r1 = Math.min(gh - 1, Math.ceil((y + r - minY) / cell))
-    for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++){
-      const px = minX + (col + .5) * cell, py = minY + (row + .5) * cell
-      if (Math.hypot(px - x, py - y) <= r + cell * .3) blocked[row * gw + col] = 1
-    }
-  }
-  for (const w of shell.walls){
-    const r = Math.max(cell, w.thickness / 2)
-    const ops = shell.openings.filter((o) => o.wallId === w.id)
-    for (const [t0, t1] of solidIntervals(w, ops)){
-      const n = Math.max(1, Math.ceil(Math.abs(t1 - t0) * wallLength(w) / Math.max(5, cell / 2)))
-      for (let i = 0; i <= n; i++){
-        const p = pointAt(w, t0 + (t1 - t0) * (i / n))
-        mark(p[0], p[1], r)
+  const mark = (outline: Point[]) => {
+    const ys = outline.map(p => p[1])
+    const r0 = Math.max(0, Math.ceil((Math.min(...ys) - minY) / cell - .5))
+    const r1 = Math.min(gh - 1, Math.floor((Math.max(...ys) - minY) / cell - .5))
+    for (let row = r0; row <= r1; row++){
+      const y = minY + (row + .5) * cell
+      const xs: number[] = []
+      for (let i = 0; i < outline.length; i++){
+        const a = outline[i], b = outline[(i + 1) % outline.length]
+        if ((a[1] > y) === (b[1] > y)) continue
+        xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+      }
+      xs.sort((a,b) => a - b)
+      for (let i = 0; i + 1 < xs.length; i += 2){
+        const left = Math.max(0, Math.ceil((xs[i] - minX) / cell - .5))
+        const right = Math.min(gw - 1, Math.floor((xs[i + 1] - minX) / cell - .5))
+        if (left <= right) blocked.fill(1, row * gw + left, row * gw + right + 1)
       }
     }
   }
-  // Doors/windows/sliders still separate rooms; passages stay open.
-  for (const o of shell.openings){
-    if (o.kind === 'passage') continue
-    const w = shell.walls.find((x) => x.id === o.wallId)
-    if (!w) continue
-    const [t0, t1] = openingRange(w, o)
-    const n = Math.max(2, Math.ceil(Math.abs(t1 - t0) * 120))
-    for (let i = 0; i <= n; i++){
-      const p = pointAt(w, t0 + (t1 - t0) * (i / n))
-      mark(p[0], p[1], Math.max(cell, w.thickness / 2))
-    }
+  // Use the same flat-ended wall footprints as the renderers. The minimum
+  // thickness keeps a very thin partition connected on a coarse raster.
+  const rasterWalls = shell.walls.map(w => w.thickness >= cell * 1.5 ? w : { ...w, thickness:cell * 1.5 })
+  const passages = new Map<string, Opening[]>()
+  for (const opening of shell.openings){
+    if (opening.kind !== 'passage') continue
+    const list = passages.get(opening.wallId) ?? []
+    list.push(opening)
+    passages.set(opening.wallId, list)
   }
+  // Doors, windows and sliders separate rooms. Passages leave the floor continuous.
+  for (const w of rasterWalls){
+    for (const [t0,t1] of solidIntervals(w, passages.get(w.id) ?? [])) mark(wallSegmentOutline(w,t0,t1))
+  }
+  for (const { outline } of wallCornerJoins(rasterWalls)) mark(outline)
 
   const seen = new Uint8Array(gw * gh)
   const queue: number[] = []
@@ -150,6 +155,20 @@ export function generateRooms(shell: ShellDoc, prevRooms: RoomDef[] = [], prevSt
     reconciled.states[r.id] = prevStates[r.id] ?? { name: r.name, mat: r.mat }
   }
   return reconciled
+}
+
+export function rebuildRoomOutlines(shell: ShellDoc, states: Record<string,RoomState>): RoomGenResult {
+  const result = generateRooms(shell,shell.rooms,states)
+  shell.rooms = result.rooms
+  shell.roomGeometryVersion = ROOM_GEOMETRY_VERSION
+  return result
+}
+
+export function refreshSavedRoomOutlines(project: ProjectDoc){
+  for (const level of project.levels){
+    if ((level.shell.roomGeometryVersion ?? 0) >= ROOM_GEOMETRY_VERSION || !level.shell.rooms.some(r => r.auto)) continue
+    level.plan.rooms = rebuildRoomOutlines(level.shell,level.plan.rooms).states
+  }
 }
 
 interface Edge { x1: number; y1: number; x2: number; y2: number; used: boolean }

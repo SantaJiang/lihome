@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { F } from '../../src/renderer/core/data'
+import { architectureObjects } from '../../src/renderer/core/catalog'
+import { ALL_LIB, F } from '../../src/renderer/core/data'
 import { duplicateLevel, makeLevel } from '../../src/renderer/core/levels'
-import { placementContext, reconcilePlacements, resolvedPlacement, surfacePlacement, wallPlacement } from '../../src/renderer/core/placement'
+import { canUseWall, furnitureHeight, placementContext, reconcilePlacements, resolvedPlacement, surfacePlacement, topHeight, wallItemHeight, wallPlacement } from '../../src/renderer/core/placement'
 import { emptyShell, type Level, type ProjectDoc, type WallSeg } from '../../src/shared/project'
 
 const furniture = (type: string, x: number, y: number, w: number, d: number) => F(type,type,x,y,w,d,0,'#dadada')
@@ -88,5 +89,49 @@ describe('furniture placement', () => {
     expect(resolvedPlacement(lamp,placementContext(doc,level))).toMatchObject({base:2780,kind:'ceiling'})
     upper.shell.floorHoles.push({id:'hole',rect:[150,-200,700,700]})
     expect(resolvedPlacement(lamp,placementContext(doc,level)).kind).toBe('pending')
+  })
+
+  it('gives every furniture item a height, including fixtures that are not tables', () => {
+    const types = new Set<string>([...ALL_LIB.map(item => item[0]), ...architectureObjects.keys()])
+    const missing = [...types].filter(type => {
+      const sample = ALL_LIB.find(item => item[0] === type) ?? architectureObjects.get(type)!
+      return !(furnitureHeight(furniture(type, 0, 0, sample[2], sample[3])) >= 10)
+    })
+    expect(missing).toEqual([])
+    expect(furnitureHeight(furniture('toilet', 0, 0, 400, 700))).toBe(790)
+    expect(furnitureHeight(furniture('wardrobe', 0, 0, 2000, 600))).toBe(2200)
+    expect(furnitureHeight(furniture('counter', 0, 0, 1600, 600))).toBe(860)
+    expect(furnitureHeight(furniture('slidewardrobe', 0, 0, 1800, 630))).toBe(2200)
+    expect(furnitureHeight(furniture('desk', 0, 0, 1200, 600))).toBe(745)
+    expect(furnitureHeight(furniture('column', 0, 0, 300, 300), 2700)).toBe(2700)
+    const wardrobe = furniture('wardrobe', 0, 0, 2000, 600)
+    wardrobe.height = 2400
+    expect(furnitureHeight(wardrobe)).toBe(2400)
+    expect(topHeight(wardrobe)).toBeUndefined()
+    const desk = furniture('desk', 0, 0, 1200, 600)
+    desk.height = 10
+    expect(furnitureHeight(desk)).toBe(745)
+  })
+
+  it('moves items stacked on a counter when the counter height changes', () => {
+    const level = makeLevel('1F', emptyShell())
+    const counter = furniture('counter', 0, 0, 1600, 600)
+    const stove = furniture('stove', 0, 0, 750, 450)
+    counter.height = 940
+    level.plan.furniture = [counter, stove]
+    const ctx = placementContext(project(level), level)
+    stove.placement = surfacePlacement(stove, ctx, [0, 0])!
+    expect(topHeight(counter)).toBe(940)
+    expect(resolvedPlacement(stove, ctx).base).toBe(940)
+    const cab = furniture('wallcab', 0, 0, 1000, 350)
+    expect(wallItemHeight(cab)).toBe(700)
+    cab.height = 800
+    expect(wallItemHeight(cab)).toBe(800)
+    for (const [type, height] of [['wallfaucet', 180], ['showerhead', 200], ['bibcock', 140], ['showermixer', 240]] as const) {
+      const tap = furniture(type, 0, 0, 160, 200)
+      expect(canUseWall(type)).toBe(true)
+      expect(wallItemHeight(tap)).toBe(height)
+      expect(furnitureHeight(tap)).toBe(height)
+    }
   })
 })

@@ -2,13 +2,13 @@
 import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, R, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
 import { state, ui, view, undoStack, redoStack, snap, snapProject, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
-import { canUseSurface, canUseWall, ceilingFits, footprint, reanchorDemoMounts, resolvedPlacement, surfaceTarget, tableHeight, usesCeiling, wallPlacement } from '../core/placement'
+import { canUseSurface, canUseWall, ceilingFits, footprint, furnitureHeight, reanchorDemoMounts, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement } from '../core/placement'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, snapRects, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
 import { applyLevel, convertLegacyShell, getLevel, getProject, setProjectDoc } from '../core/shell'
 import { addLevel, effectiveFloorHoles, recomputeElevations, recomputeWorldOrigin, removeLevel } from '../core/levels'
 import { autoDims } from '../core/dims'
-import { generateRooms, roomBounds } from '../core/rooms'
+import { rebuildRoomOutlines, roomBounds } from '../core/rooms'
 import {
   addFloorHole,
   addWall,
@@ -50,6 +50,8 @@ import { $, svg } from './dom'
 import { installEditorChrome } from './editor-chrome'
 import { clearanceSVG } from './clearance'
 import { wallDistancesSVG } from './wall-distances'
+import { canEditWallDistance, furnitureWallDistances, moveByWallDistance, outlineWallDistances, placedWallDistances, wallDirections } from '../core/wall-distances'
+import type { WallDirection, WallDistance } from '../core/wall-distances'
 import { wallStartsSVG } from './wall-starts'
 import { furnSVG } from './icons'
 import { architectureObjects, stairTypes } from '../core/catalog'
@@ -189,6 +191,67 @@ function renderCustomWalls(){
     s += `<polygon class="wall wall-join" data-wall="${wall.id}" points="${ptsAttr(outline)}" fill="${wallFill(wall.kind)}"/>`;
   }
   $('#gWalls').innerHTML = s;
+}
+
+export function wallDistanceOutlines(excluding?: string, shell = shellNow()): Point[][] {
+  if (shell.template === 'demo' && !shell.edited) return [...snapRects(), ...DOORS.map(o => o.rect), ...SLIDES.map(o => o.rect)].map(r => R(...r));
+  const passages = new Map();
+  for (const opening of shell.openings){
+    if (opening.kind !== 'passage') continue;
+    const list = passages.get(opening.wallId) ?? [];
+    list.push(opening);
+    passages.set(opening.wallId,list);
+  }
+  return shell.walls.flatMap(w => {
+    if (w.id === excluding) return [];
+    return passages.has(w.id)
+      ? solidIntervals(w,passages.get(w.id)).map(([t0,t1]) => wallSegmentOutline(w,t0,t1))
+      : [wallOutline(w)];
+  });
+}
+
+function openingGuideDistances(wall: WallSeg, start: number, end: number, shell: ShellDoc): WallDistance[] {
+  const center = pointAt(wall,(start+end)/2);
+  const results = outlineWallDistances(center,wallSegmentOutline(wall,start,end),wallDistanceOutlines(wall.id,shell));
+  const dx = wall.b[0]-wall.a[0], dy = wall.b[1]-wall.a[1];
+  const axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1, length = wallLength(wall);
+  const towardsEnd = (axis === 0 ? dx : dy) >= 0 ? 1 : -1;
+  for (const [t,wallEnd,sign] of [[start,0,-towardsEnd],[end,1,towardsEnd]] as const){
+    const direction = wallDirections[axis*2+(sign === 1 ? 1 : 0)];
+    const distance = Math.abs(wallEnd-t)*length;
+    if (distance < .5) continue;
+    const index = results.findIndex(m => m.direction === direction);
+    if (index >= 0 && results[index].distance <= distance) continue;
+    const measure = {axis,sign,direction,distance,from:pointAt(wall,t),to:pointAt(wall,wallEnd),slope:0};
+    if (index >= 0) results[index] = measure;
+    else results.push(measure);
+  }
+  return results;
+}
+
+export function selectedArchitectureGuides(): { distances: WallDistance[]; base: number } | null {
+  const selection = ui.sel;
+  const shell = shellNow();
+  if (selection?.kind === 'wall'){
+    const wall = shell.walls.find(w => w.id === selection.id);
+    if (wall) return { distances:outlineWallDistances(pointAt(wall,.5),wallOutline(wall),wallDistanceOutlines(wall.id)), base:0 };
+  } else if (selection?.kind === 'opening'){
+    const opening = shell.openings.find(o => o.id === selection.id);
+    const wall = opening && shell.walls.find(w => w.id === opening.wallId);
+    if (wall && opening){
+      const span = openingGeometry(wall,opening);
+      return { distances:openingGuideDistances(wall,span.t0,span.t1,shell), base:opening.sill ?? 0 };
+    }
+  } else if (selection?.kind === 'furn'){
+    const f = getF(selection.id);
+    if (!f) return null;
+    const ctx = currentPlacements();
+    return {
+      distances:placedWallDistances(f,wallDistanceOutlines(),ctx),
+      base:resolvedPlacement(f,ctx).base
+    };
+  }
+  return null;
 }
 
 function renderWalls(){
@@ -362,11 +425,14 @@ function renderMeasure(){
 
 function renderSel(){
   const k = 1/view.s; let s = '';
+  const architecture = window.desktop && ui.tool === 'select' && !wallConnection && !placementDraft && !libraryAsset &&
+    !(drag?.kind === 'move' && drag.moved) ? selectedArchitectureGuides() : null;
   if (ui.sel?.kind === 'furn'){
     const selected = getF(ui.sel.id);
-    const f = selected && planFurniture(selected,window.desktop ? currentPlacements() : null);
+    const moving = drag?.kind === 'move' && drag.moved && drag.id === selected?.id && drag.wallOutlines;
+    const ctx = window.desktop ? currentPlacements() : null;
+    const f = selected && planFurniture(moving && drag.candidate ? drag.candidate : selected,ctx);
     if (f){
-      const moving = drag?.moved && drag.id === f.id && drag.wallOutlines;
       const fixedAngle = f.kind === 'wall' || (f.kind === 'surface' && ['tv','dryer'].includes(f.type));
       // 触屏上手柄更大、离家具更远，并各带一圈透明的大热区
       const p = 5*k, A = 'stroke="#b5653a" vector-effect="non-scaling-stroke"', hs = COARSE ? 1.7 : 1, ro = (COARSE ? 40 : 26)*k, hit = (COARSE ? 24 : 11)*k;
@@ -380,7 +446,7 @@ function renderSel(){
         ${fixedFootprint || moving ? '' : `<circle data-handle="size" cx="${sx}" cy="${sy}" r="${hit}" fill="transparent"/>
         <rect data-handle="size" x="${sx-5*hs*k}" y="${sy-5*hs*k}" width="${10*hs*k}" height="${10*hs*k}" fill="#b5653a"><title>${tr('拖动调整尺寸','Drag to resize')}</title></rect>`}</g>`;
       const {hh} = aabb(f);
-      s += moving ? wallDistancesSVG(f, moving, k) : `<text x="${f.cx}" y="${f.cy+hh+24*k}" font-size="${12*k}" text-anchor="middle" fill="#b5653a" font-weight="600" pointer-events="none"
+      s += moving ? wallDistancesSVG(furnitureWallDistances(f,moving),k) : architecture?.distances.length ? '' : `<text x="${f.cx}" y="${f.cy+hh+24*k}" font-size="${12*k}" text-anchor="middle" fill="#b5653a" font-weight="600" pointer-events="none"
         stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${f.w} × ${f.d}</text>`;
     }
   } else if (ui.sel?.kind === 'wall' && ui.tool !== 'wall'){
@@ -425,6 +491,7 @@ function renderSel(){
     const r = ROOMS.find(r => r.id === ui.sel.id);
     s += `<polygon points="${r.poly.map(p=>p.join(',')).join(' ')}" fill="rgba(181,101,58,.08)" stroke="#b5653a" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
   }
+  if (architecture) s += wallDistancesSVG(architecture.distances,k);
   if (window.desktop && ui.tool === 'wall') s += wallStartsSVG(drawingWalls(),k,COARSE);
   $('#gSel').innerHTML = s;
 }
@@ -614,19 +681,31 @@ function bindRoomPanel(){
 
 function furnPanel(f){
   const ctx = window.desktop ? currentPlacements() : null;
-  const height = ctx ? tableHeight(f) : undefined;
+  const height = ctx ? furnitureHeight(f, getLevel().storeyHeight) : undefined;
+  const worktop = usesWorktopHeight(f.type);
+  const heightMin = worktop ? 50 : 10;
   const attached = ctx && ['wall','surface'].includes(f.placement?.kind);
   const fixedAngle = ctx && (f.placement?.kind === 'wall' || f.placement?.kind === 'surface' && ['tv','dryer'].includes(f.type));
+  const distanceLabels = {
+    left:tr('距左墙','Left wall'), right:tr('距右墙','Right wall'),
+    top:tr('距上墙','Top wall'), bottom:tr('距下墙','Bottom wall')
+  };
+  const distances = ctx ? placedWallDistances(f,wallDistanceOutlines(),ctx).map(m => {
+    const adjustable = canEditWallDistance(f,m,ctx);
+    return `<label>${distanceLabels[m.direction]} (mm)<input type="number" min="0" step="1" data-wall-distance="${m.direction}"
+      value="${Math.round(m.distance)}" ${adjustable ? '' : 'readonly'}></label>`;
+  }).join('') : '';
   return `<section><h3>${tr('家具属性','Furniture')}</h3>
     <div class="form">
       <label class="full">${tr('名称','Name')}<input id="fName" value="${esc(nm(f.name))}"></label>
       <label>${tr('宽','Width')} (mm)<input type="number" id="fW" value="${f.w}" min="50" step="10"></label>
       <label>${tr('深','Depth')} (mm)<input type="number" id="fD" value="${f.d}" min="50" step="10"></label>
-      ${height === undefined ? '' : `<label>${tr('台面高度','Tabletop height')} (mm)<input type="number" id="fHeight" value="${Math.round(height)}" min="50" step="1"></label>`}
+      ${height === undefined ? '' : `<label>${worktop ? tr('台面高度','Tabletop height') : tr('高度','Height')} (mm)<input type="number" id="fHeight" value="${Math.round(height)}" min="${heightMin}" step="1"></label>`}
       <label>${tr('中心','Center')} X (mm)<input type="number" id="fX" ${attached ? 'disabled' : ''} value="${Math.round(f.cx)}" step="10"></label>
       <label>${tr('中心','Center')} Y (mm)<input type="number" id="fY" ${attached ? 'disabled' : ''} value="${Math.round(f.cy)}" step="10"></label>
       <label>${tr('旋转','Rotation')} (°)<input type="number" id="fR" ${fixedAngle ? 'disabled' : ''} value="${f.rot}" step="15"></label>
       <label>${tr('颜色','Color')}<input type="color" id="fC" value="${f.color}"></label>
+      ${distances}
     </div>
     ${ctx && (canUseSurface(f.type) || canUseWall(f.type) || usesCeiling(f.type)) ? placementPanel(f,ctx)
       : `<div class="muted" style="margin-top:8px">${tr('占地面积','Footprint')} ${fmt(f.w*f.d/1e6)} m²</div>`}
@@ -772,6 +851,13 @@ function targetOnPlan(f,p){
   return {furniture:placement ? {...f,placement} : null,error:onSurface ? 'fit' : 'target'};
 }
 
+function furnitureDragTarget(f,p,d){
+  if (d.targetMode !== 'wall') return targetOnPlan(f,p);
+  const mount = f.placement;
+  const placement = wallPlacement(f,currentPlacements(),mount.wallId,[p.x-d.ox,p.y-d.oy],mount.side,mount.bottom);
+  return { furniture:placement ? {...f,placement} : null, error:'fit' };
+}
+
 function bindFurnPanel(f){
   const upd = (fn) => mutate(() => { const g = getF(f.id); if (g) fn(g); });
   const num = (id, fn) => $(id).onchange = e => { const v = parseFloat(e.target.value); if (!isNaN(v)) upd(g => fn(g, v)); };
@@ -780,11 +866,23 @@ function bindFurnPanel(f){
   num('#fD', (g,v) => g.d = Math.max(50, Math.round(v)));
   if ($('#fHeight')) $('#fHeight').onchange = e => {
     const value = e.target.valueAsNumber;
-    if (Number.isFinite(value)) upd(g => g.height = Math.max(50, Math.round(value)));
-    else e.target.value = Math.round(tableHeight(f));
+    const min = usesWorktopHeight(f.type) ? 50 : 10;
+    if (Number.isFinite(value)) upd(g => g.height = Math.max(min, Math.round(value)));
+    else e.target.value = Math.round(furnitureHeight(f, getLevel().storeyHeight));
   };
   num('#fX', (g,v) => repositionCoordinate(g,'cx',v)); num('#fY', (g,v) => repositionCoordinate(g,'cy',v)); num('#fR', (g,v) => rotateFurniture(g,v));
   $('#fC').onchange = e => upd(g => g.color = e.target.value);
+  document.querySelectorAll<HTMLInputElement>('#panel [data-wall-distance]:not([readonly])').forEach(input => {
+    input.onchange = () => {
+      const next = moveByWallDistance(f,input.dataset.wallDistance as WallDirection,input.valueAsNumber,
+        wallDistanceOutlines(),currentPlacements());
+      if (next) upd(g => Object.assign(g,next));
+      else {
+        input.value = input.defaultValue;
+        toast(tr('该距离超出可移动范围','That distance is outside the available movement range.'),'error');
+      }
+    };
+  });
   $('#aRot').onclick = () => rotateSel(90);
   $('#aDup').onclick = duplicateSel;
   $('#aDel').onclick = deleteSel;
@@ -1074,7 +1172,8 @@ function renderDrawPreview(){
     g.innerHTML = `<polygon points="${ptsAttr(wallSegmentOutline(wall,span.t0,span.t1))}" fill="${color}" fill-opacity=".28"
       stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
       <text x="${x}" y="${y-12*k}" text-anchor="middle" font-size="${13*k}" font-weight="600" fill="${color}"
-        stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${Math.round(span.width)} mm</text>`;
+        stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${Math.round(span.width)} mm</text>` +
+      (window.desktop ? wallDistancesSVG(openingGuideDistances(wall,span.t0,span.t1,shell),k) : '');
     return;
   }
   if (holeDraft || roomDraft){
@@ -1085,7 +1184,8 @@ function renderDrawPreview(){
     const k = 1 / view.s, fs = 12 * k;
     const label = roomDraft ? tr('房间', 'Room') : '';
     g.innerHTML = `<rect x="${x0}" y="${y0}" width="${w0}" height="${h0}" fill="rgba(181,101,58,.12)" stroke="#b5653a" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>
-      <text x="${x0 + w0/2}" y="${y0 + h0/2}" font-size="${fs}" text-anchor="middle" fill="#b5653a" font-weight="600" stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${label ? label + ' ' : ''}${Math.round(w0)} × ${Math.round(h0)}</text>`;
+      <text x="${x0 + w0/2}" y="${y0 + h0/2}" font-size="${fs}" text-anchor="middle" fill="#b5653a" font-weight="600" stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${label ? label + ' ' : ''}${Math.round(w0)} × ${Math.round(h0)}</text>` +
+      (window.desktop && w0 && h0 ? wallDistancesSVG(outlineWallDistances([x0+w0/2,y0+h0/2],R(x0,y0,x0+w0,y0+h0),wallDistanceOutlines()),k) : '');
     return;
   }
   if (!wallDraft){ g.innerHTML = ''; return; }
@@ -1099,7 +1199,8 @@ function renderDrawPreview(){
   const mid = [(start.x+end.x)/2, (start.y+end.y)/2];
   g.innerHTML = `<polygon points="${ptsAttr(poly)}" fill="rgba(181,101,58,.25)" stroke="#b5653a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
     <text x="${mid[0]}" y="${mid[1] - 6*k}" font-size="${fs}" text-anchor="middle" fill="#b5653a" font-weight="600"
-      stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${Math.round(len)} mm</text>`;
+      stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${Math.round(len)} mm</text>` +
+    (window.desktop ? wallDistancesSVG(outlineWallDistances(mid,poly,wallDistanceOutlines()),k) : '');
 }
 
 function clearDrawPreview(){ if (drawLayer) drawLayer.innerHTML = ''; }
@@ -1110,8 +1211,7 @@ function applyShellInPlace(){
 }
 
 function regenerateRooms(sh){
-  const res = generateRooms(sh, sh.rooms, state.rooms);
-  sh.rooms = res.rooms;
+  const res = rebuildRoomOutlines(sh,state.rooms);
   sh.bounds = roomBounds(sh);
   Object.keys(state.rooms).forEach(k => delete state.rooms[k]);
   Object.assign(state.rooms, res.states);
@@ -1626,8 +1726,8 @@ svg.addEventListener('pointerdown', e => {
   } else if (ui.tool === 'select' && t.closest('[data-fid]')){
     const f = getF(t.closest('[data-fid]').dataset.fid);
     if (ui.sel?.id !== f.id) select({kind:'furn', id:f.id});
-    if (window.desktop && f.placement?.kind === 'wall') return;
-    const targetMode = window.desktop && (usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null);
+    const targetMode = window.desktop && (f.placement?.kind === 'wall' ? 'wall' :
+      usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null);
     drag = {kind:'move', id:f.id, sx:e.clientX, sy:e.clientY, ox:p.x-f.cx, oy:p.y-f.cy, before:snap(), initial:{...f}, moved:false, targetMode};
   } else {
     const room = t.closest('[data-room]');
@@ -1732,13 +1832,9 @@ svg.addEventListener('pointermove', e => {
   if (!drag.moved && !far) return;             // 轻点家具不应让它抖动一下
   drag.moved = true;
   if (drag.kind === 'move'){
-    if (window.desktop && !drag.targetMode && !drag.wallOutlines){
-      drag.wallOutlines = isLegacyShell()
-        ? [...snapRects(), ...DOORS.map(o => o.rect), ...SLIDES.map(o => o.rect)].map(r => R(...r))
-        : shellNow().walls.map(wallOutline);
-    }
+    if (window.desktop && !drag.wallOutlines) drag.wallOutlines = wallDistanceOutlines();
     if (drag.targetMode){
-      const result = insideDropStage(e.clientX,e.clientY) ? targetOnPlan(f,p) : {furniture:null,error:'target'};
+      const result = insideDropStage(e.clientX,e.clientY) ? furnitureDragTarget(f,p,drag) : {furniture:null,error:'target'};
       drag.candidate = result.furniture;
       drag.error = result.error;
       planPlacementPreview = drag.candidate;
@@ -1855,7 +1951,7 @@ function onPointerEnd(e){
   }
   if (drag?.moved && drag.targetMode && e.type !== 'pointercancel'){
     const f = getF(drag.id);
-    const result = f && insideDropStage(e.clientX,e.clientY) ? targetOnPlan(f,toMM(e)) : {furniture:null,error:'target'};
+    const result = f && insideDropStage(e.clientX,e.clientY) ? furnitureDragTarget(f,toMM(e),drag) : {furniture:null,error:'target'};
     drag.candidate = result.furniture; drag.error = result.error;
   }
   endDrag(e.type === 'pointercancel');

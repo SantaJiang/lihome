@@ -2,6 +2,8 @@
 import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
 import { buildCatalogModel } from './catalog-models'
 import { occlusionSamples, WallOcclusion } from './wall-occlusion'
+import { DragWallGuides } from './drag-wall-guides'
+import { placedWallDistances } from '../core/wall-distances'
 import { $ } from '../plan/dom'
 import { ROOMS, WALLS, WALL_IDS, WINS, DOORS, SLIDES, LEVEL_REVISION, DEMO_WALL_RECTS } from '../core/data'
 import { WORLD_ORIGIN } from '../core/env'
@@ -10,12 +12,12 @@ import { walkStart } from '../core/walk-start'
 import { effectiveFloorHoles } from '../core/levels'
 import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
-import { canUseSurface, ceilingFits, ceilingItemHeight, defaultTableHeight, footprint, placementContext, resolvedPlacement, surfacePlacement, tableHeight, topHeight, usesCeiling, wallItemHeight, wallPlacement } from '../core/placement'
+import { canUseSurface, ceilingFits, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, resolvedPlacement, surfacePlacement, topHeight, usesCeiling, wallItemHeight, wallPlacement } from '../core/placement'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
 import { esc } from '../core/html'
-import { renderAll, download, placementTool, placingLibraryAsset, pickPlacementTarget, reportPlacementFailure, cancelPlacementTarget } from '../plan/app'
+import { renderAll, download, placementTool, placingLibraryAsset, pickPlacementTarget, reportPlacementFailure, cancelPlacementTarget, selectedArchitectureGuides, wallDistanceOutlines } from '../plan/app'
 
 /* ============================================================
  *  3D 场景（three.js）—— 与 2D 共用 state / ui，切换时带过渡动画：
@@ -43,6 +45,8 @@ const opt = {cut:FULL_CUT, furn:true, labels:true, night:false, hour:10, mode:'o
 let inited = false, active = false, raf = 0, anim = null, fly = null;
 let renderer, labelRenderer, scene, camera, orbit, walkCtl, hemi, sun, ground, glassMat, wallMat, capMat, frameMat;
 let archFloor, archUp, furnG, labelG, lampG, colliders = [], selKey = null, selHelper = null;
+let dragWallGuides;
+let furnitureGuidesActive = false, architectureGuideKey = '', guideRevision = 0;
 const auxG = new THREE.Group();
 const wallOcclusion = new WallOcclusion();
 let wallOcclusionDirty = true;
@@ -96,6 +100,7 @@ function init(){
   archFloor = new THREE.Group(); archUp = new THREE.Group(); furnG = new THREE.Group(); labelG = new THREE.Group(); lampG = new THREE.Group();
   auxG.visible = false;
   scene.add(archFloor, archUp, furnG, labelG, lampG, auxG);
+  if (window.desktop){ dragWallGuides = new DragWallGuides(); scene.add(dragWallGuides.group); }
 
   const cv = renderer.domElement; let downAt = null, look = null;
   cv.addEventListener('pointerdown', e => {
@@ -122,6 +127,7 @@ function init(){
     fdrag = {
       id:f.id, pid:e.pointerId, sx:e.clientX, sy:e.clientY, ox:g ? g.x - f.cx : 0, oy:g ? g.y - f.cy : 0,
       before:snap(), initial:{...f}, moved:false, targetMode, candidate:null, error:null,
+      wallOutlines:window.desktop ? wallDistanceOutlines() : null,
       grabHeight:h.point ? h.point.y * 1000 - activeElevM * 1000 - (f.placement?.bottom ?? 0) : 0
     };
     orbit.enabled = false; fly = null; cv.setPointerCapture(e.pointerId);
@@ -130,6 +136,7 @@ function init(){
     const f = getF(fdrag.id);
     if (!f) return;
     fdrag.moved = true; cv.style.cursor = 'grabbing';
+    furnitureGuidesActive = true;
     const g = groundAt(e.clientX, e.clientY);
     if (fdrag.targetMode){
       const hit = placementAt(f,e.clientX,e.clientY,fdrag.targetMode,fdrag.grabHeight,
@@ -137,15 +144,19 @@ function init(){
       fdrag.candidate = hit.furniture;
       fdrag.error = hit.error;
       showPlacementPreview(fdrag.candidate);
-      if (fdrag.candidate || f.type !== 'dryer' || f.placement?.kind === 'surface') return;
+      if (fdrag.candidate || f.type !== 'dryer' || f.placement?.kind === 'surface'){
+        showDragWallDistances(fdrag.candidate);
+        return;
+      }
     }
-    if (!g) return;
+    if (!g){ dragWallGuides?.clear(); return; }
     [f.cx, f.cy] = snapMove(f, g.x - fdrag.ox, g.y - fdrag.oy);
     if (!window.desktop){
       furnG.children.find(o => o.userData.fid === f.id)?.position.set(wx(f.cx), 0, wz(f.cy));
       return;
     }
     const ctx = currentPlacements();
+    showDragWallDistances(f,ctx);
     for (const node of furnG.children){
       const item = ctx.furniture.get(node.userData.fid);
       if (item){
@@ -154,6 +165,11 @@ function init(){
         node.rotation.y = -pose.rot * Math.PI/180;
       }
     }
+  }
+  function showDragWallDistances(f,ctx = currentPlacements()){
+    if (!f || !fdrag.wallOutlines){ dragWallGuides?.clear(); return; }
+    const pose = resolvedPlacement(f,ctx);
+    dragWallGuides.show(placedWallDistances(f,fdrag.wallOutlines,ctx),activeElevM + M(pose.base) + .045,OX,OY);
   }
   cv.addEventListener('pointermove', e => {
     if (!fdrag || e.pointerId !== fdrag.pid || (!fdrag.moved && Math.hypot(e.clientX-fdrag.sx,e.clientY-fdrag.sy) < TAP)) return;
@@ -165,6 +181,8 @@ function init(){
     if (fdrag.moved && !cancel && fdrag.targetMode) updateFurnitureDrag(e);
     const d = fdrag, f = getF(d.id);
     fdrag = null; orbit.enabled = true; cv.style.cursor = '';
+    dragWallGuides?.clear();
+    furnitureGuidesActive = false; architectureGuideKey = '';
     showPlacementPreview(null);
     if (!f || !d.moved) return;
     if (!window.desktop){ commit(d.before); renderAll(); return; }
@@ -199,6 +217,7 @@ function init(){
     const h = pick(e);
     if (h?.door) h.door.open = !h.door.open;
     else if (h?.fid) window.select({kind:'furn', id:h.fid});
+    else if (h?.structure) window.select(h.structure);
     else if (h?.room) window.select({kind:'room', id:h.room});
     else window.select(null);
   });
@@ -368,6 +387,11 @@ function tableLamp(g, x, y, z, s = 1){
 const plate = (g, r, x, y, z) => g.add(lathe([[0, 0], [r*.6, 0], [r*.72, .008], [r, .02]], ceramic({side:THREE.DoubleSide}), x, y, z, 32));
 
 /* ======================= 家具模型（局部坐标：背面朝 -z） ======================= */
+function scaleAroundY(g, ratio, anchorY){
+  for (const piece of g.children) piece.position.y -= anchorY;
+  g.scale.y *= ratio;
+  for (const piece of g.children) piece.position.y += anchorY / ratio;
+}
 function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   const desktop = !!window.desktop;
   const g = new THREE.Group(), w = M(f.w), d = M(f.d), c = f.color || '#ddd', bz = -d/2, R = rng(Math.round(f.w*7 + f.d*13 + f.cx + f.cy));
@@ -1092,6 +1116,34 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
       for (let i = 0; i < 3; i++) g.add(cyl(.035, .035, .16, mat(['#e9e5de','#c9ced3','#dfeaee'][i]), -w/2 + .12 + i*w*.28, y + .03, 0, 16));
       break;
     }
+    case 'wallfaucet': {
+      const cm = chrome();
+      g.add(box(.07, .14, .014, cm, 0, .02, bz));
+      g.add(tube([[0, .1, bz + .008], [0, .13, bz + .05], [0, .13, d/2 - .035], [0, .07, d/2 - .012]], .011, cm));
+      g.add(rod([0, .14, bz + .03], [.05, .18, bz + .02], .006, cm));
+      break;
+    }
+    case 'showerhead': {
+      const cm = chrome();
+      g.add(box(.05, .05, .016, cm, 0, .06, bz));
+      g.add(tube([[0, .09, bz], [0, .16, bz + .08], [0, .12, d/2 - .07], [0, .03, d/2 - .02]], .012, cm));
+      g.add(cyl(.1, .1, .016, cm, 0, .012, d/2 - .045, 28));
+      break;
+    }
+    case 'bibcock': {
+      const cm = chrome();
+      g.add(box(.038, .06, .012, cm, 0, .03, bz));
+      g.add(tube([[0, .06, bz + .006], [0, .1, d * .2], [0, .05, d/2 - .012]], .008, cm));
+      g.add(cyl(.014, .014, .04, cm, 0, .1, d * .12, 12));
+      break;
+    }
+    case 'showermixer': {
+      const cm = chrome();
+      g.add(box(w * .78, .22, .016, cm, 0, .01, bz));
+      g.add(cyl(.028, .028, .022, cm, -w * .2, .08, bz + .016, 16), cyl(.028, .028, .022, cm, w * .2, .08, bz + .016, 16));
+      g.add(tube([[0, .07, bz + .01], [0, .05, d/2 - .01]], .009, cm));
+      break;
+    }
     case 'microwave': {
       g.add(rbox(w, .3, d, mat('#c9ced3', {metalness:.35, roughness:.35}), 0, 0, 0, .02));
       g.add(box(w*.6, .2, .02, mat('#2c3033'), -w*.12, .06, d/2 - .005), box(w*.3, .2, .02, mat('#1a1c1e'), w*.28, .06, d/2 - .005));
@@ -1207,7 +1259,7 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   // Align them to their contact plane before applying the project's elevation.
   if (desktop && pose && ['surface','wall','ceiling'].includes(pose.kind)){
     const bounds = new THREE.Box3().setFromObject(g);
-    const dy = pose?.kind === 'ceiling' ? M(ceilingItemHeight(f.type)) - bounds.max.y : -bounds.min.y;
+    const dy = pose?.kind === 'ceiling' ? M(ceilingItemHeight(f)) - bounds.max.y : -bounds.min.y;
     const dz = pose?.kind === 'wall' ? -d/2 - bounds.min.z : 0;
     for (const piece of g.children){
       piece.position.y += dy;
@@ -1215,8 +1267,15 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
     }
   }
   if (desktop && f.height !== undefined){
-    const requestedHeight = tableHeight(f), originalHeight = defaultTableHeight(f.type);
-    if (requestedHeight !== undefined && originalHeight !== undefined) g.scale.y = requestedHeight / originalHeight;
+    const nominal = defaultFurnitureHeight(f, ceiling * 1000), requested = furnitureHeight(f, ceiling * 1000);
+    const ratio = nominal > 0 ? requested / nominal : 1;
+    if (Math.abs(ratio - 1) >= 1e-4){
+      const box = new THREE.Box3().setFromObject(g);
+      if (!box.isEmpty()){
+        const hug = pose?.kind === 'ceiling' || (box.max.y > ceiling - .08 && box.min.y > Math.min(1.2, ceiling * .45));
+        scaleAroundY(g, ratio, hug ? box.max.y : box.min.y);
+      }
+    }
   }
   if (f.mirrored) g.scale.x = -1;
   g.position.set(wx(f.cx), M(pose?.base ?? 0), wz(f.cy));
@@ -1268,7 +1327,7 @@ function solidIntervals(w, ops){
 
 function extrudeWallInterval(w, t0, t1, y0, y1, material, target = archUp){
   if (t1 - t0 < 1e-5 || y1 - y0 <= .002) return;
-  extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target, w.id);
+  return extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target,w.id);
 }
 
 function extrudeWallOutline(poly, y0, y1, material, target, wallId, joiningWalls){
@@ -1285,6 +1344,7 @@ function extrudeWallOutline(poly, y0, y1, material, target, wallId, joiningWalls
     m.userData.occlusionJoin = true;
   }
   target.add(m);
+  return m;
 }
 
 function addFloorHoles(shape, roomPoly, holes, flip = false){
@@ -1315,14 +1375,16 @@ function buildCustomStructure(shell, target = archUp, withColliders = true, cut 
       const sill = Math.min((o.sill ?? 0) / 1000, head);
       if (top > head + .002) extrudeWallInterval(w, g.t0, g.t1, head, top, wallMats, target);
       const thin = { ...w, thickness: 24 };
+      let panel;
       if (o.kind === 'window'){
         if (sill > .002) extrudeWallInterval(w, g.t0, g.t1, 0, sill, wallMats, target);
-        extrudeWallInterval(thin, g.t0, g.t1, sill, head, glassMat, target);
+        panel = extrudeWallInterval(thin,g.t0,g.t1,sill,head,glassMat,target);
       } else if (o.kind === 'slide'){
-        extrudeWallInterval(thin, g.t0, g.t1, 0, head, glassMat, target);
+        panel = extrudeWallInterval(thin,g.t0,g.t1,0,head,glassMat,target);
       } else if (o.kind === 'door' && o.leaf !== false){
-        extrudeWallInterval(thin, g.t0, g.t1, 0, head, doorMat, target);
+        panel = extrudeWallInterval(thin,g.t0,g.t1,0,head,doorMat,target);
       }
+      if (panel) panel.userData.openingId = o.id;
     }
     if (withColliders){
       const pad = Math.max(.12, M(w.thickness) / 2);
@@ -1591,6 +1653,7 @@ function sync(force){
   if (!inited || (!active && !force)) return;
   const a = JSON.stringify([state.rooms, state.demolished, opt.cut, LEVEL_REVISION]), f = JSON.stringify([state.furniture, storeyMetres(), window.desktop ? LEVEL_REVISION : null]), l = JSON.stringify([state.rooms, opt.cut, LEVEL_REVISION]);
   const archChanged = force || a !== sigArch;
+  if (archChanged || f !== sigFurn) guideRevision++;
   if (archChanged){ sigArch = a; buildArch(); }
   if (force || f !== sigFurn){ sigFurn = f; buildFurn(); }
   if (force || l !== sigLabels){ sigLabels = l; buildLabels(); }
@@ -1717,6 +1780,8 @@ async function enter(){
 }
 async function exit(){
   wallOcclusion.restore();
+  dragWallGuides?.clear();
+  architectureGuideKey = '';
   if (opt.mode === 'walk'){ walkCtl.unlock(); stopTouchWalk(); $('#hint3d').textContent = HINT_ORBIT; $('#walkOverlay').style.display = 'none'; $('#cross').style.display = 'none';
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir); orbit.target.copy(camera.position).addScaledVector(dir, 3).setY(0); opt.mode = 'orbit'; syncModeBtns(); }
   fly = null; orbit.enabled = false; showLabels(false); stage.classList.add('animating');
@@ -1741,16 +1806,24 @@ function pick(e){
   else { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left)/r.width*2 - 1, -(e.clientY - r.top)/r.height*2 + 1); }
   ray.setFromCamera(ptr, camera);
   const hits = ray.intersectObjects([...(opt.furn ? [furnG] : []), archUp, archFloor], true);
+  const shell = getLevel().shell;
+  const editable = window.desktop && opt.mode === 'orbit' && (shell.edited || shell.template === 'custom');
+  let behind;
   for (const h of hits){
     let o = h.object;
-    if (o.material === glassMat || (window.desktop && (!visibleToPlacement(o) || wallOcclusion.isFaded(o)))) continue;
+    if (window.desktop && !visibleToPlacement(o)) continue;
+    const structure = editable && (o.userData.openingId ? {kind:'opening',id:o.userData.openingId}
+      : o.userData.mountWall ? {kind:'wall',id:o.userData.mountWall} : null);
+    if (window.desktop && wallOcclusion.isFaded(o)){ behind ||= structure; continue; }
+    if (structure) return {structure};
+    if (o.material === glassMat) continue;
     if (o.userData.door) return {door:o.userData.door, dist:h.distance};
-    if (o.userData.room) return {room:o.userData.room};
+    if (o.userData.room) return behind ? {structure:behind} : {room:o.userData.room};
     while (o && !o.userData.fid && o !== scene) o = o.parent;
     if (o?.userData.fid) return {fid:o.userData.fid, point:h.point};
     return null;                                     // 被墙体挡住
   }
-  return null;
+  return behind ? {structure:behind} : null;
 }
 function placementRay(x,y){
   const r = renderer.domElement.getBoundingClientRect();
@@ -1868,6 +1941,18 @@ function updateSel(){
     if (g){ selHelper = new THREE.BoxHelper(g, 0xb5653a); scene.add(selHelper); }
   }
   if (selHelper){ selHelper.visible = furnGrow >= 1; if (selHelper.visible) selHelper.update(); }
+}
+
+function updateArchitectureGuides(){
+  if (!dragWallGuides || furnitureGuidesActive) return;
+  const selected = opt.mode === 'orbit' && !anim && !stage.classList.contains('animating') &&
+    !placementTool() && !placingLibraryAsset() ? ui.sel : null;
+  const key = selected ? `${selected.kind}:${selected.id}:${guideRevision}:${activeElevM}` : '';
+  if (key === architectureGuideKey) return;
+  architectureGuideKey = key;
+  const guide = selected && selectedArchitectureGuides();
+  if (guide) dragWallGuides.show(guide.distances,activeElevM+M(guide.base)+.045,OX,OY);
+  else dragWallGuides.clear();
 }
 
 /* ======================= 漫游 ======================= */
@@ -2038,6 +2123,7 @@ function loop(){
   doors.forEach(d => { const tg = d.open ? d.a1 : d.a0; d.cur += (tg - d.cur) * Math.min(1, dt*6); d.pivot.rotation.y = d.cur; });
   updateWallOcclusion(dt,now);
   updateSel();
+  updateArchitectureGuides();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
 }
@@ -2045,7 +2131,7 @@ function loop(){
 function shot(){
   const name = tr('户型装修方案', 'floor-plan-design') + '-3D.png';
   const markers = window.desktop ? furnG.children.filter(o => o.visible && o.userData.pending) : [];
-  const overlays = [placementPreview,selHelper].filter(o => window.desktop && o?.visible);
+  const overlays = [placementPreview,selHelper,dragWallGuides?.group].filter(o => window.desktop && o?.visible);
   const hidden = [...markers,...overlays];
   hidden.forEach(o => o.visible = false);
   if (hidden.length) renderer.render(scene,camera);

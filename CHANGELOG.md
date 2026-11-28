@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.11 — 2026-11-28
+
+- Set the height of any furniture item. Worktops use that height as the surface other items sit on.
+- Keep the surrounding wall-distance guides visible after a furniture item is selected, in both the plan and the 3D view.
+- Add wall-mounted plumbing fixtures: a basin faucet, a shower head, a bibcock and a shower mixer. Mount them on a straight wall.
+- Add a floor-standing bedside cabinet.
+- Repair saved room outlines that left a gap beyond a thick partition.
+
 ## 1.0.10 — 2026-11-28
 
 - Fade walls that block interior views while orbiting in 3D. Multiple blocking walls fade together and recover as the camera moves.

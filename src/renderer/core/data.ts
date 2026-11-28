@@ -190,7 +190,7 @@ export const LIB: LibCategory[] = [
     ['desk','长书桌',1600,700,'#d8c2a2'],['officechair','办公椅',620,620,'#4a4f55'],['bookshelf','大书架',1600,350,'#e2cfb4'],
     ['piano','立式钢琴',1500,600,'#1f1d1b'],['treadmill','跑步机',800,1800,'#3a3a3c'],['armchair','阅读椅',750,800,'#c9a98a']]},
 ];
-/* Desktop-only additions: 48 furniture items + a staircase for multi-floor.
+/* Desktop-only additions: 52 furniture items + a staircase for multi-floor.
  * Web/Parity keeps using LIB (60) so the untouched reference stays exact. */
 export const DESKTOP_LIB: LibCategory[] = [
   {cat:'卧室', items:[
@@ -208,7 +208,9 @@ export const DESKTOP_LIB: LibCategory[] = [
   {cat:'卫浴', items:[
     ['mirrorcab','镜柜',800,150,'#eef1f3'],['towelrack','毛巾架',600,120,'#dfe4e8'],['showerbench','浴室凳',500,350,'#e7dccd'],
     ['squattoilet','蹲便器',600,500,'#ffffff'],['urinal','小便器',350,400,'#fbfbf9'],['mopsink','拖把池',500,450,'#e1e6ea'],
-    ['bathheater','浴霸',300,300,'#f6f7f8'],['bathshelf','浴室置物架',400,150,'#eef1f3']]},
+    ['bathheater','浴霸',300,300,'#f6f7f8'],['bathshelf','浴室置物架',400,150,'#eef1f3'],
+    ['wallfaucet','墙式水龙头',160,220,'#e4e7ea'],['showerhead','壁挂花洒',240,420,'#e4e7ea'],
+    ['bibcock','壁挂水嘴',80,150,'#e4e7ea'],['showermixer','淋浴混水阀',180,90,'#d5d8dc']]},
   {cat:'家电', items:[
     ['microwave','微波炉',500,400,'#c9ced3'],['oven','嵌入式烤箱',600,600,'#2f2f2f'],['hood','抽油烟机',900,500,'#cfd2d4'],
     ['ricecooker','电饭煲',350,300,'#f4f4f2'],['waterdispenser','饮水机',350,350,'#e6ebee'],['dehumidifier','除湿机',350,300,'#f4f4f2'],

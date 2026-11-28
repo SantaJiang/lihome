@@ -31,7 +31,7 @@ const groups: FurnitureGroup[] = [
     'shoecab', 'flipshoe', 'shoerack', 'entrylocker', 'entryhooks', 'umbrellaorganizer'
   ] },
   { id: 'shelving', zh: '储物柜与置物架', en: 'Storage Cabinets & Shelving', types: [
-    'cabinet', 'nightstand', 'tvstand', 'chest', 'floatingcab', 'filecab', 'rolltopcab', 'deskpedestal',
+    'cabinet', 'nightstand', 'floornightstand', 'tvstand', 'chest', 'floatingcab', 'filecab', 'rolltopcab', 'deskpedestal',
     'bookshelf', 'laddershelf', 'magazinerack', 'locker', 'glassdisplay', 'broomcloset', 'workshopcab',
     'gardenlocker', 'recordcab', 'safe', 'cubeorganizer', 'stepshelf', 'cornershelf', 'garagerack',
     'wallrails', 'pegboard', 'floatingshelf', 'wirebasketunit', 'toybinrack', 'utilitytrolley',
@@ -48,7 +48,8 @@ const groups: FurnitureGroup[] = [
   ] },
   { id: 'bathroom', zh: '卫浴洁具与配件', en: 'Bathroom Fixtures & Accessories', types: [
     'toilet', 'squattoilet', 'urinal', 'vanity', 'pedestalsink', 'shower', 'walkinshower',
-    'bathtub', 'cornerbath', 'mirrorcab', 'linentower', 'towelrack', 'showerbench', 'bathshelf', 'mopsink'
+    'bathtub', 'cornerbath', 'mirrorcab', 'linentower', 'towelrack', 'showerbench', 'bathshelf', 'mopsink',
+    'wallfaucet', 'showerhead', 'bibcock', 'showermixer'
   ] },
   { id: 'appliances', zh: '家电', en: 'Appliances', types: applianceCards },
   { id: 'decor', zh: '灯具与装饰', en: 'Lighting & Decor', types: [
@@ -91,6 +92,11 @@ export const FURNITURE_SEARCH_ALIASES: Partial<Record<string, string>> = {
   sidecabinetdesk: '带侧边柜书桌 写字台 办公桌 开放格',
   headlessbed: '无床头板 不带床头 平台床 platform bed',
   headboard: '单独床头 床靠背',
+  floornightstand: '窗头柜 窗边矮柜 独立床头柜 双抽床头柜 nightstand',
   ksink: '洗菜盆 kitchen sink',
+  wallfaucet: '水龙头 面盆龙头 入墙龙头 wall faucet',
+  showerhead: '花洒 淋浴头 shower head',
+  bibcock: '水嘴 洗衣机龙头 拖把池龙头 bibcock',
+  showermixer: '混水阀 淋浴阀 shower mixer',
   hood: '油烟机'
 }

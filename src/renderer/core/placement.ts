@@ -1,4 +1,4 @@
-import type { Furniture, FurniturePlacement, Level, Point, ProjectDoc, Rect, WallSeg } from '../../shared/project'
+import { DEFAULT_STOREY_HEIGHT, type Furniture, type FurniturePlacement, type Level, type Point, type ProjectDoc, type Rect, type WallSeg } from '../../shared/project'
 import { arcInfo, normalAt, openingRange, pointAt, pointInPolygon, projectToWall, tangentAt, wallLength } from './wall-geometry'
 import { modelHeights } from './catalog'
 import { DEMO_WALL_RECTS } from './data'
@@ -14,17 +14,19 @@ const kitchenHosts = new Set(['counter', 'island', 'cabinet', 'drawerbase', 'car
 
 const wallHeights: Record<string, number> = {
   wallcab: 700, hood: 650, mirrorcab: 700, towelrack: 450,
-  acwall: 320, bathshelf: 30, potrack: 310
+  acwall: 320, bathshelf: 30, potrack: 310,
+  wallfaucet: 180, showerhead: 200, bibcock: 140, showermixer: 240
 }
 const wallTypes = new Set([
   'tv', 'wallcab', 'hood', 'sidehood', 'mirrorcab', 'towelrack', 'washerwall',
   'waterheater', 'waterheatergas', 'acwall', 'bathshelf', 'potrack', 'floatingcab',
-  'floatingshelf', 'wallrails', 'pegboard', 'entryhooks', 'breakfastbar'
+  'floatingshelf', 'wallrails', 'pegboard', 'entryhooks', 'breakfastbar',
+  'wallfaucet', 'showerhead', 'bibcock', 'showermixer'
 ])
 const ceilingTypes = new Set(['ceilingpendant', 'projector', 'bathheater', 'accassette', 'islandhood'])
 
 const topHeights: Record<string, number> = {
-  tvstand: 500, nightstand: 500, desk: 745, cabinet: 850, coffeetable: 400,
+  tvstand: 500, nightstand: 500, floornightstand: modelHeights.get('floornightstand')! * 1000, desk: 745, cabinet: 850, coffeetable: 400,
   sidetable: 545, table: 750, roundtable: 750, counter: 860, island: 890,
   cart: 820, chest: 1200, standingdesk: 1120, cornerdesk: 750, sidecabinetdesk: modelHeights.get('sidecabinetdesk')! * 1000, drawerbase: 900,
   floatingcab: 460, floatingshelf: 50, wallcab: 700, washer: 850,
@@ -37,6 +39,27 @@ const tableTypes = new Set([
 ])
 const standardTableHeights: Record<string, number> = { dresser: 750, changingtable: 980 }
 
+/** Unscaled desktop-model height in mm. Procedural meshes use these instead of the catalog. */
+const legacyHeights: Record<string, number> = {
+  bed: 1080, headlessbed: 520, sofa: 850, armchair: 850, cornersofa: 820,
+  nightstand: 500, wardrobe: 2200, cabinet: 850, shoecab: 1025, chair: 860, bookshelf: 1800,
+  baycushion: 700, tvstand: 500, rug: 14, counter: 860, stove: 40, ksink: 320, fridge: 1800,
+  toilet: 790, vanity: 1960, shower: 2030, bathtub: 560, washer: 850, dryer: 850, crib: 1000,
+  beanbag: 720, floorlamp: 1580, island: 890, barstool: 780, aircon: 1800, acwall: 320,
+  dishwasher: 840, ovencol: 2100, purifier: 720, officechair: 1320, piano: 1280, treadmill: 1300,
+  bunkbed: 1800, sofabed: 780, tatami: 440, bedbench: 500, chest: 1200, mirror: 1660,
+  clothesrack: 1550, chaise: 650, screen: 1750, fireplace: 1060, pouf: 420, laddershelf: 1780,
+  aquarium: 1240, grandfatherclock: 2000, magazinerack: 900, winecab: 1800, wallcab: 700,
+  coffeemachine: 400, banquette: 970, cart: 820, highchair: 710, kitchenshelf: 1550, potrack: 310,
+  mirrorcab: 700, towelrack: 450, showerbench: 460, squattoilet: 250, urinal: 550, mopsink: 850,
+  bathheater: 150, bathshelf: 190, wallfaucet: 180, showerhead: 200, bibcock: 140, showermixer: 240,
+  microwave: 300, oven: 600, hood: 650, ricecooker: 280,
+  waterdispenser: 1160, dehumidifier: 660, fan: 1200, robotvacuum: 100, filecab: 1750, printer: 340,
+  gamingchair: 1350, easel: 1600, dumbbellrack: 800, pooltable: 840, digitalpiano: 740
+}
+/** Catalog pieces whose mesh grows and shrinks with the storey, from a 2800 mm baseline. */
+const storeyFitted = new Set(['switchbackstairs', 'spiralstairs', 'roundcolumn', 'slatpartition'])
+
 export const canUseSurface = (type: string) => surfaceAccessories.has(type) || countertopAppliances.has(type) || type === 'dryer'
 export const canUseWall = (type: string) => wallTypes.has(type)
 export const usesCeiling = (type: string) => ceilingTypes.has(type)
@@ -47,29 +70,74 @@ export function defaultTableHeight(type: string): number | undefined {
   return topHeights[type] ?? standardTableHeights[type] ?? (modelHeights.get(type)! * (type === 'nesttables' ? 990 : 1000))
 }
 
-export function tableHeight(f: Furniture): number | undefined {
-  const fallback = defaultTableHeight(f.type)
-  if (fallback === undefined) return undefined
+export const usesWorktopHeight = (type: string) => tableTypes.has(type) || Object.hasOwn(topHeights, type)
+
+function variableHeight(f: Furniture): number | undefined {
+  if (f.type === 'tv'){
+    const screen = f.w * .5625
+    return f.placement?.kind === 'wall' ? screen : screen + 70
+  }
+  if (f.type === 'waterheater') return 650 + Math.min(f.d / 2, 230)
+  if (f.type === 'plant') return 900 + Math.min(f.w, f.d) * .8
+  if (f.type === 'tablelamp') return 440 * Math.min(f.w, f.d) / 260
+  if (f.type === 'yogamat') return Math.max(20, f.w * .06 + 6)
+  return undefined
+}
+
+/** Height of the unscaled model. Worktops report the surface; other items report the body. */
+export function defaultFurnitureHeight(f: Furniture, storeyHeight = DEFAULT_STOREY_HEIGHT): number {
+  if (tableTypes.has(f.type)) return defaultTableHeight(f.type)!
+  const variable = variableHeight(f)
+  if (variable !== undefined) return variable
+  if (f.type === 'column' || f.type === 'stairs') return storeyHeight
+  const legacy = legacyHeights[f.type]
+  if (legacy !== undefined) return legacy
+  const catalog = modelHeights.get(f.type)
+  if (catalog !== undefined){
+    const mm = Math.round(catalog * 1000)
+    return storeyFitted.has(f.type) ? mm + storeyHeight - 2800 : mm
+  }
+  return 800
+}
+
+function editedHeight(f: Furniture): number | undefined {
   const { height } = f
-  return height !== undefined && Number.isFinite(height) && height >= 50 ? height : fallback
+  const min = usesWorktopHeight(f.type) ? 50 : 10
+  return height !== undefined && Number.isFinite(height) && height >= min ? height : undefined
+}
+
+export function furnitureHeight(f: Furniture, storeyHeight = DEFAULT_STOREY_HEIGHT): number {
+  return editedHeight(f) ?? defaultFurnitureHeight(f, storeyHeight)
+}
+
+export function tableHeight(f: Furniture): number | undefined {
+  if (!tableTypes.has(f.type)) return undefined
+  return furnitureHeight(f)
 }
 
 export function topHeight(f: Furniture): number | undefined {
   if (!Object.hasOwn(topHeights, f.type)) return undefined
-  return tableHeight(f) ?? topHeights[f.type]
+  return furnitureHeight(f)
 }
 
 export function wallItemHeight(f: Furniture): number {
+  const custom = editedHeight(f)
+  if (custom !== undefined) return custom
   if (f.type === 'tv') return f.w * .5625
   if (f.type === 'waterheater') return 650 + Math.min(f.d/2,230)
   return Object.hasOwn(wallHeights,f.type) ? wallHeights[f.type] : (modelHeights.get(f.type) ?? .6) * 1000
 }
 
-export function ceilingItemHeight(type: string): number {
+export function ceilingItemHeight(item: Furniture | string): number {
+  if (typeof item !== 'string'){
+    const custom = editedHeight(item)
+    if (custom !== undefined) return custom
+  }
+  const type = typeof item === 'string' ? item : item.type
   return type === 'bathheater' ? 150 : (modelHeights.get(type) ?? .24) * 1000
 }
 
-export function footprint(f: Furniture, kind = f.placement?.kind): Point {
+export function footprint(f: Furniture, kind: 'floor' | FurniturePlacement['kind'] | undefined = f.placement?.kind): Point {
   if (f.type === 'tv' && kind === 'surface') return [f.w, Math.max(f.d, 260)]
   return [f.w, f.d]
 }
@@ -181,7 +249,7 @@ function overlapsHole(pts: Point[], [x0,y0,x1,y1]: Rect): boolean {
 
 export function ceilingFits(f: Furniture, ctx: PlacementContext): boolean {
   const pts = corners(f.cx,f.cy,f.w,f.d,f.rot)
-  return ctx.ceiling >= ceilingItemHeight(f.type) && ctx.rooms.some(r => r.counted !== false &&
+  return ctx.ceiling >= ceilingItemHeight(f) && ctx.rooms.some(r => r.counted !== false &&
     [[f.cx,f.cy] as Point,...pts].every(pt => pointInPolygon(pt,r.poly))) && !ctx.ceilingHoles.some(h => overlapsHole(pts,h))
 }
 
@@ -189,12 +257,12 @@ export function resolvedPlacement(f: Furniture, ctx: PlacementContext, ancestors
   const fallback: Pose = { cx:f.cx, cy:f.cy, rot:f.rot, base:0, kind:requiresPlacement(f.type) ? 'pending' : 'floor' }
   const p = f.placement
   if (!p) return usesCeiling(f.type) && ceilingFits(f,ctx)
-    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f.type), kind:'ceiling' } : fallback
+    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : fallback
   const pending: Pose = { ...fallback, kind:'pending' }
   if (!requiresPlacement(f.type) && f.type !== 'dryer') return fallback
   if (p.kind === 'wall') return resolveWall(f,p,ctx) ?? pending
   if (p.kind === 'ceiling') return usesCeiling(f.type) && ceilingFits(f,ctx)
-    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f.type), kind:'ceiling' } : pending
+    ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : pending
   if (p.kind !== 'surface' || ancestors.has(f.id)) return pending
   const host = ctx.furniture.get(p.hostId)
   if (!host || !compatible(f,host) || ![p.x,p.y,p.rot].every(Number.isFinite)) return pending

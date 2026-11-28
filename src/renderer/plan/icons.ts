@@ -42,6 +42,9 @@ export function furnSVG(t: string, w: number, d: number, c: string): string {
       return s + rc(x,y,w,b,dk,'rx="50"') + rc(x,y,b,d,dk,'rx="50"') + rc(x+w-200,y,200,k,dk,'rx="50"') + rc(x,y+d-200,k,200,dk,'rx="50"');
     }
     case 'nightstand': return rc(x,y,w,d,c,'rx="30"') + (window.desktop ? '' : `<circle r="${m*.24}" fill="#fff6dd" ${ST}/>` + `<circle r="${m*.08}" fill="${shade(c,.8)}" ${ST}/>`);
+    case 'floornightstand': return rc(x,y,w,d,c,'rx="14"')
+      + ln(x+w*.045,y+d*.87,x+w*.955,y+d*.87)
+      + rc(-w*.13,y+d*.9,w*.26,d*.065,shade(c,.62),'rx="4"');
     case 'wardrobe': {
       let s = rc(x,y,w,d,c) + ln(x+50,0,x+w-50,0);
       for (let hx = x+160; hx < x+w-100; hx += 180) s += ln(hx-45,-d*.28,hx+45,d*.28,'opacity=".6"');
@@ -241,6 +244,10 @@ export function furnSVG(t: string, w: number, d: number, c: string): string {
       for (let i = 0; i < 3; i++) s += rc(x+w*.14+i*w*.26,y+d*.2,w*.12,d*.5,'#dfeaee','rx="4"');
       return s + ln(x,y+d*.85,x+w,y+d*.85);
     }
+    case 'wallfaucet': return rc(x+w*.2,y,w*.6,Math.max(8,d*.14),'#c5c8cc','rx="4"') + ln(0,y+d*.14,0,y+d*.72) + `<circle cx="0" cy="${y+d*.8}" r="${Math.min(16,w*.22)}" fill="#eef0f2" ${ST}/>` + ln(w*.12,y+d*.28,w*.42,y+d*.08);
+    case 'showerhead': return rc(x+w*.32,y,w*.36,Math.max(8,d*.1),'#c5c8cc','rx="4"') + ln(0,y+d*.1,0,y+d*.7) + `<circle cx="0" cy="${y+d*.82}" r="${Math.min(w*.42,d*.2)}" fill="#e8eaed" ${ST}/>`;
+    case 'bibcock': return rc(x+w*.15,y,w*.7,Math.max(8,d*.16),'#c5c8cc','rx="3"') + ln(0,y+d*.16,0,y+d*.68) + `<circle cx="0" cy="${y+d*.78}" r="${Math.min(12,w*.28)}" fill="#eef0f2" ${ST}/>`;
+    case 'showermixer': return rc(x,y,w,d,'#d5d8dc','rx="8"') + `<circle cx="${x+w*.28}" cy="${y+d*.42}" r="${Math.min(16,w*.14)}" fill="#f4f5f6" ${ST}/>` + `<circle cx="${x+w*.72}" cy="${y+d*.42}" r="${Math.min(16,w*.14)}" fill="#f4f5f6" ${ST}/>` + ln(0,y+d*.62,0,y+d);
     case 'microwave': return rc(x,y,w,d,c,'rx="18"') + rc(x+w*.08,y+d*.14,w*.6,d*.72,'#2c3033','rx="8"') + ln(x+w*.72,y+d*.2,x+w*.92,y+d*.2) + `<circle cx="${x+w*.82}" cy="${y+d*.55}" r="${m*.06}" fill="#8a8a8e"/>`;
     case 'oven': return rc(x,y,w,d,'#2f2f2f','rx="10"') + rc(x+w*.1,y+d*.18,w*.8,d*.66,'#0b0c0d','rx="6"') + ln(x+w*.1,y+d*.42,x+w*.9,y+d*.42) + `<circle cx="${x+w*.2}" cy="${y+d*.09}" r="${m*.05}" fill="#888"/><circle cx="${x+w*.35}" cy="${y+d*.09}" r="${m*.05}" fill="#888"/>`;
     case 'hood': {

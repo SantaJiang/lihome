@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { emptyShell } from '../../src/shared/project'
-import { generateRooms, roomBounds } from '../../src/renderer/core/rooms'
+import { generateRooms, refreshSavedRoomOutlines, roomBounds } from '../../src/renderer/core/rooms'
 import { addWall, placeOpening, removeOpening } from '../../src/renderer/core/shell-edit'
-import { polygonArea } from '../../src/renderer/core/wall-geometry'
+import { pointInPolygon, polygonArea } from '../../src/renderer/core/wall-geometry'
+import { makeBlankProject } from '../../src/renderer/projects/factory'
 
 function rect(){
   const s = emptyShell({ x: -4000, y: -3000, w: 8000, h: 6000 })
@@ -40,6 +41,27 @@ describe('automatic room detection', () => {
     res = generateRooms(s, [], {}, { cell: 50 })
     expect(res.rooms).toHaveLength(1)
     expect(top.id).toBeTruthy()
+  })
+
+  it('repairs a saved rounded gap beyond a thick partition cap and preserves the room identity', () => {
+    const project = makeBlankProject('Partition')
+    const level = project.levels[0]
+    const { s } = rect()
+    level.shell = s
+    addWall(s, [-3000, 0], [0, 0], { thickness:720 })
+    s.rooms = [{
+      id:'saved-room', name:'客厅', mat:'walnut', auto:true,
+      poly:[[-2940,-1940],[2940,-1940],[2940,1940],[-2940,1940],[-2940,360],
+        [0,360],[360,0],[0,-360],[-2940,-360]]
+    }]
+    level.plan.rooms['saved-room'] = {name:'客厅',mat:'walnut'}
+    expect(pointInPolygon([150,0],s.rooms[0].poly)).toBe(false)
+    refreshSavedRoomOutlines(project)
+    expect(s.rooms).toHaveLength(1)
+    expect(s.rooms[0]).toMatchObject({id:'saved-room',name:'客厅',mat:'walnut'})
+    expect(level.plan.rooms['saved-room']).toEqual({name:'客厅',mat:'walnut'})
+    expect(pointInPolygon([150,0],s.rooms[0].poly)).toBe(true)
+    expect(pointInPolygon([-150,0],s.rooms[0].poly)).toBe(false)
   })
 
   it('handles diagonal and curved walls', () => {

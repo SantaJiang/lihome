@@ -456,6 +456,12 @@ function roomModel(type: string, k: Kit, ceiling: number) {
   const ivory = '#ece5d7'
   const steel = '#606c6d'
   switch (type){
+    case 'floornightstand':
+      box(.89,.08,.84,0,0,-.025,dark)
+      box(1,.88,.93,0,.08,-.035,dark)
+      box(1,.04,1,0,.96)
+      panels(1,2,.10,.94,true,c,0,.96)
+      return true
     case 'headboard':
       for (const x of [-.39, .39]) box(.085,.32,.65,x,0,-.08,dark)
       box(1,.72,.57,0,.28,-.215,dark)

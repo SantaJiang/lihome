@@ -1,6 +1,6 @@
 import type { Furniture } from '../core/types'
 
-const DRAWERS = new Set(['nightstand','chest','filecab','deskpedestal','drawerbase','wardrobedrawers','narrowbase','workshopcab','wirebasketunit','fridgefrench','fridgebottom'])
+const DRAWERS = new Set(['nightstand','floornightstand','chest','filecab','deskpedestal','drawerbase','wardrobedrawers','narrowbase','workshopcab','wirebasketunit','fridgefrench','fridgebottom'])
 const FRONT_ACCESS = new Set(['washer','washerslim','washercombo','dryer','stacklaundry'])
 const TOP_ACCESS = new Set(['washertop','washertwin','chestfreezer'])
 const DROP_DOORS = new Set(['dishwasher','dishwasherdrawer','dishwashercounter','oven','steamoven','counteroven','freestandingrange'])

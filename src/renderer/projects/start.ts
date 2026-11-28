@@ -2,6 +2,7 @@ import type { Lang, MenuAction, OpenResult, ProjectDoc, ProjectStartup } from '.
 import { setBootProject } from '../core/boot-state'
 import { LANG, setLangCode, tr } from '../core/i18n'
 import { setToolUse } from '../core/tool-use'
+import { refreshSavedRoomOutlines } from '../core/rooms'
 import { Gallery } from './gallery'
 import {
   docFromImport,
@@ -33,6 +34,7 @@ function currentApp(): AppModule | null { return session?.getApp() ?? null }
 
 async function openDoc(doc: ProjectDoc){
   if (session?.hasProject()) await session.flush()
+  refreshSavedRoomOutlines(doc)
   if (session){
     await session.openDocument(doc)
   } else {

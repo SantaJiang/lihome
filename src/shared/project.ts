@@ -39,7 +39,10 @@ export interface Furniture {
   cy: number
   w: number
   d: number
-  /** Optional table surface height above the item's base, in mm. */
+  /**
+   * Optional vertical size in mm. Worktops store the surface height;
+   * every other item stores its model height. Omitted means the catalog size.
+   */
   height?: number
   /** Reflect the furniture model across its local left–right axis. */
   mirrored?: boolean
@@ -129,6 +132,8 @@ export interface ShellDoc {
   walls: WallSeg[]
   openings: Opening[]
   rooms: RoomDef[]
+  /** Geometry version of saved automatically detected room outlines. */
+  roomGeometryVersion?: number
   bounds: Bounds
   floorHoles: FloorHole[]
   /** Demo bay-window lintels only. */
