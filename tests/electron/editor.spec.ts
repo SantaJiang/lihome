@@ -837,3 +837,51 @@ test('recess a wardrobe from the plan and keep it selectable in both views', asy
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('ordinary wardrobe placement carves thick wall geometry and moving it restores the wall', async () => {
+  const {app,page,errors,dir} = await launchSample()
+  try {
+    await page.locator('#pjBack').click()
+    await page.locator('#pjNewBtn').click()
+    await page.locator('#pjConfirm').click()
+    await page.waitForSelector('#pjChrome')
+    await page.locator('#archGuideRect').click()
+    const point = (x: number, y: number) => page.evaluate(([x,y]) =>
+      (window.__floorcraft as any).toScreen(x,y) as {x:number;y:number},[x,y])
+    await page.locator('[data-tool="wall"]').click()
+    await page.locator('#dwKind').selectOption('n')
+    const a = await point(-2400,0), b = await point(2400,0)
+    await page.mouse.move(a.x,a.y)
+    await page.mouse.down()
+    await page.mouse.move(b.x,b.y,{steps:12})
+    await page.mouse.up()
+    await page.locator('#wThick').fill('1000')
+    await page.locator('#wThick').blur()
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('小衣柜')
+    await page.locator('.item[data-type="wardrobe"]').click()
+    for (const id of ['fX','fY']){
+      await page.locator('#'+id).fill('0')
+      await page.locator('#'+id).blur()
+    }
+    await expect(page.locator('[data-placement-status]')).toHaveText('落地')
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => !document.body.classList.contains('busy') &&
+      (window.View3D as any).testAnimationDone())
+    const wallBetween = (from: number[],to: number[]) => page.evaluate(([a,b]) =>
+      (window.View3D as any).testWallBetween(a,b) as boolean,[from,to])
+    // The doors are inset into the wall. The room-facing cavity is open, and
+    // the opposite face, the section above the wardrobe and the sides remain solid.
+    expect(await wallBetween([0,1000,650],[0,1000,315])).toBe(false)
+    expect(await wallBetween([0,1000,-650],[0,1000,-380])).toBe(true)
+    expect(await wallBetween([0,2600,650],[0,2600,315])).toBe(true)
+    expect(await wallBetween([1300,1000,650],[1300,1000,315])).toBe(true)
+    await page.locator('#fY').fill('1500')
+    await page.locator('#fY').blur()
+    await expect.poll(() => wallBetween([0,1000,650],[0,1000,315])).toBe(true)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})

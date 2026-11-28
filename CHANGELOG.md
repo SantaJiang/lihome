@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.14 — 2026-11-28
+
+- Carve recesses into 3D walls where furniture overlaps them. Open each recess toward the furniture front and restore the wall when the furniture is moved away.
+
 ## 1.0.13 — 2026-11-28
 
 - Rename the inspector's model picker to Object. Keep the item's dimensions, finish, position, and rotation when switching models within a category.

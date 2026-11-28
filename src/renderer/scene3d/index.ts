@@ -2,6 +2,7 @@
 import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
 import { buildCatalogModel } from './catalog-models'
 import { occlusionSamples, WallOcclusion } from './wall-occlusion'
+import { cutWall } from './wall-cutouts'
 import { DragWallGuides } from './drag-wall-guides'
 import { placedWallDistances } from '../core/wall-distances'
 import { $ } from '../plan/dom'
@@ -10,9 +11,9 @@ import { WORLD_ORIGIN } from '../core/env'
 import { getLevel, getLevels, getProject } from '../core/shell'
 import { walkStart } from '../core/walk-start'
 import { effectiveFloorHoles } from '../core/levels'
-import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins } from '../core/wall-geometry'
+import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins, wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
-import { canUseSurface, ceilingFits, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, recessPlacement, recessVolume, resolvedPlacement, surfacePlacement, topHeight, usesCeiling, usesWorktopHeight, wallItemHeight, wallPlacement } from '../core/placement'
+import { canRecess, canUseSurface, ceilingFits, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, recessPlacement, resolvedPlacement, surfacePlacement, topHeight, usesCeiling, usesWorktopHeight, wallItemHeight, wallPlacement } from '../core/placement'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
@@ -55,6 +56,7 @@ let sigArch = '', sigFurn = '', sigLabels = '', grow = 1, furnGrow = 1;
 let furnTopY = 2.6, wallClipOn = false, furnClipOn = false, clipWallDirty = false, clipFurnDirty = false;
 const clipMats = new Map();
 const _furnBox = new THREE.Box3();
+const furnitureCutBounds = new Map();
 // 剖切面法线朝下：保留 y 较小的部分。过渡期把模型略抬离地面，避免底面和地砖共面。
 const wallClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), FULL_CUT);
 const furnClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.6);
@@ -1306,8 +1308,11 @@ export function furniturePreviewModel([type, name, w, d, color]){
 }
 
 function clearGroup(g){ g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); g.clear(); }
-function wallBox([x0, y0, x1, y1], yb, yt, m, wallId){
+function wallBox([x0, y0, x1, y1], yb, yt, m, wallId, cuts = []){
   if (yt - yb <= .001) return;
+  const outline = [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+  const wallKey = wallId ?? `legacy:${x0},${y0},${x1},${y1}`;
+  if (extrudeWallCutouts(outline,yb,yt,[capMat,wallMat],archUp,wallKey,undefined,cuts)) return;
   const o = new THREE.Mesh(new THREE.BoxGeometry(M(x1-x0), yt-yb, M(y1-y0)), m || [wallMat, wallMat, capMat, wallMat, wallMat, wallMat]);
   o.position.set(wx((x0+x1)/2), (yb+yt)/2, wz((y0+y1)/2)); o.castShadow = o.receiveShadow = true; archUp.add(o);
   if (wallId) o.userData.mountWall = wallId;
@@ -1335,13 +1340,23 @@ function solidIntervals(w, ops){
   return out;
 }
 
-function extrudeWallInterval(w, t0, t1, y0, y1, material, target = archUp){
+function extrudeWallInterval(w, t0, t1, y0, y1, material, target = archUp, cuts = []){
   if (t1 - t0 < 1e-5 || y1 - y0 <= .002) return;
-  return extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target,w.id);
+  return extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target,w.id,undefined,cuts);
 }
 
-function extrudeWallOutline(poly, y0, y1, material, target, wallId, joiningWalls){
+function extrudeWallCutouts(poly,y0,y1,material,target,wallId,joiningWalls,cuts){
+  const pieces = cuts.length && cutWall(poly,y0*1000,y1*1000,cuts);
+  if (!pieces) return false;
+  for (const {outline,bottom,top} of pieces){
+    extrudeWallOutline(outline,M(bottom),M(top),material,target,wallId,joiningWalls);
+  }
+  return true;
+}
+
+function extrudeWallOutline(poly, y0, y1, material, target, wallId, joiningWalls, cuts = []){
   if (y1-y0 <= .002) return;
+  if (extrudeWallCutouts(poly,y0,y1,material,target,wallId,joiningWalls,cuts)) return;
   const geo = new THREE.ExtrudeGeometry(shapeOf(poly), { depth: y1 - y0, bevelEnabled: false });
   geo.rotateX(-Math.PI/2);
   geo.translate(0, y0, 0);
@@ -1372,37 +1387,22 @@ function addFloorHoles(shape, roomPoly, holes, flip = false){
   }
 }
 
-function buildCustomStructure(shell, target = archUp, withColliders = true, cut = cutHeight(), ctx = null){
-  const recesses = ctx ? [...ctx.furniture.values()].flatMap(f => {
-    if (f.placement?.kind !== 'recess' || resolvedPlacement(f,ctx).kind !== 'recess') return [];
-    return [recessVolume(f,ctx)];
-  }) : [];
+function buildCustomStructure(shell, target = archUp, withColliders = true, cut = cutHeight(), cuts = []){
   const wallMats = [capMat, wallMat];
   const doorMat = mat('#8b6f52', { roughness: .5 });
   for (const w of shell.walls){
     const top = Math.min(w.height / 1000, cut);
     const ops = shell.openings.filter(o => o.wallId === w.id);
-    const cuts = recesses.filter(r => r.wall.id === w.id && M(r.bottom) < top);
-    const gaps = cuts.map(r => ({t:(r.t0+r.t1)/2,width:(r.t1-r.t0)*wallLength(w)}));
-    for (const [t0, t1] of solidIntervals(w, [...ops,...gaps])) extrudeWallInterval(w, t0, t1, 0, top, wallMats, target);
-    for (const r of cuts){
-      const bottom = M(r.bottom), head = Math.min(M(r.top),top);
-      extrudeWallInterval(w,r.t0,r.t1,0,bottom,wallMats,target);
-      extrudeWallInterval(w,r.t0,r.t1,head,top,wallMats,target);
-      const [nx,ny] = normalAt(w,0), offset = r.side*r.depth/2;
-      const backing = {...w,thickness:w.thickness-r.depth,
-        a:[w.a[0]-nx*offset,w.a[1]-ny*offset],b:[w.b[0]-nx*offset,w.b[1]-ny*offset]};
-      extrudeWallInterval(backing,r.t0,r.t1,bottom,head,wallMats,target);
-    }
+    for (const [t0,t1] of solidIntervals(w,ops)) extrudeWallInterval(w,t0,t1,0,top,wallMats,target,cuts);
     for (const o of ops){
       const g = openingGeometry(w, o);
       const head = o.kind === 'passage' && o.fullHeight ? top : Math.min((o.head ?? 2100) / 1000, top);
       const sill = Math.min((o.sill ?? 0) / 1000, head);
-      if (top > head + .002) extrudeWallInterval(w, g.t0, g.t1, head, top, wallMats, target);
+      if (top > head + .002) extrudeWallInterval(w, g.t0, g.t1, head, top, wallMats, target,cuts);
       const thin = { ...w, thickness: 24 };
       let panel;
       if (o.kind === 'window'){
-        if (sill > .002) extrudeWallInterval(w, g.t0, g.t1, 0, sill, wallMats, target);
+        if (sill > .002) extrudeWallInterval(w, g.t0, g.t1, 0, sill, wallMats, target,cuts);
         panel = extrudeWallInterval(thin,g.t0,g.t1,sill,head,glassMat,target);
       } else if (o.kind === 'slide'){
         panel = extrudeWallInterval(thin,g.t0,g.t1,0,head,glassMat,target);
@@ -1427,7 +1427,7 @@ function buildCustomStructure(shell, target = archUp, withColliders = true, cut 
   }
   for (const {walls,outline} of wallCornerJoins(shell.walls)){
     const top = Math.min(cut,walls[0].height/1000,walls[1].height/1000);
-    extrudeWallOutline(outline,0,top,wallMats,target,undefined,walls.map(w => w.id));
+    extrudeWallOutline(outline,0,top,wallMats,target,undefined,walls.map(w => w.id),cuts);
   }
 }
 
@@ -1435,6 +1435,7 @@ function buildLevelMassing(level, group){
   const shell = level.shell;
   const holes = effectiveFloorHoles(getProject(), level.id);
   const ctx = window.desktop ? placementContext(getProject(),level) : null;
+  const cuts = sceneFurnitureCuts(ctx);
   for (const r of shell.rooms){
     const shape = shapeOf(r.poly);
     if (r.counted !== false) addFloorHoles(shape, r.poly, holes);
@@ -1447,6 +1448,8 @@ function buildLevelMassing(level, group){
       if (level.plan.demolished.includes('w' + i)) return;
       const [x0, y0, x1, y1, kind] = w;
       const h = kind === 'low' ? 1 : storeyMetres(level);
+      const outline = [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+      if (extrudeWallCutouts(outline,0,h,wallMat,group,'w'+i,undefined,cuts)) return;
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(M(x1 - x0), h, M(y1 - y0)), wallMat);
       mesh.position.set(wx((x0 + x1) / 2), h / 2, wz((y0 + y1) / 2));
       mesh.castShadow = mesh.receiveShadow = true;
@@ -1454,7 +1457,7 @@ function buildLevelMassing(level, group){
       group.add(mesh);
     });
   } else {
-    buildCustomStructure(shell, group, false, cutHeight(level), ctx);
+    buildCustomStructure(shell, group, false, cutHeight(level), cuts);
   }
   for (const f of level.plan.furniture){
     const model = buildPlacedModel(f,ctx,storeyMetres(level),false);
@@ -1525,7 +1528,7 @@ function setAllFloors(v){
   }
 }
 
-function buildArch(){
+function buildArch(cuts){
   invalidateWallOcclusion();
   clearGroup(archFloor); clearGroup(archUp); lampG.clear(); doors.length = 0; colliders = [];
   OX = WORLD_ORIGIN[0]; OY = WORLD_ORIGIN[1];
@@ -1556,22 +1559,23 @@ function buildArch(){
   });
   const level = getLevel();
   if (level.shell.template === 'custom' || level.shell.edited){
-    buildCustomStructure(level.shell,archUp,true,top,window.desktop ? currentPlacements() : null);
+    buildCustomStructure(level.shell,archUp,true,top,cuts);
     clipWallDirty = true; applyLight(); applyGrow();
     return;
   }
   [...DOORS, ...SLIDES].forEach(d => { const [x0, y0, x1, y1] = d.rect; const s = box(M(x1-x0), .012, M(y1-y0), mat('#d8d0c0', {roughness:.3}), wx((x0+x1)/2), 0, wz((y0+y1)/2)); s.castShadow = false; archFloor.add(s); });
   WALLS.forEach((w, i) => {
     if (state.demolished.includes(WALL_IDS[i] ?? 'w'+i)) return;
-    wallBox(w, 0, w[4] === 'low' ? Math.min(1, top) : top, undefined, WALL_IDS[i] ?? 'w'+i);
+    wallBox(w, 0, w[4] === 'low' ? Math.min(1, top) : top, undefined, WALL_IDS[i] ?? 'w'+i,cuts);
     colliders.push([wx(w[0]), wz(w[1]), wx(w[2]), wz(w[3])]);
   });
   // 门洞、飘窗洞口上方过梁
   [...DOORS.map(d => [d.rect, 2.1]), ...SLIDES.map(s => [s.rect, s.v ? 2.4 : 2.1]), [[10270,800,10510,2600], 2.4], [[10270,4260,10510,5740], 2.4]]
-    .forEach(([r, h]) => { if (top > h) wallBox(r, h, top); });
+    .forEach(([r, h]) => { if (top > h) wallBox(r,h,top,undefined,undefined,cuts); });
   WINS.forEach((r, i) => {
     const sill = i === 0 ? 1.4 : i >= 6 ? .45 : .9, head = 2.4;
-    wallBox(r, 0, Math.min(sill, top)); if (top > head) wallBox(r, head, top);
+    wallBox(r,0,Math.min(sill,top),undefined,undefined,cuts);
+    if (top > head) wallBox(r,head,top,undefined,undefined,cuts);
     colliders.push([wx(r[0]), wz(r[1]), wx(r[2]), wz(r[3])]);
     const gTop = Math.min(head, top); if (gTop <= sill) return;
     const [x0, y0, x1, y1] = r, hz = (x1-x0) >= (y1-y0), L = M(hz ? x1-x0 : y1-y0), gh = gTop - sill, cx = wx((x0+x1)/2), cz = wz((y0+y1)/2);
@@ -1673,15 +1677,45 @@ function buildLabels(){
   });
 }
 
+function sceneFurnitureCuts(ctx){
+  if (!ctx || !ctx.walls.size) return [];
+  const walls = [...ctx.walls.values()].map(wallOutline);
+  const wallBounds = walls.map(outline => {
+    const x = outline.map(p => p[0]), y = outline.map(p => p[1]);
+    return [Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)];
+  });
+  return [...ctx.furniture.values()].flatMap(f => {
+    if (!canRecess(f.type)) return [];
+    const pose = resolvedPlacement(f,ctx);
+    if (!['floor','surface','recess'].includes(pose.kind)) return [];
+    const {cx,cy,rot} = pose, angle = rot*Math.PI/180, c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+    const x = (f.w*c+f.d*s)/2+100, y = (f.w*s+f.d*c)/2+100;
+    if (!wallBounds.some(([x0,y0,x1,y1]) => cx+x>x0 && cx-x<x1 && cy+y>y0 && cy-y<y1)) return [];
+    const key = JSON.stringify([f.type,f.w,f.d,f.height,!!f.mirrored,ctx.ceiling,pose.kind]);
+    let bounds = furnitureCutBounds.get(key);
+    if (!bounds){
+      const model = buildFurniture({...f,...pose,cx:OX,cy:OY,rot:0},M(ctx.ceiling),{...pose,base:0});
+      bounds = new THREE.Box3().setFromObject(model,true);
+      clearGroup(model);
+      if (furnitureCutBounds.size >= 256) furnitureCutBounds.clear();
+      furnitureCutBounds.set(key,bounds);
+    }
+    if (bounds.isEmpty()) return [];
+    const {min,max} = bounds;
+    // Use the mesh bounds so inset cabinet doors, overhanging tops and feet fit the cut.
+    return [{center:[cx,cy],angle,left:min.x*1000-2,right:max.x*1000+2,
+      back:min.z*1000+1,front:max.z*1000-1,bottom:pose.base+min.y*1000-2,top:pose.base+max.y*1000+2}];
+  });
+}
+
 // 只重建变化的部分
 function sync(force){
   if (!inited || (!active && !force)) return;
-  const recesses = window.desktop ? state.furniture.filter(item => item.placement?.kind === 'recess')
-    .map(({id,type,w,d,height,placement}) => [id,type,w,d,height,placement]) : [];
-  const a = JSON.stringify([state.rooms, state.demolished, opt.cut, LEVEL_REVISION,recesses]), f = JSON.stringify([state.furniture, storeyMetres(), window.desktop ? LEVEL_REVISION : null]), l = JSON.stringify([state.rooms, opt.cut, LEVEL_REVISION]);
+  const cuts = sceneFurnitureCuts(window.desktop ? currentPlacements() : null);
+  const a = JSON.stringify([state.rooms, state.demolished, opt.cut, LEVEL_REVISION,cuts]), f = JSON.stringify([state.furniture, storeyMetres(), window.desktop ? LEVEL_REVISION : null]), l = JSON.stringify([state.rooms, opt.cut, LEVEL_REVISION]);
   const archChanged = force || a !== sigArch;
   if (archChanged || f !== sigFurn) guideRevision++;
-  if (archChanged){ sigArch = a; buildArch(); }
+  if (archChanged){ sigArch = a; buildArch(cuts); }
   if (force || f !== sigFurn){ sigFurn = f; buildFurn(); }
   if (force || l !== sigLabels){ sigLabels = l; buildLabels(); }
   if (allFloorsOn && archChanged){
@@ -2183,6 +2217,13 @@ if (window.desktop && new URLSearchParams(location.search).get('e2e')){
     testAnimationDone: () => !anim && !fly,
     testWallOcclusion: () => wallOcclusion.values(),
     testOrbitDistance: () => camera.position.distanceTo(orbit.target),
+    testWallBetween(from,to){
+      const point = ([x,y,z]) => new THREE.Vector3(wx(x),M(y)+activeElevM,wz(z));
+      const start = point(from), direction = point(to).sub(start), length = direction.length();
+      const testRay = new THREE.Raycaster(start,direction.normalize(),0,length);
+      archUp.updateMatrixWorld(true);
+      return testRay.intersectObjects(archUp.children,true).some(hit => hit.object.userData.mountWall);
+    },
     testProjection(x,y,z){
       const v = new THREE.Vector3(wx(x),M(y)+activeElevM,wz(z)).project(camera);
       const r = renderer.domElement.getBoundingClientRect();
