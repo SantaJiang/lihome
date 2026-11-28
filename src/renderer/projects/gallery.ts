@@ -8,7 +8,7 @@ import { shellPreviewSVG } from './preview'
 export interface GalleryCallbacks {
   open(id: string): Promise<void>
   create(template: 'blank' | 'sample', name: string): Promise<void>
-  importFile(): Promise<void>
+  importFile(scope: 'all' | 'floor'): Promise<void>
   language(lang: Lang): void
 }
 
@@ -135,6 +135,8 @@ export class Gallery {
           <button class="btn chip ${LANG === 'zht' ? 'on' : ''}" data-lang="zht">繁</button>
           <button class="btn chip ${LANG === 'en' ? 'on' : ''}" data-lang="en">EN</button>
         </div>
+        <button class="btn" data-import="all">${esc(tr('导入全部…', 'Import All…'))}</button>
+        <button class="btn" data-import="floor">${esc(tr('导入户型…', 'Import Floor Plan…'))}</button>
         <button class="btn primary" id="pjNewBtn">＋ ${esc(tr('新建项目', 'New project'))}</button>
       </div>
       <div class="pj-main">
@@ -159,7 +161,8 @@ export class Gallery {
             <b>${esc(tr('示例户型', 'Sample plan'))}</b>
           </button>
         </div>
-        <p style="margin-top:22px"><button class="btn" id="pjImport">${esc(tr('导入方案文件…', 'Import plan file…'))}</button></p>
+        <p style="margin-top:22px"><button class="btn" data-import="all">${esc(tr('导入全部…', 'Import All…'))}</button>
+        <button class="btn" data-import="floor">${esc(tr('导入户型…', 'Import Floor Plan…'))}</button></p>
       </div>`
   }
 
@@ -176,7 +179,8 @@ export class Gallery {
             <div class="pj-card-actions">
               <button class="btn" data-act="rename" data-id="${esc(p.id)}" title="${esc(tr('重命名', 'Rename'))}">✎</button>
               <button class="btn" data-act="dup" data-id="${esc(p.id)}" title="${esc(tr('创建副本', 'Duplicate'))}">⧉</button>
-              <button class="btn" data-act="export" data-id="${esc(p.id)}" title="${esc(tr('导出 JSON', 'Export JSON'))}">⇩</button>
+              <button class="btn" data-act="export" data-id="${esc(p.id)}" title="${esc(tr('导出全部', 'Export All'))}">⇩</button>
+              <button class="btn" data-act="export-floor" data-id="${esc(p.id)}" title="${esc(tr('导出户型', 'Export Floor Plan'))}">⌂</button>
               <button class="btn danger" data-act="del" data-id="${esc(p.id)}" title="${esc(tr('删除', 'Delete'))}">×</button>
             </div>
             <div class="pj-card-body">
@@ -236,7 +240,9 @@ export class Gallery {
       this.render()
     })
     root.querySelector('#pjNewBtn')?.addEventListener('click', () => this.showNew('blank'))
-    root.querySelector('#pjImport')?.addEventListener('click', () => void this.cb.importFile())
+    root.querySelectorAll<HTMLElement>('[data-import]').forEach((el) => {
+      el.addEventListener('click', () => void this.cb.importFile(el.dataset.import === 'floor' ? 'floor' : 'all'))
+    })
     root.querySelectorAll<HTMLElement>('[data-template]').forEach((el) => {
       el.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -266,7 +272,8 @@ export class Gallery {
         if (el.dataset.act === 'rename') this.modal = { kind: 'rename', id, name: p.name }
         else if (el.dataset.act === 'del') this.modal = { kind: 'delete', id, name: p.name }
         else if (el.dataset.act === 'dup') void this.duplicate(id)
-        else if (el.dataset.act === 'export') void this.exportProject(id)
+        else if (el.dataset.act === 'export') void this.exportProject(id, 'all')
+        else if (el.dataset.act === 'export-floor') void this.exportProject(id, 'floor')
         if (this.modal) this.render()
       })
     })
@@ -307,14 +314,15 @@ export class Gallery {
     await this.refresh()
   }
 
-  private async exportProject(id: string){
+  private async exportProject(id: string, scope: 'all' | 'floor'){
     try {
       const doc = await window.desktop!.projects.read(id)
       if (!doc) return toast(tr('读取项目失败', 'Could not read project'))
-      const file = projectFileOf(doc)
+      const file = projectFileOf(doc, scope)
       const bytes = new TextEncoder().encode(JSON.stringify(file, null, 2))
-      const name = `${doc.meta.name || 'floor-plan'}.json`
-      const res = await window.desktop!.saveFile(name, bytes, 'json')
+      const name = `${file.name || 'floor-plan'}.json`
+      const title = scope === 'floor' ? tr('导出户型', 'Export Floor Plan') : tr('导出全部', 'Export All')
+      const res = await window.desktop!.saveFile(name, bytes, 'json', title)
       if (!res.saved && res.error) toast(tr('导出失败', 'Export failed'))
     } catch {
       toast(tr('导出失败', 'Export failed'))

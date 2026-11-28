@@ -6,6 +6,7 @@ import { refreshSavedRoomOutlines } from '../core/rooms'
 import { Gallery } from './gallery'
 import {
   docFromImport,
+  importedProject,
   makeBlankProject,
   makeSampleProject,
   payloadOf,
@@ -55,8 +56,9 @@ async function createProject(template: 'blank' | 'sample', name: string){
   await openDoc(withMeta(doc, meta))
 }
 
-async function importFile(){
-  const res: OpenResult = await desktop().openPlanFile()
+async function importFile(scope: 'all' | 'floor' = 'all'){
+  const title = scope === 'floor' ? tr('导入户型', 'Import Floor Plan') : tr('导入全部', 'Import All')
+  const res: OpenResult = await desktop().openPlanFile(title)
   if (res.canceled) return
   if (res.error || typeof res.text !== 'string'){
     toast(tr('文件格式不正确', 'Invalid file format'))
@@ -68,11 +70,12 @@ async function importFile(){
     toast(tr('文件格式不正确', 'Invalid file format'))
     return
   }
+  const imported = importedProject(doc, scope)
   if (session?.hasProject()) await session.flush()
-  const meta = await desktop().projects.create({ name: doc.meta.name, payload: payloadOf(doc) })
+  const meta = await desktop().projects.create({ name: imported.meta.name, payload: payloadOf(imported) })
   await desktop().projects.setLast(meta.id)
   await gallery?.refresh()
-  await openDoc(withMeta(doc, meta))
+  await openDoc(withMeta(imported, meta))
 }
 
 async function migrateLegacy(){
@@ -92,11 +95,7 @@ function dispatchAppAction(action: MenuAction){
   const app = currentApp()
   if (!app) return false
   switch (action){
-    case 'file.open': void importFile(); return true
-    case 'file.importProject': void importFile(); return true
-    case 'file.exportProject': void session?.exportProjectFile(); return true
     case 'file.saveNow': void session?.saveNow(true); return true
-    case 'file.save': app.exportJson(); return true
     case 'file.exportPng': app.exportPNG(); return true
     case 'file.reset': app.resetPlan(); return true
     case 'edit.undo':
@@ -148,10 +147,13 @@ function bindMenu(){
         return
       }
       if (action === 'file.importProject' || action === 'file.open'){
-        await importFile()
+        await importFile(action === 'file.open' ? 'floor' : 'all')
         return
       }
-      if (action === 'file.exportProject'){ await session?.exportProjectFile(); return }
+      if (action === 'file.exportProject' || action === 'file.exportFloor'){
+        await session?.exportProjectFile(action === 'file.exportFloor' ? 'floor' : 'all')
+        return
+      }
       if (action === 'file.saveNow'){
         if (session?.hasProject()){ await session.saveNow(true) }
         return
@@ -194,7 +196,7 @@ export async function startDesktop(){
       await openDoc(doc)
     },
     create: (template, name) => createProject(template, name),
-    importFile: () => importFile(),
+    importFile: scope => importFile(scope),
     language: (lang) => { currentApp()?.setLang(lang) }
   })
   gallery.setProjects(startup.projects)

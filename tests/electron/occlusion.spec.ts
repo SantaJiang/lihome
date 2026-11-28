@@ -38,7 +38,7 @@ test('oblique orbit fades several blocking walls, restores them and permits pick
     await page.waitForFunction(() => !!window.__floorcraft)
     await app.evaluate(({BrowserWindow,dialog,Menu},file) => {
       dialog.showOpenDialog = async () => ({canceled:false,filePaths:[file]})
-      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导入方案文件…')
+      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导入全部…')
       if (!item) throw new Error('Import command missing')
       item.click(item,BrowserWindow.getFocusedWindow()!,{} as Electron.KeyboardEvent)
     },path)

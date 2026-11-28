@@ -102,10 +102,12 @@ See [`docs/PARITY.md`](docs/PARITY.md) for the feature checklist and
 ## Migrating plans
 
 Browser and desktop storage do not share origins. In the Web version choose
-**File → Export plan JSON**, then **File → Import Plan File…** in the desktop app.
-The import creates a new project using the demo shell; existing v2 project files are
-upgraded to the multi-floor format. Projects are auto-saved under the app `userData`
-folder and can also be exported as JSON.
+**File → Export plan JSON**, then **File → Import All…** in the desktop app.
+**Import All…** restores every floor in a current project file. **Import Floor Plan…**
+restores only the floor that was active when the file was saved, including its walls,
+openings and furnishings. Older furniture-only files still open on the sample shell,
+and v2 project files are upgraded to one floor. Projects are auto-saved under the app
+`userData` folder.
 
 ## Project layout
 

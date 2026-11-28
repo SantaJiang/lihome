@@ -124,7 +124,7 @@ test('native menu drives language, undo/redo, save and open', async () => {
     expect(await ctx.page.locator('#gFurn .furn').count()).toBe(47)
 
     await patchSave(ctx.app, plan)
-    await menuItem(ctx.app, ['File', 'Save Plan'])
+    await menuItem(ctx.app, ['File', 'Export Floor Plan'])
     await waitFile(plan)
     const saved = JSON.parse(readFileSync(plan, 'utf8'))
     expect(saved.furniture).toHaveLength(47)
@@ -136,7 +136,7 @@ test('native menu drives language, undo/redo, save and open', async () => {
     await ctx.page.waitForTimeout(1200)
     // The project library reopens the last project, so the 47-item layout survives.
     expect(await ctx.page.locator('#gFurn .furn').count()).toBe(47)
-    await menuItem(ctx.app, ['File', 'Open Plan'])
+    await menuItem(ctx.app, ['File', 'Import Floor Plan'])
     await ctx.page.waitForTimeout(800)
     expect(await ctx.page.locator('#gFurn .furn').count()).toBe(47)
     expect(ctx.errors).toEqual([])
@@ -271,5 +271,99 @@ test('desktop editor keeps project controls in the header and contextual tools o
     expect(ctx.errors).toEqual([])
   } finally {
     await close(ctx)
+  }
+})
+
+test('native export saves the active custom floor or the whole project and imports the floor on a fresh profile', async () => {
+  const source = await launch()
+  const floorPath = join(source.dir,'exported-floor.json'), allPath = join(source.dir,'exported-all.json')
+  let target: Awaited<ReturnType<typeof launch>> | undefined
+  try {
+    const { page,app } = source
+    await menuItem(app,['文件','新建项目'])
+    await page.locator('#pjConfirm').click()
+    await page.waitForSelector('#pjChrome')
+    await page.locator('#archGuideRect').click()
+    await page.locator('#floorAdd').click()
+    await expect(page.locator('.floor-tab.on')).toHaveText('2F')
+    await page.locator('#archGuideRect').click()
+    const coords = (x: number,y: number) => page.evaluate(([x,y]) =>
+      (window.__floorcraft as any).toScreen(x,y) as {x:number;y:number},[x,y])
+    await page.locator('#arch-window').click()
+    const a = await coords(-600,-3000), b = await coords(700,-3000)
+    await page.mouse.move(a.x,a.y)
+    await page.mouse.down()
+    await page.mouse.move(b.x,b.y,{steps:14})
+    await page.mouse.up()
+    await expect(page.locator('#gOpen [data-opening]').first()).toBeVisible()
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('书桌')
+    await page.locator('.item[data-type="desk"]').first().click()
+    await page.locator('#fName').fill('二楼书桌')
+    await page.locator('#fName').blur()
+    const activeId = await page.locator('.floor-tab.on').getAttribute('data-level')
+
+    await patchSave(app,floorPath)
+    await menuItem(app,['文件','导出户型'])
+    await waitFile(floorPath)
+    const floor = JSON.parse(readFileSync(floorPath,'utf8'))
+    expect(floor.levels).toHaveLength(1)
+    expect(floor).toMatchObject({format:'floorcraft-project',activeLevelId:activeId})
+    expect(floor.levels[0]).toMatchObject({id:activeId,name:'2F',elevation:0,shell:{template:'custom'}})
+    expect(floor.levels[0].shell.walls).toHaveLength(4)
+    expect(floor.levels[0].shell.openings).toHaveLength(1)
+    expect(floor.levels[0].plan.furniture).toMatchObject([{name:'二楼书桌'}])
+
+    await patchSave(app,allPath)
+    await menuItem(app,['文件','导出全部'])
+    await waitFile(allPath)
+    const all = JSON.parse(readFileSync(allPath,'utf8'))
+    expect(all.levels).toHaveLength(2)
+    expect(all.activeLevelId).toBe(activeId)
+    expect(all.levels[0].shell.openings).toHaveLength(0)
+    expect(all.levels[1].shell).toEqual(floor.levels[0].shell)
+
+    target = await launch()
+    await patchOpen(target.app,allPath)
+    await menuItem(target.app,['文件','导入全部'])
+    await expect(target.page.locator('.floor-tab')).toHaveCount(2)
+    await expect(target.page.locator('#pjName')).toHaveValue('未命名户型')
+    await menuItem(target.app,['文件','导入户型'])
+    await expect(target.page.locator('.floor-tab')).toHaveCount(1)
+    await expect(target.page.locator('.floor-tab.on')).toHaveText('2F')
+    await expect(target.page.locator('#pjName')).toHaveValue('未命名户型 - 2F')
+    await expect(target.page.locator('#gOpen [data-opening]').first()).toBeVisible()
+    const reopened = await target.page.evaluate(() => {
+      const editor = (window as any).__floorcraft
+      return {shell:editor.getShell(),plan:editor.state}
+    })
+    expect(reopened.shell.walls).toEqual(floor.levels[0].shell.walls)
+    expect(reopened.shell.openings).toEqual(floor.levels[0].shell.openings)
+    expect(reopened.plan.furniture).toEqual(floor.levels[0].plan.furniture)
+
+    await patchOpen(target.app,floorPath)
+    const beforeFloorImport = await target.page.evaluate(async () => (await window.desktop!.projects.list()).length)
+    await menuItem(target.app,['文件','导入全部'])
+    await expect.poll(() => target.page.evaluate(async () => (await window.desktop!.projects.list()).length)).toBe(beforeFloorImport + 1)
+    await expect(target.page.locator('.floor-tab')).toHaveCount(1)
+    await expect(target.page.locator('#pjName')).toHaveValue(floor.name)
+    const fromFloorFile = await target.page.evaluate(() => {
+      const editor = (window as any).__floorcraft
+      return {shell:editor.getShell(),plan:editor.state}
+    })
+    expect(fromFloorFile.shell.walls).toEqual(floor.levels[0].shell.walls)
+    expect(fromFloorFile.shell.openings).toEqual(floor.levels[0].shell.openings)
+    expect(fromFloorFile.plan.furniture).toEqual(floor.levels[0].plan.furniture)
+    const beforeSecondFloorImport = await target.page.evaluate(async () => (await window.desktop!.projects.list()).length)
+    await menuItem(target.app,['文件','导入户型'])
+    await expect.poll(() => target.page.evaluate(async () => (await window.desktop!.projects.list()).length)).toBe(beforeSecondFloorImport + 1)
+    await expect(target.page.locator('.floor-tab')).toHaveCount(1)
+    await expect(target.page.locator('#pjName')).toHaveValue(floor.name)
+    await expect(target.page.locator('#gOpen [data-opening]').first()).toBeVisible()
+    expect(source.errors).toEqual([])
+    expect(target.errors).toEqual([])
+  } finally {
+    if (target) await close(target)
+    await close(source)
   }
 })

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.21 — 2026-11-28
+
+- Pair import with export. Import All restores every floor. Import Floor Plan restores the saved active floor, including its walls, openings, storey height and furnishings.
+
+## 1.0.20 — 2026-11-28
+
+- Offer Export All and Export Floor Plan. The current-floor export preserves its wall layout, openings, storey height, and furnishings as a portable project.
+
 ## 1.0.19 — 2026-11-28
 
 - Select a furniture item before dragging it in 3D. Dragging over an unselected item orbits the camera.

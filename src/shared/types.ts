@@ -52,7 +52,7 @@ export interface ProjectsAPI {
 
 export type MenuAction =
   | 'file.open'
-  | 'file.save'
+  | 'file.exportFloor'
   | 'file.exportPng'
   | 'file.reset'
   | 'file.newProject'
@@ -111,8 +111,8 @@ export interface AppInfo {
 
 export interface DesktopAPI {
   readonly isDesktop: true
-  saveFile(name: string, bytes: Uint8Array, kind: SaveKind): Promise<SaveResult>
-  openPlanFile(): Promise<OpenResult>
+  saveFile(name: string, bytes: Uint8Array, kind: SaveKind, title?: string): Promise<SaveResult>
+  openPlanFile(title?: string): Promise<OpenResult>
   onMenuAction(cb: (action: MenuAction) => void): () => void
   setLanguage(lang: Lang): void
   reportError(info: unknown): void

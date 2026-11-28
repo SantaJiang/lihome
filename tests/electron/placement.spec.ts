@@ -147,7 +147,7 @@ test('a standalone cabinet supports independent TVs and audio, including a wall 
     const path = join(dir,'placement-roundtrip.json')
     await app.evaluate(({BrowserWindow, dialog, Menu},path) => {
       dialog.showSaveDialog = async () => ({canceled:false,filePath:path})
-      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导出项目文件…')
+      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导出全部…')
       if (!item) throw new Error('Export command missing')
       item.click(item,BrowserWindow.getFocusedWindow()!,{} as Electron.KeyboardEvent)
     },path)
@@ -157,7 +157,7 @@ test('a standalone cabinet supports independent TVs and audio, including a wall 
     const originalId = await page.evaluate(async () => (await window.desktop!.projects.startup()).lastProjectId)
     await app.evaluate(({BrowserWindow, dialog, Menu},path) => {
       dialog.showOpenDialog = async () => ({canceled:false,filePaths:[path]})
-      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导入方案文件…')
+      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导入全部…')
       if (!item) throw new Error('Import command missing')
       item.click(item,BrowserWindow.getFocusedWindow()!,{} as Electron.KeyboardEvent)
     },path)
@@ -172,7 +172,7 @@ test('a standalone cabinet supports independent TVs and audio, including a wall 
     writeFileSync(oldFile,JSON.stringify(oldPlan))
     await app.evaluate(({BrowserWindow, dialog, Menu},path) => {
       dialog.showOpenDialog = async () => ({canceled:false,filePaths:[path]})
-      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导入方案文件…')
+      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导入全部…')
       if (!item) throw new Error('Import command missing')
       item.click(item,BrowserWindow.getFocusedWindow()!,{} as Electron.KeyboardEvent)
     },oldFile)

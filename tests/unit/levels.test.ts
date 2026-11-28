@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docFromImport, makeBlankProject, makeSampleProject } from '../../src/renderer/projects/factory'
+import { docFromImport, importedProject, makeBlankProject, makeSampleProject, projectFileOf } from '../../src/renderer/projects/factory'
 import { DEMO_PROJECT, convertLegacyShell } from '../../src/renderer/core/shell'
 import {
   addLevel,
@@ -62,4 +62,35 @@ describe('floors', () => {
     expect(p.activeLevelId).toBe(p.levels[0].id)
     expect(removeLevel(p, p.levels[0].id)).toBe(false)
   })
+})
+
+it('exports the active floor as a portable project and retains openings derived from stairs below', () => {
+  const p = makeBlankProject('Two floors')
+  const lower = p.levels[0]
+  lower.plan.furniture.push({id:'stairs',type:'stairs',name:'Stairs',cx:500,cy:-200,w:1000,d:3000,rot:90,color:'#aaa'})
+  const upper = addLevel(p,'blank')
+  upper.storeyHeight = 3250
+  const before = structuredClone(p)
+  const whole = projectFileOf(p)
+  const floor = projectFileOf(p,'floor')
+  expect(whole.levels).toEqual(before.levels)
+  expect(floor.name).toBe('Two floors - 2F')
+  expect(floor.levels).toHaveLength(1)
+  expect(floor.activeLevelId).toBe(upper.id)
+  expect(floor.levels[0]).toMatchObject({id:upper.id,elevation:0,storeyHeight:3250})
+  expect(floor.levels[0].shell.floorHoles).toEqual(effectiveFloorHoles(p,upper.id))
+  expect(p).toEqual(before)
+  const importedFloor = docFromImport(JSON.stringify(floor),'ignored.json')
+  expect(importedFloor.doc?.meta.name).toBe('Two floors - 2F')
+  expect(importedFloor.doc?.levels).toEqual(floor.levels)
+  expect(importedProject(importedFloor.doc!,'floor').meta.name).toBe('Two floors - 2F')
+  const importedAll = docFromImport(JSON.stringify(whole),'ignored.json').doc!
+  expect(importedAll.meta.name).toBe('Two floors')
+  expect(importedAll.levels).toHaveLength(2)
+  const activeOnly = importedProject(importedAll,'floor')
+  expect(activeOnly.levels).toEqual(floor.levels)
+  expect(activeOnly.meta.name).toBe('Two floors - 2F')
+  const nameless = { ...whole }
+  delete (nameless as { name?: string }).name
+  expect(docFromImport(JSON.stringify(nameless),'Saved name').doc?.meta.name).toBe('Saved name')
 })
