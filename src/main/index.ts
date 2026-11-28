@@ -117,8 +117,12 @@ if (!gotLock) {
     projectOpen = false
     allowClose = false
     trackWindowState(win)
-    if (state.maximized) win.maximize()
     buildMenu(win, getLanguage())
+    if (process.platform === 'win32') {
+      // The native frame and menu can change the constructor size at high DPI.
+      win.setBounds({ width: state.width, height: state.height })
+    }
+    if (state.maximized) win.maximize()
 
     win.on('close', (e) => {
       if (allowClose || !projectOpen || win.isDestroyed()) return
