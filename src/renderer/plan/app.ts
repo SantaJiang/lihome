@@ -2,7 +2,7 @@
 import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, R, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
 import { state, ui, view, undoStack, redoStack, snap, snapProject, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
-import { canRecess, canUseSurface, canUseWall, ceilingFits, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, requiresPlacement, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement } from '../core/placement'
+import { canRecess, canUseSurface, canUseWall, ceilingFits, ceilingItemHeight, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, requiresPlacement, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement } from '../core/placement'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, snapRects, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
 import { applyLevel, convertLegacyShell, getLevel, getProject, setProjectDoc } from '../core/shell'
@@ -56,6 +56,7 @@ import type { MountAxis, MountClearances, WallDirection, WallDistance } from '..
 import { wallStartsSVG } from './wall-starts'
 import { furnSVG } from './icons'
 import { architectureObjects, stairTypes } from '../core/catalog'
+import { allApplianceTypes } from '../core/appliances'
 import { FURNITURE_GROUPS, FURNITURE_SEARCH_ALIASES } from '../core/library'
 import { showLibraryPreviews } from './library-previews'
 import { buildDefs } from './defs'
@@ -738,6 +739,9 @@ function furnPanel(f){
     return `<label>${wallAxisLabel[m.direction]} (mm)<input type="number" min="0" step="1" data-wall-distance="${m.direction}" data-axis="${wallAxisLabel[m.direction]}"
       value="${Math.round(m.distance)}" ${adjustable ? '' : 'readonly'}></label>`;
   }).join('') : '';
+  const vertical = ctx ? mountClearances(f,ctx) : null;
+  const floorClearance = ctx && allApplianceTypes.has(f.type) && !vertical
+    ? `<label>${tr('离地高度','Floor clearance')} (mm)<input type="number" id="fFloorClearance" data-floor-clearance min="0" step="1" value="${Math.round(resolvedPlacement(f,ctx).base)}"></label>` : '';
   return `<section><h3>${tr('家具属性','Furniture')}</h3>
     <div class="form">${categoryRow ? `
       ${categoryRow}` : ''}
@@ -749,7 +753,8 @@ function furnPanel(f){
       <label>${tr('中心','Center')} Y (mm)<input type="number" id="fY" ${attached ? 'disabled' : ''} value="${Math.round(f.cy)}" step="10"></label>
       <label>${tr('旋转','Rotation')} (°)<input type="number" id="fR" ${fixedAngle ? 'disabled' : ''} value="${f.rot}" step="15"></label>
       <label>${tr('颜色','Color')}<input type="color" id="fC" value="${f.color}"></label>${distances ? `
-      ${distances}` : ''}
+      ${distances}` : ''}${floorClearance ? `
+      ${floorClearance}` : ''}
     </div>
     ${ctx && (canUseSurface(f.type) || canUseWall(f.type) || usesCeiling(f.type) || canRecess(f.type)) ? placementPanel(f,ctx)
       : `<div class="muted" style="margin-top:8px">${tr('占地面积','Footprint')} ${fmt(f.w*f.d/1e6)} m²</div>`}
@@ -775,8 +780,9 @@ function placementPanel(f,ctx){
   }[pose.kind];
   const host = p?.kind === 'surface' && ctx.furniture.get(p.hostId);
   const vertical = mountClearances(f,ctx);
+  const floorAppliance = allApplianceTypes.has(f.type) && !vertical && pose.kind === 'floor';
   return `<div class="place-panel">
-    <div class="muted" data-placement-status="${pose.kind}">${status}${host ? ` · ${esc(nm(host.name))}` : ''}</div>
+    ${floorAppliance ? '' : `<div class="muted" data-placement-status="${pose.kind}">${status}${host ? ` · ${esc(nm(host.name))}` : ''}</div>`}
     ${vertical ? `<div class="form">
       <label>Z1 · ${tr('离地','Floor clearance')} (mm)<input type="number" id="mountHeight" data-mount-axis="Z1" min="0" step="1" value="${Math.round(vertical.bottom)}"></label>
       <label>Z2 · ${tr('距天花','Ceiling clearance')} (mm)<input type="number" id="mountCeilingGap" data-mount-axis="Z2" min="0" step="1" value="${Math.max(0,Math.round(vertical.ceiling-vertical.top))}"></label>
@@ -936,6 +942,7 @@ function bindFurnPanel(f){
         next.height = Math.max(usesWorktopHeight(type) ? 50 : 1,height);
       }
       if (next.placement && resolvedPlacement(next,ctx).kind !== next.placement.kind) next.placement = undefined;
+      if (!allApplianceTypes.has(type)) delete next.floorClearance;
       Object.assign(g,next);
     });
   };
@@ -982,6 +989,23 @@ function bindFurnPanel(f){
       else { input.value = input.defaultValue; reportPlacementFailure(f.placement.kind,'fit'); }
     };
   });
+  const clearance = $('#fFloorClearance');
+  if (clearance) clearance.onchange = e => {
+    const target = e.target.valueAsNumber;
+    if (!Number.isFinite(target)){ e.target.value = e.target.defaultValue; return; }
+    const ctx = currentPlacements();
+    const natural = resolvedPlacement({ ...f, floorClearance: 0 }, ctx).base;
+    const height = usesCeiling(f.type) ? ceilingItemHeight(f) : furnitureHeight(f,ctx.ceiling);
+    const base = Math.max(0, Math.min(Math.round(target), ctx.ceiling-height));
+    const offset = Math.round(base-natural);
+    const pose = resolvedPlacement({ ...f, floorClearance: offset }, ctx);
+    if (pose.kind !== resolvedPlacement(f,ctx).kind){
+      e.target.value = e.target.defaultValue;
+      toast(tr('高度超出当前安装空间','The height exceeds the available installation space.'),'error');
+      return;
+    }
+    upd(g => g.floorClearance = offset);
+  };
 }
 
 /* ======================= 操作 ======================= */

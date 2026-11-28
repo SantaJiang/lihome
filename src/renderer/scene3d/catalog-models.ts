@@ -236,6 +236,22 @@ function storageModel(layout: string, k: Kit) {
       }
       for (const x of [-.46, .46]) for (let i = 0; i < 18; i++) box(.017, .009, .007, x, .08 + .049 * i, .475, metal)
       break
+    case 'metalrack5': {
+      frame(0, '#d2dad6')
+      const levels = [.05, .27, .49, .71, .93]
+      for (const y of levels) {
+        box(.97, Math.min(.014, .012 / height), .94, 0, y, 0, c)
+        for (const z of [-.45, .45]) box(.96, .012, .02, 0, y, z, '#b8c2bd')
+      }
+      for (const x of [-.46, .46]) {
+        for (let i = 0; i < 4; i++) {
+          const y0 = .05 + .22 * i, z0 = i % 2 ? .44 : -.44
+          rod([x, y0, z0], [x, y0 + .22, -z0], .006, '#aeb8b4')
+        }
+        for (let i = 0; i < 24; i++) box(.009, .005, .004, x, .06 + .038 * i, .468, '#9ba5a1')
+      }
+      break
+    }
     case 'rails':
     case 'peg':
     case 'ledge':
