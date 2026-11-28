@@ -12,6 +12,7 @@ import {
 } from '../../shared/project'
 import { DEMO_ROOM_DEFS } from '../core/data'
 import { defaultState, emptyState, fixState } from '../core/defaults'
+import { effectiveFloorHoles } from '../core/levels'
 import { DEMO_PROJECT, DEMO_SHELL } from '../core/shell'
 
 function levelId(): string {
@@ -75,14 +76,20 @@ export function payloadOf(doc: ProjectDoc): ProjectPayload {
   }
 }
 
-export function projectFileOf(doc: ProjectDoc): ProjectFile {
+export function projectFileOf(doc: ProjectDoc, scope: 'all' | 'floor' = 'all'): ProjectFile {
   const level = doc.levels.find((l) => l.id === doc.activeLevelId) ?? doc.levels[0]
   const flat = structuredClone(level.plan)
+  const levels = scope === 'floor' ? [structuredClone(level)] : structuredClone(doc.levels)
+  if (scope === 'floor'){
+    levels[0].elevation = 0
+    // Keep the slab openings made by stairs on the omitted floor below.
+    levels[0].shell.floorHoles = structuredClone(effectiveFloorHoles(doc,level.id))
+  }
   return {
     format: PROJECT_FORMAT,
     version: PROJECT_VERSION,
-    name: doc.meta.name,
-    levels: structuredClone(doc.levels),
+    name: scope === 'floor' ? `${doc.meta.name} - ${level.name}` : doc.meta.name,
+    levels,
     activeLevelId: level.id,
     worldOrigin: [...doc.worldOrigin],
     ...flat

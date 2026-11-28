@@ -202,12 +202,17 @@ export async function rename(name: string){
   if (meta) current.meta = meta
 }
 
-export async function exportProjectFile(){
+export async function exportProjectFile(scope: 'all' | 'floor' = 'all'){
   if (!current) return
   try {
-    const file = projectFileOf(current)
+    const level = getLevel()
+    const file = projectFileOf({
+      ...current,
+      activeLevelId: level.id,
+      levels: current.levels.map(floor => floor.id === level.id ? {...level,plan:state} : floor)
+    },scope)
     const bytes = new TextEncoder().encode(JSON.stringify(file, null, 2))
-    const res = await desktop().saveFile(`${current.meta.name || 'floor-plan'}.json`, bytes, 'json')
+    const res = await desktop().saveFile(`${file.name || 'floor-plan'}.json`, bytes, 'json')
     if (!res.saved && res.error) toast(tr('导出失败', 'Export failed'))
   } catch {
     toast(tr('导出失败', 'Export failed'))

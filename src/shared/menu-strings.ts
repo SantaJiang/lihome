@@ -5,7 +5,7 @@ interface MenuStrings {
   file: {
     menu: string
     open: string
-    save: string
+    exportFloor: string
     exportPng: string
     reset: string
     close: string
@@ -70,7 +70,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     file: {
       menu: '文件',
       open: '打开方案…',
-      save: '另存方案…',
+      exportFloor: '导出户型…',
       exportPng: '导出图片…',
       reset: '重置为默认方案',
       close: '关闭窗口',
@@ -80,7 +80,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       closeProject: '关闭项目',
       saveNow: '立即保存',
       importProject: '导入方案文件…',
-      exportProject: '导出项目文件…'
+      exportProject: '导出全部…'
     },
     edit: {
       menu: '编辑',
@@ -128,7 +128,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     file: {
       menu: '檔案',
       open: '開啟方案…',
-      save: '另存方案…',
+      exportFloor: '匯出戶型…',
       exportPng: '匯出圖片…',
       reset: '重設為預設方案',
       close: '關閉視窗',
@@ -138,7 +138,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       closeProject: '關閉專案',
       saveNow: '立即儲存',
       importProject: '匯入方案檔案…',
-      exportProject: '匯出專案檔案…'
+      exportProject: '匯出全部…'
     },
     edit: {
       menu: '編輯',
@@ -186,7 +186,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
     file: {
       menu: 'File',
       open: 'Open Plan…',
-      save: 'Save Plan As…',
+      exportFloor: 'Export Floor Plan…',
       exportPng: 'Export Image…',
       reset: 'Reset to Default Plan',
       close: 'Close Window',
@@ -196,7 +196,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       closeProject: 'Close Project',
       saveNow: 'Save Now',
       importProject: 'Import Plan File…',
-      exportProject: 'Export Project File…'
+      exportProject: 'Export All…'
     },
     edit: {
       menu: 'Edit',

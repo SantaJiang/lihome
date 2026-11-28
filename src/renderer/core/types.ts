@@ -103,7 +103,7 @@ export interface View3DAPI {
 
 export type MenuAction =
   | 'file.open'
-  | 'file.save'
+  | 'file.exportFloor'
   | 'file.exportPng'
   | 'file.reset'
   | 'edit.undo'

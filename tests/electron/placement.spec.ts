@@ -147,7 +147,7 @@ test('a standalone cabinet supports independent TVs and audio, including a wall 
     const path = join(dir,'placement-roundtrip.json')
     await app.evaluate(({BrowserWindow, dialog, Menu},path) => {
       dialog.showSaveDialog = async () => ({canceled:false,filePath:path})
-      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导出项目文件…')
+      const item = Menu.getApplicationMenu()?.items.flatMap(i => i.submenu?.items ?? []).find(i => i.label === '导出全部…')
       if (!item) throw new Error('Export command missing')
       item.click(item,BrowserWindow.getFocusedWindow()!,{} as Electron.KeyboardEvent)
     },path)

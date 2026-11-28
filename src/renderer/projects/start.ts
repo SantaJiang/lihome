@@ -94,9 +94,7 @@ function dispatchAppAction(action: MenuAction){
   switch (action){
     case 'file.open': void importFile(); return true
     case 'file.importProject': void importFile(); return true
-    case 'file.exportProject': void session?.exportProjectFile(); return true
     case 'file.saveNow': void session?.saveNow(true); return true
-    case 'file.save': app.exportJson(); return true
     case 'file.exportPng': app.exportPNG(); return true
     case 'file.reset': app.resetPlan(); return true
     case 'edit.undo':
@@ -151,7 +149,10 @@ function bindMenu(){
         await importFile()
         return
       }
-      if (action === 'file.exportProject'){ await session?.exportProjectFile(); return }
+      if (action === 'file.exportProject' || action === 'file.exportFloor'){
+        await session?.exportProjectFile(action === 'file.exportFloor' ? 'floor' : 'all')
+        return
+      }
       if (action === 'file.saveNow'){
         if (session?.hasProject()){ await session.saveNow(true) }
         return

@@ -52,7 +52,7 @@ export interface ProjectsAPI {
 
 export type MenuAction =
   | 'file.open'
-  | 'file.save'
+  | 'file.exportFloor'
   | 'file.exportPng'
   | 'file.reset'
   | 'file.newProject'
