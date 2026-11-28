@@ -4,6 +4,7 @@ export const IPC = {
   menuAction: 'menu:action',
   setLanguage: 'settings:language',
   appInfo: 'app:info',
+  nativeGamepads: 'app:native-gamepads',
   rendererError: 'app:renderer-error',
   projectsStartup: 'projects:startup',
   projectsList: 'projects:list',

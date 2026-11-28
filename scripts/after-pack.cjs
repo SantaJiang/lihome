@@ -7,6 +7,7 @@
 //    strings from the bundle at launch, so they cannot follow the in-app switch.
 const { copyFileSync, existsSync, mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
+const { buildMacGamepad } = require('./build-mac-gamepad.cjs')
 
 const LICENSE_COPIES = [
   ['LICENSE', 'LICENSE'],
@@ -36,6 +37,8 @@ module.exports = async function afterPack(context) {
   }
 
   if (context.electronPlatformName !== 'darwin') return
+  const { Arch } = require('electron-builder')
+  buildMacGamepad(resources, Arch[context.arch])
   for (const [locale, body] of Object.entries(NAMES)) {
     const dir = join(resources, `${locale}.lproj`)
     mkdirSync(dir, { recursive: true })

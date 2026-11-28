@@ -17,6 +17,7 @@ import { buildMenu } from './menu'
 import { initProjectStore, installProjectIpc } from './projects'
 import { getLanguage, getVersion, setLanguage } from './settings'
 import { loadWindowState, trackWindowState } from './window-state'
+import { monitorWalkGamepads } from './walk-gamepad'
 
 app.setName('Lihome')
 if (process.env.FLOORCRAFT_USER_DATA) app.setPath('userData', process.env.FLOORCRAFT_USER_DATA)
@@ -157,6 +158,7 @@ if (!gotLock) {
       ? devUrl + (e2e ? (devUrl.includes('?') ? '&' : '?') + e2e : '')
       : 'app://lihome/index.html' + (e2e ? '?' + e2e : '')
     void win.loadURL(url)
+    monitorWalkGamepads(win)
   }
 
   function registerProtocol(){

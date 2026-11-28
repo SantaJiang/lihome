@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 — 2026-11-29
+
+- Read connected controllers through macOS GameController so Switch Pro input works in the desktop app. Enter walkthrough directly in controller mode when a controller is connected and show its controls in the upper-right corner.
+
 ## 1.1.0 — 2026-11-28
 
 - Open the walkthrough scene fullscreen and press Escape to return to the editor.

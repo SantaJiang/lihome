@@ -5,7 +5,8 @@ import type {
   Lang,
   MenuAction,
   ProjectCreateInput,
-  SaveKind
+  SaveKind,
+  WalkGamepadState
 } from '../shared/types'
 import type { ProjectPayload } from '../shared/project'
 
@@ -26,6 +27,13 @@ const projects: DesktopAPI['projects'] = {
   reveal(id: string) { return ipcRenderer.invoke(IPC.projectsReveal, id) },
   setMigrated(v: boolean) { return ipcRenderer.invoke(IPC.projectsSetMigrated, v) }
 }
+
+let nativeGamepads: WalkGamepadState[] = []
+const gamepadListeners = new Set<(gamepads: WalkGamepadState[]) => void>()
+ipcRenderer.on(IPC.nativeGamepads, (_event, gamepads: WalkGamepadState[]) => {
+  nativeGamepads = gamepads
+  for (const listener of gamepadListeners) listener(gamepads)
+})
 
 const api: DesktopAPI = {
   isDesktop: true,
@@ -48,6 +56,11 @@ const api: DesktopAPI = {
   },
   getAppInfo() {
     return ipcRenderer.invoke(IPC.appInfo)
+  },
+  onNativeGamepads(cb) {
+    gamepadListeners.add(cb)
+    cb(nativeGamepads)
+    return () => { gamepadListeners.delete(cb) }
   },
   projects,
   closeWindow() {

@@ -20,6 +20,16 @@ export type Lang = 'zh' | 'zht' | 'en'
 export type ToolUse = 'once' | 'repeat'
 export type GamepadAxis = 'invertY' | 'invertZ'
 export type GamepadSettings = Record<GamepadAxis, boolean>
+export interface WalkGamepadState {
+  id: string
+  nintendo: boolean
+  axes: readonly [number, number, number, number]
+  interact: boolean
+  exit: boolean
+  run: boolean
+  dpadX: number
+  dpadY: number
+}
 export type SaveKind = 'json' | 'png'
 
 export interface ProjectStartup {
@@ -121,6 +131,7 @@ export interface DesktopAPI {
   setLanguage(lang: Lang): void
   reportError(info: unknown): void
   getAppInfo(): Promise<AppInfo>
+  onNativeGamepads(cb: (gamepads: WalkGamepadState[]) => void): () => void
   projects: ProjectsAPI
   closeWindow(): void
   notifyProjectState(open: boolean): void

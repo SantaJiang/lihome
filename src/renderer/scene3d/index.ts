@@ -13,7 +13,7 @@ import { WORLD_ORIGIN } from '../core/env'
 import { getLevel, getLevels, getProject } from '../core/shell'
 import { walkStart } from '../core/walk-start'
 import { gamepadSettings } from '../core/gamepad-settings'
-import { walkGamepad } from './walk-gamepad'
+import { browserWalkGamepad, walkGamepad } from './walk-gamepad'
 import { effectiveFloorHoles } from '../core/levels'
 import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins, wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
@@ -94,7 +94,7 @@ function init(){
   });
   walkCtl.addEventListener('unlock', () => {
     clearWalkKeys();
-    if (opt.mode === 'walk') leaveWalkFullscreen();
+    if (opt.mode === 'walk' && !connectedPad) leaveWalkFullscreen();
     syncWalkUI();
   });
 
@@ -253,7 +253,7 @@ function init(){
       if (tap){ const h = pick(e); if (h?.door && h.dist < 3.5) h.door.open = !h.door.open; }   // 漫游时点门开关
       return;
     }
-    if (opt.mode === 'walk' && tap && e.button === 0 && !walkCtl.isLocked && !touchWalk){
+    if (opt.mode === 'walk' && tap && e.button === 0 && !walkCtl.isLocked && !touchWalk && !connectedPad){
       startPointerWalk();
       return;
     }
@@ -2105,37 +2105,39 @@ function syncHint3d(){
   let hint = HINT_ORBIT();
   if (opt.mode === 'walk'){
     hint = touchWalk ? HINT_TOUCHWALK() : HINT_WALK();
-    if (padWalking){
-      hint = connectedPad.nintendo
-        ? tr('左摇杆移动 · 右摇杆转向 · ZR 快走 · A 开关门 · B 退出漫游', 'Left stick moves · Right stick looks · ZR runs · A toggles doors · B exits')
-        : tr('左摇杆移动 · 右摇杆转向 · 右扳机快走 · 下方键开关门 · 右侧键退出漫游', 'Left stick moves · Right stick looks · Right trigger runs · Bottom button toggles doors · Right button exits');
-    }
     if (walkFullscreen()){
-      if (!pointerWalking() && !touchWalk && !padWalking){
+      if (!pointerWalking() && !touchWalk){
         hint = COARSE ? tr('点按画面开始漫游 · Esc 退出全屏', 'Tap the scene to start · Esc exits fullscreen')
           : tr('点击画面启用鼠标转向 · Esc 退出全屏', 'Click the scene for mouse look · Esc exits fullscreen');
       } else hint += tr(' · Esc 退出全屏', ' · Esc exits fullscreen');
-    } else if (!touchWalk && !padWalking) hint += tr(' · Esc 暂停', ' · Esc pauses');
+    } else if (!touchWalk) hint += tr(' · Esc 暂停', ' · Esc pauses');
   }
   $('#hint3d').textContent = hint;
 }
 let touchWalk = false;
-let connectedPad = null, padWalking = false, heldPadButtons = 0, syncPadButtons = false;
+let nativeGamepads = [], connectedPad = null, heldPadButtons = 0, syncPadButtons = false;
+window.desktop?.onNativeGamepads(pads => { nativeGamepads = pads; });
 const joy = {x:0, y:0, id:null}, eul = new THREE.Euler(0, 0, 0, 'YXZ');
 const pointerWalking = () => document.pointerLockElement === host;
 const walkFullscreen = () => (document.fullscreenElement || document.webkitFullscreenElement) === host;
 
 function syncWalkUI(){
   const walking = opt.mode === 'walk', locked = pointerWalking(), full = walkFullscreen();
+  const gamepadMode = walking && !!connectedPad;
   host.classList.toggle('walking', walking);
   $('#walkActions').hidden = !walking;
-  $('#walkOverlay').style.display = walking && !locked && !touchWalk && !padWalking && !full ? 'flex' : 'none';
-  $('#cross').style.display = walking && (locked || padWalking) ? 'block' : 'none';
+  $('#walkOverlay').style.display = walking && !locked && !touchWalk && !gamepadMode && !full ? 'flex' : 'none';
+  $('#cross').style.display = walking && (locked || gamepadMode) ? 'block' : 'none';
   $('#joy').style.display = walking && touchWalk ? 'block' : 'none';
-  const start = $('#walkPadStart');
-  start.hidden = !connectedPad;
-  start.textContent = connectedPad?.nintendo ? tr('按 A 开始漫游', 'Press A to start walking')
-    : tr('按手柄下方键开始漫游', 'Press the bottom face button to start walking');
+  $('#hint3d').hidden = gamepadMode;
+  $('#walkPadMode').hidden = !gamepadMode;
+  if (gamepadMode){
+    $('#walkPadModeTitle').textContent = connectedPad.nintendo
+      ? tr('Switch 手柄模式', 'Switch Controller Mode') : tr('手柄模式', 'Controller Mode');
+    $('#walkPadHint').textContent = connectedPad.nintendo
+      ? tr('左摇杆移动 · 右摇杆转向 · ZR 快走 · A 开关门 · B 退出漫游', 'Left stick moves · Right stick looks · ZR runs · A toggles doors · B exits')
+      : tr('左摇杆移动 · 右摇杆转向 · 右扳机快走 · 下方键开关门 · 右侧键退出漫游', 'Left stick moves · Right stick looks · Right trigger runs · Bottom button toggles doors · Right button exits');
+  }
   const fullscreen = $('#walkFullscreen');
   fullscreen.textContent = full ? tr('退出全屏', 'Exit fullscreen') : tr('全屏', 'Fullscreen');
   fullscreen.title = full ? tr('退出全屏（Esc）', 'Exit fullscreen (Esc)') : fullscreen.textContent;
@@ -2167,23 +2169,27 @@ function rotateWalkView(yaw, pitch){
 }
 function lookBy(dx, dy){ rotateWalkView(dx * .005, dy * .005); }
 function startPointerWalk(){
+  if (connectedPad) return;
   if (COARSE || !host.requestPointerLock){ startTouchWalk(); return; }
   void Promise.resolve(host.requestPointerLock()).catch(() => {
     if (opt.mode === 'walk') startTouchWalk();
   });
 }
 function startTouchWalk(){
-  if (touchWalk) return;
+  if (touchWalk || connectedPad) return;
   touchWalk = true;
   syncWalkUI();
 }
 function clearWalkKeys(){ for (const key in keys) delete keys[key]; }
+function stopTouchWalk(){
+  touchWalk = false; joy.x = joy.y = 0; joy.id = null; $('#joy i').style.transform = '';
+}
 function stopWalk(){
   if (pointerWalking()) walkCtl.unlock();
   leaveWalkFullscreen();
   clearWalkKeys();
-  touchWalk = false; joy.x = joy.y = 0; joy.id = null; $('#joy i').style.transform = '';
-  connectedPad = null; padWalking = false; heldPadButtons = 0; syncPadButtons = false;
+  stopTouchWalk();
+  connectedPad = null; heldPadButtons = 0; syncPadButtons = false;
   syncWalkUI();
 }
 function bindJoystick(){
@@ -2221,6 +2227,7 @@ function setMode(m){
       camera.position.set(wx(position[0]),eye,wz(position[1]));
       camera.lookAt(wx(target[0]),eye-.10,wz(target[1]));
     }
+    syncWalkController(findWalkGamepad());
     syncWalkUI();
   } else {
     stopWalk(); orbit.enabled = true;
@@ -2243,42 +2250,40 @@ function toggleWalkDoor(){
   if (h?.door && h.dist < 2.5) h.door.open = !h.door.open;
 }
 
+function findWalkGamepad(){
+  const pads = nativeGamepads.length ? nativeGamepads : Array.from(navigator.getGamepads?.() ?? [])
+    .filter(pad => pad?.connected && pad.mapping === 'standard' && pad.axes.length >= 4).map(browserWalkGamepad);
+  return pads.find(pad => pad.id === connectedPad?.id) ?? pads.find(pad => pad.nintendo) ?? pads[0] ?? null;
+}
+function walkPadButtons(pad){ return pad ? Number(pad.interact) | (Number(pad.exit) << 1) : 0; }
+function syncWalkController(pad){
+  if (pad?.id === connectedPad?.id) return false;
+  connectedPad = pad;
+  heldPadButtons = walkPadButtons(pad);
+  if (pad){
+    clearWalkKeys();
+    stopTouchWalk();
+    if (pointerWalking()) walkCtl.unlock();
+  }
+  return true;
+}
 function readWalkPad(){
-  const pads = navigator.getGamepads?.() ?? [];
-  const supported = pad => pad?.connected && pad.mapping === 'standard' && pad.axes.length >= 4;
-  const pad = supported(pads[connectedPad?.index]) ? pads[connectedPad.index] : Array.from(pads).find(supported);
-  if (!pad){
-    if (connectedPad){
-      connectedPad = null; padWalking = false; heldPadButtons = 0;
-      syncWalkUI();
-    }
-    return null;
-  }
-  const input = walkGamepad(pad, gamepadSettings);
-  if (connectedPad?.index !== pad.index || connectedPad.id !== pad.id){
-    connectedPad = {index:pad.index, id:pad.id, nintendo:input.nintendo};
-    padWalking = false; heldPadButtons = 0;
-    syncWalkUI();
-  }
-  const buttons = Number(input.interact) | (Number(input.exit) << 1);
-  if (!document.hasFocus()){ syncPadButtons = true; return null; }
+  const pad = findWalkGamepad();
+  if (syncWalkController(pad)) syncWalkUI();
+  if (!pad) return null;
+  const buttons = walkPadButtons(pad);
   const pressed = syncPadButtons ? 0 : buttons & ~heldPadButtons;
   heldPadButtons = buttons;
   syncPadButtons = false;
   if (pressed & 2){ setMode('orbit'); return null; }
-  if (padWalking || pointerWalking() || touchWalk || walkFullscreen()){
-    if (pressed & 1) toggleWalkDoor();
-  }
-  if (!padWalking && (pressed & 1 || input.strafe || input.forward || input.yaw || input.pitch)){
-    padWalking = true;
-    syncWalkUI();
-  }
-  return padWalking ? input : null;
+  if (pressed & 1) toggleWalkDoor();
+  return walkGamepad(pad, gamepadSettings);
 }
 
 function stepWalk(dt){
+  if (!document.hasFocus()){ syncPadButtons = true; return; }
   const pad = readWalkPad();
-  if (opt.mode !== 'walk' || !document.hasFocus()) return;
+  if (opt.mode !== 'walk') return;
   if (!pointerWalking() && !touchWalk && !pad && !walkFullscreen()) return;
   if (pad && (pad.yaw || pad.pitch)) rotateWalkView(pad.yaw * 2.4 * dt, pad.pitch * 1.75 * dt);
   const sp = (keys.ShiftLeft || keys.ShiftRight || pad?.run ? 2.6 : 1.4) * dt, fwd = new THREE.Vector3();
@@ -2296,7 +2301,7 @@ function stepWalk(dt){
   if (!blocked(p.x, p.z + mv.z)) p.z += mv.z;
 }
 addEventListener('keydown', e => {
-  if (!active || opt.mode !== 'walk' || e.target.matches?.('input,select,textarea')) return;
+  if (!active || opt.mode !== 'walk' || connectedPad || e.target.matches?.('input,select,textarea')) return;
   keys[e.code] = true;
   if (e.code === 'KeyE' && !e.repeat) toggleWalkDoor();
 });

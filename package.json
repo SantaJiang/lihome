@@ -1,6 +1,6 @@
 {
   "name": "lihome",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "立家 Lihome — a 1:1 desktop port of the floorplan-3d HTML app",
   "productName": "Lihome",
@@ -8,8 +8,8 @@
   "license": "MIT",
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "node scripts/build-mac-gamepad.cjs && electron-vite dev",
+    "build": "node scripts/build-mac-gamepad.cjs && electron-vite build",
     "build:web": "vite build --config vite.web.config.ts && node scripts/copy-licenses.mjs out/web",
     "preview:web": "node tools/serve.mjs out/web",
     "start": "electron-vite preview",
