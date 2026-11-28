@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10 — 2026-11-28
+
+- Fade walls that block interior views while orbiting in 3D. Multiple blocking walls fade together and recover as the camera moves.
+- Toggle the effect under Display. Keep ordinary wall rendering in overhead and walkthrough views.
+
 ## 1.0.9 — 2026-11-28
 
 - Mirror or rotate the complete floor plan, keeping floors, furniture and openings aligned.

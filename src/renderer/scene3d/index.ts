@@ -1,6 +1,7 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
 import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
 import { buildCatalogModel } from './catalog-models'
+import { occlusionSamples, WallOcclusion } from './wall-occlusion'
 import { $ } from '../plan/dom'
 import { ROOMS, WALLS, WALL_IDS, WINS, DOORS, SLIDES, LEVEL_REVISION, DEMO_WALL_RECTS } from '../core/data'
 import { WORLD_ORIGIN } from '../core/env'
@@ -37,12 +38,14 @@ const storeyMetres = (level = getLevel()) => level.storeyHeight / 1000;
 const cutHeight = (level = getLevel()) => opt.cut === FULL_CUT ? storeyMetres(level) : Math.min(opt.cut, storeyMetres(level));
 const wx = x => (x - OX) / 1000, wz = y => (y - OY) / 1000, M = v => v / 1000;
 const SW = () => stage.clientWidth, SH = () => stage.clientHeight;
-const opt = {cut:FULL_CUT, furn:true, labels:true, night:false, hour:10, mode:'orbit'};
+const opt = {cut:FULL_CUT, furn:true, labels:true, night:false, hour:10, mode:'orbit', wallOcclusion:true};
 
 let inited = false, active = false, raf = 0, anim = null, fly = null;
 let renderer, labelRenderer, scene, camera, orbit, walkCtl, hemi, sun, ground, glassMat, wallMat, capMat, frameMat;
 let archFloor, archUp, furnG, labelG, lampG, colliders = [], selKey = null, selHelper = null;
 const auxG = new THREE.Group();
+const wallOcclusion = new WallOcclusion();
+let wallOcclusionDirty = true;
 let allFloorsOn = false, activeElevM = 0;
 let sigArch = '', sigFurn = '', sigLabels = '', grow = 1, furnGrow = 1;
 let furnTopY = 2.6, wallClipOn = false, furnClipOn = false, clipWallDirty = false, clipFurnDirty = false;
@@ -1239,6 +1242,7 @@ function wallBox([x0, y0, x1, y1], yb, yt, m, wallId){
   const o = new THREE.Mesh(new THREE.BoxGeometry(M(x1-x0), yt-yb, M(y1-y0)), m || [wallMat, wallMat, capMat, wallMat, wallMat, wallMat]);
   o.position.set(wx((x0+x1)/2), (yb+yt)/2, wz((y0+y1)/2)); o.castShadow = o.receiveShadow = true; archUp.add(o);
   if (wallId) o.userData.mountWall = wallId;
+  o.userData.occlusionWalls = [wallId ?? `legacy:${x0},${y0},${x1},${y1}`];
   // 漫游辅助：墙体棱线 + 踢脚线，让相邻墙面、墙角一眼可分（仅漫游模式显示）
   const ln = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry), edgeMat); ln.position.copy(o.position); ln.userData.walkOnly = true; ln.visible = opt.mode === 'walk'; archUp.add(ln);
   if (yb <= .001){
@@ -1267,13 +1271,19 @@ function extrudeWallInterval(w, t0, t1, y0, y1, material, target = archUp){
   extrudeWallOutline(wallSegmentOutline(w,t0,t1),y0,y1,material,target, w.id);
 }
 
-function extrudeWallOutline(poly, y0, y1, material, target, wallId){
+function extrudeWallOutline(poly, y0, y1, material, target, wallId, joiningWalls){
   if (y1-y0 <= .002) return;
   const geo = new THREE.ExtrudeGeometry(shapeOf(poly), { depth: y1 - y0, bevelEnabled: false });
   geo.rotateX(-Math.PI/2);
   geo.translate(0, y0, 0);
   const m = mesh(geo, material);
-  if (wallId && material !== glassMat) m.userData.mountWall = wallId;
+  if (wallId && material !== glassMat){
+    m.userData.mountWall = wallId;
+    m.userData.occlusionWalls = [wallId];
+  } else if (joiningWalls){
+    m.userData.occlusionWalls = joiningWalls;
+    m.userData.occlusionJoin = true;
+  }
   target.add(m);
 }
 
@@ -1330,7 +1340,7 @@ function buildCustomStructure(shell, target = archUp, withColliders = true, cut 
   }
   for (const {walls,outline} of wallCornerJoins(shell.walls)){
     const top = Math.min(cut,walls[0].height/1000,walls[1].height/1000);
-    extrudeWallOutline(outline,0,top,wallMats,target);
+    extrudeWallOutline(outline,0,top,wallMats,target,undefined,walls.map(w => w.id));
   }
 }
 
@@ -1352,6 +1362,7 @@ function buildLevelMassing(level, group){
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(M(x1 - x0), h, M(y1 - y0)), wallMat);
       mesh.position.set(wx((x0 + x1) / 2), h / 2, wz((y0 + y1) / 2));
       mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.occlusionWalls = ['w'+i];
       group.add(mesh);
     });
   } else {
@@ -1365,6 +1376,7 @@ function buildLevelMassing(level, group){
 }
 
 function buildAllFloorsAux(){
+  invalidateWallOcclusion();
   clearGroup(auxG);
   const project = getProject();
   const activeId = getLevel().id;
@@ -1372,6 +1384,7 @@ function buildAllFloorsAux(){
     if (lv.id === activeId) continue;
     const g = new THREE.Group();
     g.position.y = lv.elevation / 1000;
+    g.userData.occlusionLevel = lv.id;
     buildLevelMassing(lv, g);
     auxG.add(g);
   }
@@ -1417,6 +1430,7 @@ function setAllFloors(v){
     if (opt.mode === 'walk') setMode('orbit');
     flyTo(wholePose(), 900);
   } else {
+    invalidateWallOcclusion();
     auxG.visible = false;
     clearGroup(auxG);
     applyAllFloorsVisibility();
@@ -1425,6 +1439,7 @@ function setAllFloors(v){
 }
 
 function buildArch(){
+  invalidateWallOcclusion();
   clearGroup(archFloor); clearGroup(archUp); lampG.clear(); doors.length = 0; colliders = [];
   OX = WORLD_ORIGIN[0]; OY = WORLD_ORIGIN[1];
   const top = cutHeight(), ceiling = storeyMetres();
@@ -1500,6 +1515,33 @@ function buildArch(){
     });
   });
   clipWallDirty = true; applyLight(); applyGrow();
+}
+
+function invalidateWallOcclusion(){
+  if (!window.desktop) return;
+  wallOcclusion.clear();
+  wallOcclusionDirty = true;
+}
+
+function updateWallOcclusion(dt,now){
+  if (!window.desktop) return;
+  const horizontal = Math.hypot(camera.position.x-orbit.target.x,camera.position.z-orbit.target.z);
+  if (!opt.wallOcclusion || opt.mode !== 'orbit' || anim || stage.classList.contains('animating') ||
+      horizontal < Math.abs(camera.position.y-orbit.target.y)*.18 || placementTool() === 'wall'){
+    wallOcclusion.restore();
+    return;
+  }
+  if (wallOcclusionDirty){
+    const level = getLevel(), origin = [OX,OY];
+    const groups = [{root:archUp,levelId:level.id,samples:occlusionSamples(level,origin,activeElevM)}];
+    if (allFloorsOn) for (const root of auxG.children){
+      const floor = getLevels().find(l => l.id === root.userData.occlusionLevel);
+      if (floor) groups.push({root,levelId:floor.id,samples:occlusionSamples(floor,origin,floor.elevation/1000)});
+    }
+    wallOcclusion.setModel(groups);
+    wallOcclusionDirty = false;
+  }
+  wallOcclusion.update(camera,dt,now);
 }
 
 const pendingMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.26, depthWrite:false});
@@ -1657,7 +1699,7 @@ async function enter(){
   init(); active = true;
   renderer.setSize(SW(), SH()); labelRenderer.setSize(SW(), SH()); camera.aspect = SW()/SH(); camera.updateProjectionMatrix();
   sync(true);
-  opt.mode = 'orbit'; orbit.enabled = false; showLabels(false);
+  opt.mode = 'orbit'; orbit.enabled = false; showLabels(false); syncWallOcclusionButton();
   const A = planPose(), B = isoFrom(A);
   grow = 0; furnGrow = 0; applyGrow(); setPose(A);
   stage.classList.add('animating');
@@ -1674,6 +1716,7 @@ async function enter(){
   stage.classList.remove('animating');
 }
 async function exit(){
+  wallOcclusion.restore();
   if (opt.mode === 'walk'){ walkCtl.unlock(); stopTouchWalk(); $('#hint3d').textContent = HINT_ORBIT; $('#walkOverlay').style.display = 'none'; $('#cross').style.display = 'none';
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir); orbit.target.copy(camera.position).addScaledVector(dir, 3).setY(0); opt.mode = 'orbit'; syncModeBtns(); }
   fly = null; orbit.enabled = false; showLabels(false); stage.classList.add('animating');
@@ -1700,7 +1743,7 @@ function pick(e){
   const hits = ray.intersectObjects([...(opt.furn ? [furnG] : []), archUp, archFloor], true);
   for (const h of hits){
     let o = h.object;
-    if (o.material === glassMat || (window.desktop && !visibleToPlacement(o))) continue;
+    if (o.material === glassMat || (window.desktop && (!visibleToPlacement(o) || wallOcclusion.isFaded(o)))) continue;
     if (o.userData.door) return {door:o.userData.door, dist:h.distance};
     if (o.userData.room) return {room:o.userData.room};
     while (o && !o.userData.fid && o !== scene) o = o.parent;
@@ -1746,6 +1789,7 @@ function placementAt(f,x,y,mode,grabHeight,wallId){
     // A ceiling seen from above is hidden by the planning camera. Actual walls
     // and glass still stop picking, including doors and window openings.
     if (object.userData.ceiling) continue;
+    if (mode === 'surface' && wallOcclusion.isFaded(object)) continue;
     const pt = [point.x*1000+OX,point.z*1000+OY];
     const height = (point.y-activeElevM)*1000;
     if (mode === 'surface' && node){
@@ -1807,7 +1851,8 @@ function groundAt(x, y){
   ground0.constant = -activeElevM;
   if (!ray.ray.intersectPlane(ground0, hit) || hit.distanceTo(camera.position) > 60) return null;
   // 视线先碰到墙体（或飘窗台）时，落点取碰到的位置，而不是穿过墙落到看不见的墙后
-  const wall = ray.intersectObjects([archUp, archFloor], true).find(h => h.object.material !== glassMat && h.object.visible);
+  const wall = ray.intersectObjects([archUp, archFloor], true).find(h => h.object.material !== glassMat && h.object.visible &&
+    (!window.desktop || !wallOcclusion.isFaded(h.object)));
   if (wall && wall.distance < hit.distanceTo(camera.position) - .01) hit.set(wall.point.x, activeElevM, wall.point.z);
   const px = v => new THREE.Vector2(v.x*r.width/2, v.y*r.height/2), a = px(hit.clone().project(camera));
   const s = Math.max(a.distanceTo(px(hit.clone().add(new THREE.Vector3(1, 0, 0)).project(camera))),
@@ -1866,6 +1911,8 @@ function setMode(m){
   if (anim) return;
   if (m === 'walk' && allFloorsOn) setAllFloors(false);
   opt.mode = m;
+  if (m !== 'orbit') wallOcclusion.restore();
+  syncWallOcclusionButton();
   if (window.desktop) for (const node of furnG.children) if (node.userData.pending) node.visible = m !== 'walk'; syncModeBtns();
   if (m === 'walk'){
     window.select(null);
@@ -1926,6 +1973,15 @@ addEventListener('keyup', e => keys[e.code] = false);
 /* ======================= 工具栏 ======================= */
 function syncModeBtns(){ document.querySelectorAll('#modes3d .btn').forEach(b => b.classList.toggle('on', b.dataset.mode === opt.mode)); }
 function syncCutBtns(){ document.querySelectorAll('[data-cut]').forEach(b => b.classList.toggle('on', +b.dataset.cut === opt.cut)); }
+function syncWallOcclusionButton(){
+  const button = $('#wallOcclusionBtn');
+  if (!button) return;
+  button.textContent = tr('遮挡墙半透明','Fade blocking walls');
+  button.title = tr('在鸟瞰斜视中淡化挡住室内视线的墙体','Fade walls that block interior views while orbiting');
+  button.disabled = opt.mode !== 'orbit';
+  button.classList.toggle('on',opt.wallOcclusion);
+  button.setAttribute('aria-pressed',String(opt.wallOcclusion));
+}
 function syncWalkTexts(){
   const t = COARSE
     ? [tr('点击开始，从入户门进入', 'Tap to start at the front door'), tr('左下摇杆移动 · 在画面上拖动转向', 'Joystick moves · drag on screen to look'),
@@ -1954,6 +2010,18 @@ function bindUI(){
     if (k === 'labels') showLabels(opt.labels && opt.mode === 'orbit' && !anim);
     if (k === 'night') applyLight();
   });
+  if (window.desktop){
+    const button = document.createElement('button');
+    button.className = 'btn chip';
+    button.id = 'wallOcclusionBtn';
+    button.onclick = () => {
+      opt.wallOcclusion = !opt.wallOcclusion;
+      if (!opt.wallOcclusion) wallOcclusion.restore();
+      syncWallOcclusionButton();
+    };
+    $('#toggles3d').append(button);
+    syncWallOcclusionButton();
+  }
   $('#sun').oninput = e => { opt.hour = +e.target.value; applyLight(); };
 }
 
@@ -1968,6 +2036,7 @@ function loop(){
   else if (opt.mode === 'orbit') orbit.update();
   else stepWalk(dt);
   doors.forEach(d => { const tg = d.open ? d.a1 : d.a0; d.cur += (tg - d.cur) * Math.min(1, dt*6); d.pivot.rotation.y = d.cur; });
+  updateWallOcclusion(dt,now);
   updateSel();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
@@ -1984,7 +2053,7 @@ function shot(){
   hidden.forEach(o => o.visible = true);
 }
 
-function relang(){ syncWalkTexts(); if (inited) buildLabels(); }
+function relang(){ syncWalkTexts(); syncWallOcclusionButton(); if (inited) buildLabels(); }
 
 window.View3D = {enter, exit, relang, sync:() => sync(), shot, groundAt, placementAt, showPlacementPreview, flyToRoom:id => active && !anim && flyToRoom(id), walking:() => active && opt.mode === 'walk', setAllFloors, allFloors:() => allFloorsOn};
 
@@ -1997,6 +2066,7 @@ if (window.desktop && new URLSearchParams(location.search).get('e2e')){
       camera.lookAt(orbit.target); camera.updateMatrixWorld(); orbit.update();
     },
     testAnimationDone: () => !anim && !fly,
+    testWallOcclusion: () => wallOcclusion.values(),
     testProjection(x,y,z){
       const v = new THREE.Vector3(wx(x),M(y)+activeElevM,wz(z)).project(camera);
       const r = renderer.domElement.getBoundingClientRect();
