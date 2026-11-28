@@ -1,6 +1,7 @@
 import type { Lang, MenuAction, OpenResult, ProjectDoc, ProjectStartup } from '../../shared/types'
 import { setBootProject } from '../core/boot-state'
 import { LANG, setLangCode, tr } from '../core/i18n'
+import { setToolUse } from '../core/tool-use'
 import { Gallery } from './gallery'
 import {
   docFromImport,
@@ -118,8 +119,8 @@ function dispatchAppAction(action: MenuAction){
     case 'view.togglePanel': app.drawer('panel', undefined); return true
     case 'view.fullscreen': app.toggleFullscreen(); return true
     case 'tool.select': app.setTool('select'); return true
-    case 'tool.measure': app.setTool('measure'); return true
-    case 'tool.demolish': app.setTool('demolish'); return true
+    case 'tool.measure': app.activateTool('measure'); return true
+    case 'tool.demolish': app.activateTool('demolish'); return true
     case 'mode.orbit': click('#modes3d [data-mode="orbit"]'); return true
     case 'mode.walk': click('#modes3d [data-mode="walk"]'); return true
     default: return false
@@ -153,6 +154,11 @@ function bindMenu(){
         if (session?.hasProject()){ await session.saveNow(true) }
         return
       }
+      if (action === 'settings.toolUse.once' || action === 'settings.toolUse.repeat'){
+        setToolUse(action === 'settings.toolUse.repeat' ? 'repeat' : 'once')
+        currentApp()?.setTool('select')
+        return
+      }
       if (action === 'lang.zh' || action === 'lang.zht' || action === 'lang.en'){
         const lang: Lang = action === 'lang.zh' ? 'zh' : action === 'lang.zht' ? 'zht' : 'en'
         setLangCode(lang)
@@ -175,6 +181,7 @@ function bindMenu(){
 export async function startDesktop(){
   if (!desktop()) return
   const startup: ProjectStartup = await desktop().projects.startup()
+  setToolUse(startup.toolUse)
   if (startup.language && startup.language !== LANG) setLangCode(startup.language)
 
   gallery = new Gallery({

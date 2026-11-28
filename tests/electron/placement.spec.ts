@@ -202,6 +202,11 @@ test('desktop composes worktop appliances, laundry and ceiling fixtures across f
     }
     const desk = await page.evaluate(() =>
       (window.__floorcraft as any).state.furniture.find((f: Furniture) => f.type === 'desk') as Furniture)
+    await clickPlan(desk.cx,desk.cy)
+    await expect(page.locator('#fHeight')).toHaveValue('745')
+    await page.locator('#fHeight').fill('925')
+    await page.locator('#fHeight').blur()
+    expect((await furniture(page,desk.id)).height).toBe(925)
     const monitor = await add('monitor')
     await page.locator('#placeSurface').click()
     await clickPlan(desk.cx,desk.cy)
@@ -241,7 +246,8 @@ test('desktop composes worktop appliances, laundry and ceiling fixtures across f
     await expect(page.locator('#confirmPlacement')).toBeVisible()
     await page.locator('#confirmPlacement').click()
     expect((await furniture(page,mirror.id)).placement).toMatchObject({kind:'wall',wallId:expect.any(String)})
-    expect((await bounds(page,monitor.id)).bottom).toBe(745)
+    expect((await bounds(page,desk.id)).top).toBe(925)
+    expect((await bounds(page,monitor.id)).bottom).toBe(925)
     expect((await bounds(page,microwave.id)).bottom).toBe(890)
     expect((await bounds(page,dryer.id)).bottom).toBe(850)
     expect((await bounds(page,pendant.id)).top).toBe(3000)

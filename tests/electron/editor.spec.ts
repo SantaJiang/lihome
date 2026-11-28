@@ -47,6 +47,46 @@ async function dragPlan(page: Page, map: ReturnType<typeof mapper>, a: [number, 
   await page.waitForTimeout(250)
 }
 
+async function drawWall(page: Page, map: ReturnType<typeof mapper>, a: [number, number], b: [number, number]){
+  const tool = page.locator('[data-tool="wall"]')
+  if (await tool.getAttribute('aria-pressed') !== 'true') await tool.click()
+  await dragPlan(page,map,a,b)
+}
+
+test('moving a bed shows live distances to the room’s inner wall faces', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lihome-wall-distances-'))
+  const ctx = await launch(dir)
+  try {
+    const { page } = ctx
+    await createBlank(page)
+    await page.locator('#archGuideRect').click()
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('双人床 1.8m')
+    await page.locator('.item[data-type="bed"]').click()
+    const toScreen = (x: number, y: number) => page.locator('#plan').evaluate((el, [x, y]) => {
+      const p = new DOMPoint(x, y).matrixTransform((el as SVGSVGElement).getScreenCTM()!)
+      return { x: p.x, y: p.y }
+    }, [x, y])
+    const start = await toScreen(Number(await page.locator('#fX').inputValue()), Number(await page.locator('#fY').inputValue()))
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    const first = await toScreen(600, 400)
+    await page.mouse.move(first.x, first.y)
+    const distances = page.locator('.wall-distance text')
+    await expect(distances).toHaveText(['3580 mm', '2380 mm', '2280 mm', '1480 mm'])
+    const second = await toScreen(900, 400)
+    await page.mouse.move(second.x, second.y)
+    await expect(distances).toHaveText(['3880 mm', '2080 mm', '2280 mm', '1480 mm'])
+    await page.mouse.up()
+    await expect(distances).toHaveCount(0)
+    await expect(page.locator('#fX')).toHaveValue('900')
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('blank project: draw walls, auto rooms, place a door, change height, persist', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-editor-'))
   const ctx = await launch(dir)
@@ -56,10 +96,10 @@ test('blank project: draw walls, auto rooms, place a door, change height, persis
     if (!box) throw new Error('no plan box')
     const map = mapper(box)
 
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
 
     expect(await wallIds(ctx.page)).toBe(4)
     expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
@@ -142,10 +182,10 @@ test('dimension labels edit wall length and opening tools cancel cleanly', async
     const box = await ctx.page.locator('#plan').boundingBox()
     if (!box) throw new Error('no plan box')
     const map = mapper(box)
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
 
     // click the first dimension label, type a new length, Enter
     expect(await ctx.page.locator('#gDims .dim-edit').count()).toBeGreaterThan(0)
@@ -199,10 +239,10 @@ test('placed openings can be re-selected and dragged along their wall', async ()
     const box = await ctx.page.locator('#plan').boundingBox()
     if (!box) throw new Error('no plan box')
     const map = mapper(box)
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
     await ctx.page.locator('#arch-window').click()
     await dragPlan(ctx.page, map, [-600,-2000], [600,-2000])
 
@@ -241,10 +281,10 @@ test('doorway creates a door-sized gap without a leaf and keeps rooms separate',
     const box = await ctx.page.locator('#plan').boundingBox()
     if (!box) throw new Error('no plan box')
     const map = mapper(box)
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
 
     await ctx.page.locator('#arch-doorway').click()
     await dragPlan(ctx.page, map, [-520,-2000], [520,-2000])
@@ -352,10 +392,10 @@ test('multiple floors keep independent walls and persist the active floor', asyn
     const box = await ctx.page.locator('#plan').boundingBox()
     if (!box) throw new Error('no plan box')
     const map = mapper(box)
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
     expect(await wallIds(ctx.page)).toBe(4)
 
     await ctx.page.locator('#floorAdd').click()
@@ -399,10 +439,10 @@ test('wall endpoint and body dragging work', async () => {
     const box = await ctx.page.locator('#plan').boundingBox()
     if (!box) throw new Error('no plan box')
     const map = mapper(box)
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
 
     await ctx.page.locator('[data-tool="select"]').click()
     const top = map(-2000, -2000)
@@ -452,18 +492,18 @@ test('stairs cut the floor above and the all-floor 3D view works', async () => {
     await ctx.page.locator('#floorAdd').click()
     await ctx.page.waitForTimeout(400)
     expect(await ctx.page.locator('.floor-tab.on').textContent()).toContain('2F')
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
     expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
 
     await ctx.page.locator('.floor-tab').first().click()
     await ctx.page.waitForTimeout(500)
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -2000])
-    await dragPlan(ctx.page, map, [3000, -2000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -2000])
+    await drawWall(ctx.page, map, [3000, -2000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
     expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
 
     // place a staircase on 1F
@@ -506,14 +546,15 @@ test('diagonal walls and the arc midpoint handle work', async () => {
 
     // Free-angle diagonal wall
     await ctx.page.locator('#dwOrtho').uncheck()
-    await dragPlan(ctx.page, map, [-3000, -2000], [3000, -1000])
+    await drawWall(ctx.page, map, [-3000, -2000], [3000, -1000])
     expect(await wallIds(ctx.page)).toBe(1)
 
     // Close the rest of the shell with orthogonal walls
+    await ctx.page.locator('[data-tool="wall"]').click()
     await ctx.page.locator('#dwOrtho').check()
-    await dragPlan(ctx.page, map, [3000, -1000], [3000, 2000])
-    await dragPlan(ctx.page, map, [3000, 2000], [-3000, 2000])
-    await dragPlan(ctx.page, map, [-3000, 2000], [-3000, -2000])
+    await drawWall(ctx.page, map, [3000, -1000], [3000, 2000])
+    await drawWall(ctx.page, map, [3000, 2000], [-3000, 2000])
+    await drawWall(ctx.page, map, [-3000, 2000], [-3000, -2000])
     expect(await wallIds(ctx.page)).toBe(4)
     expect(await ctx.page.locator('#gRooms .room').count()).toBe(1)
 

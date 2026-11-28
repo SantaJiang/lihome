@@ -5,6 +5,7 @@ import {
   getLastProjectId,
   getLanguage,
   getMigratedLocalStorage,
+  getToolUse,
   setLastProjectId,
   setMigratedLocalStorage
 } from './settings'
@@ -46,6 +47,7 @@ export function installProjectIpc(trusted: (url: string) => boolean){
       projects: await s.list(),
       lastProjectId: getLastProjectId(),
       language: getLanguage(),
+      toolUse: getToolUse(),
       migratedLocalStorage: getMigratedLocalStorage()
     }
   })

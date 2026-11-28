@@ -4,10 +4,11 @@ import type {
   OpeningKind,
   Point,
   ShellDoc,
+  WallEnd,
   WallKind,
   WallSeg
 } from '../../shared/project'
-import { openingRange, pointAt, projectToWall, wallLength } from './wall-geometry'
+import { dist, isWallEndDetached, openingRange, pointAt, projectToWall, wallEnds, wallJointEnds, wallLength } from './wall-geometry'
 
 const MIN_WALL = 100
 const MIN_OPENING = 300
@@ -135,6 +136,16 @@ export function moveOpeningTo(shell: ShellDoc, id: string, t: number): boolean {
   return true
 }
 
+export function setOpeningEndDistance(shell: ShellDoc, id: string, end: WallEnd, distance: number): boolean {
+  const opening = shell.openings.find(o => o.id === id)
+  const wall = opening && shell.walls.find(w => w.id === opening.wallId)
+  if (!opening || !wall || !Number.isFinite(distance)) return false
+  const length = wallLength(wall)
+  if (distance < PIER || distance > length - opening.width - PIER) return false
+  const offset = (distance + opening.width / 2) / length
+  return moveOpeningTo(shell,id,end === 'a' ? offset : 1 - offset)
+}
+
 export function removeOpening(shell: ShellDoc, id: string): boolean {
   const n = shell.openings.length
   shell.openings = shell.openings.filter((o) => o.id !== id)
@@ -210,19 +221,47 @@ export function setWallProps(shell: ShellDoc, id: string, patch: Partial<WallSeg
   return true
 }
 
-export function moveJoint(shell: ShellDoc, at: Point, dx: number, dy: number): number {
-  let moved = 0
-  for (const w of shell.walls){
-    if (Math.hypot(w.a[0] - at[0], w.a[1] - at[1]) < 1.5){
-      w.a = [Math.round(w.a[0] + dx), Math.round(w.a[1] + dy)]
-      moved++
-    }
-    if (Math.hypot(w.b[0] - at[0], w.b[1] - at[1]) < 1.5){
-      w.b = [Math.round(w.b[0] + dx), Math.round(w.b[1] + dy)]
-      moved++
-    }
+function translateEnds(ends: ReturnType<typeof wallJointEnds>, dx: number, dy: number) {
+  for (const {wall,end} of ends){
+    const [x,y] = wall[end]
+    wall[end] = [Math.round(x + dx), Math.round(y + dy)]
   }
-  return moved
+}
+
+export function moveJoint(shell: ShellDoc, id: string, end: WallEnd, dx: number, dy: number): number {
+  const wall = shell.walls.find(w => w.id === id)
+  if (!wall) return 0
+  const ends = wallJointEnds(shell.walls,wall,end)
+  translateEnds(ends,dx,dy)
+  return ends.length
+}
+
+export function detachWallEnd(shell: ShellDoc, id: string, end: WallEnd): boolean {
+  const wall = shell.walls.find(w => w.id === id)
+  if (!wall || wallJointEnds(shell.walls,wall,end).length < 2) return false
+  wall.detachedEnds = wallEnds.filter(key => key === end || isWallEndDetached(wall,key))
+  return true
+}
+
+export function bindWallEnds(shell: ShellDoc, id: string, end: WallEnd, targetId: string, targetEnd: WallEnd): boolean {
+  const wall = shell.walls.find(w => w.id === id), target = shell.walls.find(w => w.id === targetId)
+  if (!wall || !target || wall === target || wallJointEnds(shell.walls,wall,end).length > 1) return false
+  const next = { ...wall, [end]:target[targetEnd] }
+  if (dist(next.a,next.b) < MIN_WALL) return false
+  const len = wallLength(next)
+  const ranges = shell.openings.filter(o => o.wallId === id)
+    .map(o => [o.t * len - o.width / 2, o.t * len + o.width / 2])
+    .sort((a,b) => a[0]-b[0])
+  if (ranges.some(([start,finish],i) => start < -.001 || finish > len + .001 || (i > 0 && start < ranges[i-1][1] - .001))){
+    return false
+  }
+  wall[end] = [...target[targetEnd]]
+  for (const [segment,key] of [[wall,end],[target,targetEnd]] as const){
+    const remaining = wallEnds.filter(other => other !== key && isWallEndDetached(segment,other))
+    if (remaining.length) segment.detachedEnds = remaining
+    else delete segment.detachedEnds
+  }
+  return true
 }
 
 /** Change a wall's chord length by moving its end joint (adjacent walls follow). */
@@ -236,7 +275,7 @@ export function setWallLength(shell: ShellDoc, id: string, length: number): bool
   const oldB: Point = [...w.b]
   const nx = w.a[0] + dx / cur * next
   const ny = w.a[1] + dy / cur * next
-  moveJoint(shell, oldB, nx - oldB[0], ny - oldB[1])
+  moveJoint(shell, id, 'b', nx - oldB[0], ny - oldB[1])
   clampOpenings(shell)
   return true
 }
@@ -244,9 +283,8 @@ export function setWallLength(shell: ShellDoc, id: string, length: number): bool
 export function moveWall(shell: ShellDoc, id: string, dx: number, dy: number): boolean {
   const w = shell.walls.find((x) => x.id === id)
   if (!w) return false
-  const a: Point = [...w.a], b: Point = [...w.b]
-  moveJoint(shell, a, dx, dy)
-  moveJoint(shell, b, dx, dy)
+  const ends = wallEnds.flatMap(end => wallJointEnds(shell.walls,w,end))
+  translateEnds(ends,dx,dy)
   return true
 }
 

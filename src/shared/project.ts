@@ -5,6 +5,7 @@
  */
 
 export type WallKind = 'b' | 'e' | 'n' | 'low'
+export type WallEnd = 'a' | 'b'
 export type Rect = [number, number, number, number]
 export type Point = [number, number]
 
@@ -38,6 +39,8 @@ export interface Furniture {
   cy: number
   w: number
   d: number
+  /** Optional table surface height above the item's base, in mm. */
+  height?: number
   rot: number
   color: string
   placement?: FurniturePlacement
@@ -73,6 +76,8 @@ export interface WallSeg {
   id: string
   a: Point
   b: Point
+  /** Endpoints that move independently even when their coordinates coincide. */
+  detachedEnds?: WallEnd[]
   /** Signed circular-arc sagitta in mm; 0/absent = straight. */
   arcSagitta?: number
   /** mm */

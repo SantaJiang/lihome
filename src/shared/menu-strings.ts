@@ -47,6 +47,7 @@ interface MenuStrings {
     devtools: string
   }
   tools: { menu: string; select: string; measure: string; demolish: string }
+  settings: { menu: string; toolUse: string; once: string; repeat: string }
   language: { menu: string; zh: string; zht: string; en: string }
   help: { menu: string; about: string; license: string; licenses: string }
   about: {
@@ -111,6 +112,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       devtools: '开发者工具'
     },
     tools: { menu: '工具', select: '选择 / 移动', measure: '测量', demolish: '拆改墙体' },
+    settings: { menu: '设置', toolUse: '工具使用方式', once: '一次性（用完退出）', repeat: '保持选中，再点取消' },
     language: { menu: '语言', zh: '简体中文', zht: '繁體中文', en: 'English' },
     help: { menu: '帮助', about: '关于 立家', license: '许可证', licenses: '开源许可' },
     about: {
@@ -168,6 +170,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       devtools: '開發者工具'
     },
     tools: { menu: '工具', select: '選擇 / 移動', measure: '測量', demolish: '拆改牆體' },
+    settings: { menu: '設定', toolUse: '工具使用方式', once: '單次使用（用完退出）', repeat: '保持選取，再按取消' },
     language: { menu: '語言', zh: '简体中文', zht: '繁體中文', en: 'English' },
     help: { menu: '說明', about: '關於 立家', license: '授權條款', licenses: '開源授權' },
     about: {
@@ -225,6 +228,7 @@ export const MENU_STRINGS: Record<Lang, MenuStrings> = {
       devtools: 'Developer Tools'
     },
     tools: { menu: 'Tools', select: 'Select / Move', measure: 'Measure', demolish: 'Demolish Walls' },
+    settings: { menu: 'Settings', toolUse: 'Tool Behavior', once: 'Use Once', repeat: 'Stay Active Until Toggled Off' },
     language: { menu: 'Language', zh: '简体中文', zht: '繁體中文', en: 'English' },
     help: { menu: 'Help', about: 'About Lihome', license: 'License', licenses: 'Open Source Licenses' },
     about: {

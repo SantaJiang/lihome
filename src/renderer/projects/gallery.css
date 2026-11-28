@@ -69,7 +69,7 @@ body.pj-mode #pj{display:block}
 .arch-item{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 3px 4px;border:1px solid var(--line);
   border-radius:8px;background:#fff;cursor:pointer;transition:border-color .15s,transform .15s,background .15s}
 .arch-item:hover{border-color:var(--accent);transform:translateY(-1px)}
-.arch-item.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.arch-item.on,#libItems .item.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .arch-item svg{width:46px;height:34px;display:block}
 .arch-item b{font-size:11.5px;font-weight:500}
 .arch-item small{font-size:10px;color:var(--muted)}
@@ -113,14 +113,19 @@ body.pj-mode #pj{display:block}
   .pj-saved{display:none}
   .pj-card-actions{opacity:1}
 }
-.lib-toolbar{position:sticky;top:0;z-index:5;background:var(--panel);padding-bottom:7px}
+aside.lib:has(#libItems){display:flex;flex-direction:column;overflow:hidden}
+aside.lib:has(#libItems) #lib3d{flex:0 0 auto;max-height:35%;overflow:auto}
+#lib:has(> #libItems){display:flex;flex:1;flex-direction:column;min-height:0}
+.lib-toolbar{flex:none;background:var(--panel);padding-bottom:7px;border-bottom:1px solid var(--line)}
 .lib-toolbar .lib-tab{min-width:0;padding-inline:4px}
 :is(#libSearch,#libCategory){display:block;width:calc(100% - 20px);margin:0 10px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:12px}
 #libCategory{margin-top:5px}
+#libItems{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 #libItems h4{position:static}
 #libItems .lib-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #libItems .item,#libItems .arch-item{text-align:center;min-width:0}
 #libItems :is(.item,.arch-item) > :is(.lib-preview,svg){display:block;width:100%;height:64px;object-fit:contain;pointer-events:none}
+.placing-library-asset :is(#plan,#plan .furn,#plan .wall,#view3d canvas){cursor:crosshair}
 
 .furn-clearance > *{fill:#43849b;fill-opacity:.13;stroke:#39758a;stroke-width:1.25;stroke-dasharray:5 3;vector-effect:non-scaling-stroke}
 
@@ -152,3 +157,5 @@ body.pj-mode #pj{display:block}
 .editor-tools .only2d,.editor-tools .only3d{animation:none}
 #stage:has(.editor-tools) #hint3d{top:auto;left:12px;bottom:12px;transform:none;max-width:calc(100% - 24px);white-space:normal;border-radius:9px}
 #stage:has(.editor-tools):has(#fab.show) #hint3d{visibility:hidden}
+#fab.wall-actions{width:max-content;flex-wrap:wrap;justify-content:center}
+#fab.wall-actions .btn:disabled{opacity:.45;background:transparent;cursor:default}

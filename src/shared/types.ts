@@ -17,12 +17,14 @@ export type {
 } from './project'
 
 export type Lang = 'zh' | 'zht' | 'en'
+export type ToolUse = 'once' | 'repeat'
 export type SaveKind = 'json' | 'png'
 
 export interface ProjectStartup {
   projects: ProjectMeta[]
   lastProjectId: string | null
   language: Lang
+  toolUse: ToolUse
   migratedLocalStorage: boolean
 }
 
@@ -80,6 +82,8 @@ export type MenuAction =
   | 'tool.select'
   | 'tool.measure'
   | 'tool.demolish'
+  | 'settings.toolUse.once'
+  | 'settings.toolUse.repeat'
   | 'mode.orbit'
   | 'mode.walk'
   | 'lang.zh'

@@ -1,9 +1,9 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
-import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, uid } from '../core/data'
+import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, R, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
 import { state, ui, view, undoStack, redoStack, snap, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
-import { canUseSurface, canUseWall, ceilingFits, footprint, reanchorDemoMounts, resolvedPlacement, surfaceTarget, usesCeiling, wallPlacement } from '../core/placement'
-import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, pushOut } from '../core/geometry'
+import { canUseSurface, canUseWall, ceilingFits, footprint, reanchorDemoMounts, resolvedPlacement, surfaceTarget, tableHeight, usesCeiling, wallPlacement } from '../core/placement'
+import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, snapRects, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
 import { applyLevel, convertLegacyShell, getLevel, getProject, setProjectDoc } from '../core/shell'
 import { addLevel, effectiveFloorHoles, recomputeElevations, recomputeWorldOrigin, removeLevel } from '../core/levels'
@@ -12,6 +12,8 @@ import { generateRooms, roomBounds } from '../core/rooms'
 import {
   addFloorHole,
   addWall,
+  bindWallEnds,
+  detachWallEnd,
   moveJoint,
   moveOpeningTo,
   moveWall,
@@ -20,6 +22,7 @@ import {
   removeOpening,
   removeWall,
   setOpeningProps,
+  setOpeningEndDistance,
   setOpeningWidth,
   setWallHeight,
   setWallKind,
@@ -30,17 +33,23 @@ import {
 import {
   arcInfo,
   normalAt,
+  openingEndDistances,
   openingGeometry,
   pointAt,
   projectToWall,
   wallLength,
+  wallOutline,
+  wallEnds,
+  wallJointEnds,
   wallSegmentOutline,
   wallCornerJoins
 } from '../core/wall-geometry'
-import { DEFAULT_STOREY_HEIGHT, type ProjectDoc, type ShellDoc, type WallSeg } from '../../shared/project'
+import { DEFAULT_STOREY_HEIGHT, type Point, type ProjectDoc, type ShellDoc, type WallEnd, type WallSeg } from '../../shared/project'
+import type { LibItem, Tool } from '../core/types'
 import { $, svg } from './dom'
 import { installEditorChrome } from './editor-chrome'
 import { clearanceSVG } from './clearance'
+import { wallDistancesSVG } from './wall-distances'
 import { furnSVG } from './icons'
 import { architectureObjects, stairTypes } from '../core/catalog'
 import { FURNITURE_GROUPS, FURNITURE_SEARCH_ALIASES } from '../core/library'
@@ -49,6 +58,7 @@ import { buildDefs } from './defs'
 import { tr, nm, nameInEnglish, toTraditional, applyStaticLang, setLangCode, LANG } from '../core/i18n'
 import { esc } from '../core/html'
 import { effects } from '../core/effects'
+import { toolUse } from '../core/tool-use'
 
 /* ======================= 渲染 ======================= */
 const NOLABEL = ['plant','floorlamp','sidetable','barstool','beanbag','column'];
@@ -353,6 +363,7 @@ function renderSel(){
     const selected = getF(ui.sel.id);
     const f = selected && planFurniture(selected,window.desktop ? currentPlacements() : null);
     if (f){
+      const moving = drag?.moved && drag.id === f.id && drag.wallOutlines;
       const fixedAngle = f.kind === 'wall' || (f.kind === 'surface' && ['tv','dryer'].includes(f.type));
       // 触屏上手柄更大、离家具更远，并各带一圈透明的大热区
       const p = 5*k, A = 'stroke="#b5653a" vector-effect="non-scaling-stroke"', hs = COARSE ? 1.7 : 1, ro = (COARSE ? 40 : 26)*k, hit = (COARSE ? 24 : 11)*k;
@@ -360,13 +371,13 @@ function renderSel(){
       const fixedFootprint = f.kind === 'surface' && f.type === 'tv';
       s += `<g transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">
         <rect x="${-f.w/2-p}" y="${-f.d/2-p}" width="${f.w+2*p}" height="${f.d+2*p}" fill="none" ${A} stroke-width="1.5" stroke-dasharray="5 3" pointer-events="none"/>
-        ${fixedAngle ? '' : `<line x1="0" y1="${-f.d/2-p}" x2="0" y2="${-f.d/2-ro}" ${A} stroke-width="1" pointer-events="none"/>
+        ${fixedAngle || moving ? '' : `<line x1="0" y1="${-f.d/2-p}" x2="0" y2="${-f.d/2-ro}" ${A} stroke-width="1" pointer-events="none"/>
         <circle data-handle="rot" cx="0" cy="${-f.d/2-ro}" r="${hit}" fill="transparent"/>
         <circle data-handle="rot" cx="0" cy="${-f.d/2-ro}" r="${6*hs*k}" fill="#fff" ${A} stroke-width="1.5"><title>${tr('拖动旋转（Shift 自由角度）','Drag to rotate (Shift for free angle)')}</title></circle>`}
-        ${fixedFootprint ? '' : `<circle data-handle="size" cx="${sx}" cy="${sy}" r="${hit}" fill="transparent"/>
+        ${fixedFootprint || moving ? '' : `<circle data-handle="size" cx="${sx}" cy="${sy}" r="${hit}" fill="transparent"/>
         <rect data-handle="size" x="${sx-5*hs*k}" y="${sy-5*hs*k}" width="${10*hs*k}" height="${10*hs*k}" fill="#b5653a"><title>${tr('拖动调整尺寸','Drag to resize')}</title></rect>`}</g>`;
       const {hh} = aabb(f);
-      s += `<text x="${f.cx}" y="${f.cy+hh+24*k}" font-size="${12*k}" text-anchor="middle" fill="#b5653a" font-weight="600" pointer-events="none"
+      s += moving ? wallDistancesSVG(f, moving, k) : `<text x="${f.cx}" y="${f.cy+hh+24*k}" font-size="${12*k}" text-anchor="middle" fill="#b5653a" font-weight="600" pointer-events="none"
         stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${f.w} × ${f.d}</text>`;
     }
   } else if (ui.sel?.kind === 'wall'){
@@ -379,9 +390,18 @@ function renderSel(){
         s += `<polygon points="${ptsAttr(poly)}" fill="rgba(181,101,58,.08)" ${A} stroke-width="1.5" pointer-events="none"/>`;
       }
       const hs = COARSE ? 1.7 : 1, hit = (COARSE ? 22 : 12) * k;
-      for (const [name, pt] of [['wall-a', w.a], ['wall-b', w.b]] as [string, [number, number]][]){
-        s += `<circle data-handle="${name}" data-wall-id="${w.id}" cx="${pt[0]}" cy="${pt[1]}" r="${hit}" fill="transparent"/>`;
-        s += `<circle cx="${pt[0]}" cy="${pt[1]}" r="${6*hs*k}" fill="#fff" ${A} stroke-width="1.5" pointer-events="none"/>`;
+      const connection = wallConnection?.wallId === w.id ? wallConnection : null;
+      const eligible = connection && !connection.source ? connectionEnds(w,connection.mode) : [];
+      for (const end of wallEnds){
+        const [x,y] = w[end], connected = wallJointEnds(shellNow().walls,w,end).length > 1;
+        const choosing = eligible.includes(end) || connection?.source === end;
+        const fill = connection?.source === end ? '#2f5d62' : connected ? '#f3e3d8' : '#fff';
+        s += `<circle data-handle="wall-${end}" data-wall-id="${w.id}" cx="${x}" cy="${y}" r="${hit}" fill="transparent"/>`;
+        s += `<circle cx="${x}" cy="${y}" r="${(choosing ? 8 : 6)*hs*k}" fill="${fill}" ${choosing ? 'stroke="#2f5d62" vector-effect="non-scaling-stroke"' : A} stroke-width="1.5" pointer-events="none"/>`;
+      }
+      if (connection?.target){
+        const [x,y] = connection.target.wall[connection.target.end];
+        s += `<circle cx="${x}" cy="${y}" r="${8*hs*k}" fill="#fff" stroke="#2f5d62" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
       }
       const mp = pointAt(w, .5);
       s += `<circle data-handle="wall-mid" data-wall-id="${w.id}" cx="${mp[0]}" cy="${mp[1]}" r="${hit}" fill="transparent"/>`;
@@ -494,21 +514,30 @@ function renderFab(){
   const fab = $('#fab'), f = ui.sel?.kind === 'furn' && getF(ui.sel.id), r = ui.sel?.kind === 'room' && ROOMS.find(r => r.id === ui.sel.id);
   const w = ui.sel?.kind === 'wall' && shellNow().walls.find(x => x.id === ui.sel.id);
   const o = ui.sel?.kind === 'opening' && shellNow().openings.find(x => x.id === ui.sel.id);
+  fab.classList.toggle('wall-actions',!!w && !!window.desktop);
   if (!f && !r && !w && !o){ fab.classList.remove('show'); return; }
   if (f){
     fab.innerHTML = `<span class="name">${esc(nm(f.name))}</span><button class="btn" data-a="rotL">↺</button><button class="btn" data-a="rotR">↻ ${tr('旋转','Rotate')}</button>
        <button class="btn" data-a="dup">${tr('复制','Duplicate')}</button><button class="btn danger" data-a="del">${tr('删除','Delete')}</button><span class="sep"></span>
        <button class="btn narrow-only" data-a="prop">${tr('属性','Properties')}</button><button class="btn" data-a="done">${tr('完成','Done')}</button>`;
   } else if (w || o){
-    const name = w ? tr('墙体','Wall') : tr('门窗','Opening');
-    fab.innerHTML = `<span class="name">${name}</span><button class="btn danger" data-a="del">${tr('删除','Delete')}</button>
-      <button class="btn narrow-only" data-a="prop">${tr('属性','Properties')}</button><button class="btn" data-a="done">${tr('完成','Done')}</button>`;
+    const connection = w && wallConnection?.wallId === w.id ? wallConnection : null;
+    const name = connection?.mode === 'detach' ? tr('选脱离端点','Pick end to detach')
+      : connection?.source ? tr('选目标墙端','Pick the other wall end')
+      : connection ? tr('选绑定端点','Pick end to bind')
+      : w ? tr('墙体','Wall') : tr('门窗','Opening');
+    const wallActions = w && window.desktop ? (['bind','detach'] as const).map(mode =>
+      `<button class="btn only2d ${connection?.mode === mode ? 'on' : ''}" data-a="${mode}" aria-pressed="${connection?.mode === mode}"
+        ${connectionEnds(w,mode).length ? '' : 'disabled'}>${mode === 'bind' ? tr('绑定','Bind') : tr('脱离','Detach')}</button>`).join('') : '';
+    fab.innerHTML = `<span class="name" title="${esc(name)}">${name}</span>${wallActions}<button class="btn danger" data-a="del">${tr('删除','Delete')}</button>
+      <button class="btn ${w && window.desktop ? '' : 'narrow-only'}" data-a="prop">${tr('属性','Properties')}</button><button class="btn" data-a="done">${tr('完成','Done')}</button>`;
   } else {
     fab.innerHTML = `<span class="name">${esc(nm(state.rooms[r.id]?.name ?? r.name))}</span><button class="btn narrow-only" data-a="prop">${tr('地面 / 属性','Floor / Properties')}</button><button class="btn" data-a="done">${tr('完成','Done')}</button>`;
   }
   fab.classList.add('show');
   fab.querySelectorAll('[data-a]').forEach(b => b.onclick = () => ({
     rotL:() => rotateSel(-90), rotR:() => rotateSel(90), dup:duplicateSel, del:deleteSel,
+    bind:() => startWallConnection(w,'bind'), detach:() => startWallConnection(w,'detach'),
     prop:() => drawer('panel', true), done:() => { select(null); closeDrawers(); },
   })[b.dataset.a]());
 }
@@ -578,6 +607,7 @@ function bindRoomPanel(){
 
 function furnPanel(f){
   const ctx = window.desktop ? currentPlacements() : null;
+  const height = ctx ? tableHeight(f) : undefined;
   const attached = ctx && ['wall','surface'].includes(f.placement?.kind);
   const fixedAngle = ctx && (f.placement?.kind === 'wall' || f.placement?.kind === 'surface' && ['tv','dryer'].includes(f.type));
   return `<section><h3>${tr('家具属性','Furniture')}</h3>
@@ -585,6 +615,7 @@ function furnPanel(f){
       <label class="full">${tr('名称','Name')}<input id="fName" value="${esc(nm(f.name))}"></label>
       <label>${tr('宽','Width')} (mm)<input type="number" id="fW" value="${f.w}" min="50" step="10"></label>
       <label>${tr('深','Depth')} (mm)<input type="number" id="fD" value="${f.d}" min="50" step="10"></label>
+      ${height === undefined ? '' : `<label>${tr('台面高度','Tabletop height')} (mm)<input type="number" id="fHeight" value="${Math.round(height)}" min="50" step="1"></label>`}
       <label>${tr('中心','Center')} X (mm)<input type="number" id="fX" ${attached ? 'disabled' : ''} value="${Math.round(f.cx)}" step="10"></label>
       <label>${tr('中心','Center')} Y (mm)<input type="number" id="fY" ${attached ? 'disabled' : ''} value="${Math.round(f.cy)}" step="10"></label>
       <label>${tr('旋转','Rotation')} (°)<input type="number" id="fR" ${fixedAngle ? 'disabled' : ''} value="${f.rot}" step="15"></label>
@@ -601,8 +632,10 @@ function furnPanel(f){
 }
 let placementDraft = null;
 let placementBar = null;
+let libraryAsset: LibItem | null = null;
 
 export const placementTool = () => placementDraft?.mode ?? null;
+export const placingLibraryAsset = () => libraryAsset !== null;
 
 function placementPanel(f,ctx){
   const p = f.placement, pose = resolvedPlacement(f,ctx);
@@ -656,6 +689,7 @@ export function cancelPlacementTarget(){
 
 async function beginPlacement(f,mode){
   cancelPlacementTarget();
+  if (libraryAsset) setTool('select');
   if (mode === 'wall' && !is3D()) await setView('3d');
   if (mode === 'wall' && (!is3D() || window.View3D?.walking())) return;
   if (ui.sel?.id !== f.id) return;
@@ -696,7 +730,11 @@ export function reportPlacementFailure(mode,error){
 }
 
 export function pickPlacementTarget(x,y){
-  if (!placementDraft) return false;
+  if (!placementDraft){
+    if (!libraryAsset) return false;
+    placeLibraryAsset(libraryAsset,x,y);
+    return true;
+  }
   const f = getF(placementDraft.id);
   if (!f) { cancelPlacementTarget(); return true; }
   const { mode } = placementDraft;
@@ -733,6 +771,11 @@ function bindFurnPanel(f){
   $('#fName').onchange = e => upd(g => g.name = e.target.value.trim() || g.name);
   num('#fW', (g,v) => g.w = Math.max(50, Math.round(v)));
   num('#fD', (g,v) => g.d = Math.max(50, Math.round(v)));
+  if ($('#fHeight')) $('#fHeight').onchange = e => {
+    const value = e.target.valueAsNumber;
+    if (Number.isFinite(value)) upd(g => g.height = Math.max(50, Math.round(value)));
+    else e.target.value = Math.round(tableHeight(f));
+  };
   num('#fX', (g,v) => repositionCoordinate(g,'cx',v)); num('#fY', (g,v) => repositionCoordinate(g,'cy',v)); num('#fR', (g,v) => rotateFurniture(g,v));
   $('#fC').onchange = e => upd(g => g.color = e.target.value);
   $('#aRot').onclick = () => rotateSel(90);
@@ -755,6 +798,7 @@ function bindFurnPanel(f){
 /* ======================= 操作 ======================= */
 function select(sel){
   if (placementDraft && sel?.id !== placementDraft.id) cancelPlacementTarget();
+  if (sel?.kind !== 'wall' || sel.id !== wallConnection?.wallId) wallConnection = null;
   ui.sel = sel; renderSel(); renderPanel();
 }
 function repositionCoordinate(f,key,value){
@@ -772,6 +816,7 @@ function rotateFurniture(f,angle){
 function rotateSel(d){ if (ui.sel?.kind==='furn') mutate(() => { const f = getF(ui.sel.id); rotateFurniture(f,f.rot + d); }); }
 function restoreHistory(action){
   cancelPlacementTarget();
+  wallConnection = null;
   action();
   if (window.desktop){ renderDims(); renderFloorBar(); }
 }
@@ -797,6 +842,7 @@ function libraryFurniture(it,x,y){
   return F(type,name,Math.round(x/10)*10,Math.round(y/10)*10,w,d,0,color);
 }
 function addItem(it, x, y, candidate = null){
+  if (window.desktop && ui.tool !== 'select') setTool('select');
   const [type,name,w,d] = it, f = candidate ?? libraryFurniture(it,x,y);
   if (!f.placement && !(window.desktop && usesCeiling(type))) pushOut(f);
   cancelPlacementTarget();
@@ -813,11 +859,18 @@ function toggleWall(id){
   const on = state.demolished.includes(id);
   mutate(() => state.demolished = on ? state.demolished.filter(x => x!==id) : [...state.demolished, id]);
   toast(on ? tr('已恢复墙体', 'Wall restored') : tr(`已标记拆除 ${Math.max(w[2]-w[0], w[3]-w[1])} mm 墙体`, `Marked ${Math.max(w[2]-w[0], w[3]-w[1])} mm of wall for removal`));
+  return true;
 }
 
 function setTool(t){
   cancelPlacementTarget();
-  if (openingDraft) { openingDraft = null; clearDrawPreview(); }
+  wallConnection = null;
+  libraryAsset = null;
+  if (drag?.kind === 'measure') drag = null;
+  if (wallDraft || openingDraft || roomDraft || holeDraft){
+    wallDraft = openingDraft = roomDraft = holeDraft = null;
+    clearDrawPreview();
+  }
   ui.tool = t; ui.mA = null; ui.mCur = null;
   if (t === 'wall' || t === 'opening'){ ui.sel = null; }
   svg.setAttribute('class', 'tool-' + t);
@@ -829,6 +882,23 @@ function setTool(t){
   syncModeHint();
   syncDrawOpts(); syncArchActive();
   renderMeasure(); renderSel(); renderPanel();
+}
+
+export function activateTool(t: Tool){
+  if (window.desktop && is3D() && t !== 'select') return;
+  setTool(window.desktop && toolUse === 'repeat' && ui.tool === t ? 'select' : t);
+}
+
+function finishTool(returnOnWeb = false){
+  if (window.desktop ? toolUse === 'once' : returnOnWeb) setTool('select');
+}
+
+function finishMeasurement(a,b){
+  ui.mA = ui.mCur = null;
+  if (Math.hypot(b.x-a.x,b.y-a.y) > 20){
+    mutate(() => state.measures.push({a,b}));
+    finishTool();
+  }
 }
 function syncModeHint(){
   const h = $('#modehint');
@@ -886,7 +956,7 @@ function endDrag(cancel){
   if (d.kind === 'measure'){
     if (cancel){ ui.mA = ui.mCur = null; renderMeasure(); return; }
     if (d.moved && ui.mA && ui.mCur && Math.hypot(ui.mCur.x-ui.mA.x, ui.mCur.y-ui.mA.y) > 20){
-      const a = ui.mA, b = ui.mCur; ui.mA = ui.mCur = null; mutate(() => state.measures.push({a, b}));
+      finishMeasurement(ui.mA,ui.mCur);
     }
     renderMeasure(); return;                   // 没拖动：保留起点，等第二次点击
   }
@@ -918,6 +988,9 @@ let wallDraft = null;        // { start, end }
 let holeDraft = null;        // { start, end }
 let roomDraft = null;        // { start, end }
 let wallGesture = null;      // { kind, wallId, before, ... }
+type WallConnectionMode = 'bind' | 'detach';
+type WallEndpoint = { wall: WallSeg; end: WallEnd };
+let wallConnection: { mode:WallConnectionMode; wallId:string; source?:WallEnd; target?:WallEndpoint } | null = null;
 let openingGesture = null;   // { id, wallId, before, ... }
 let drawLayer = null;
 
@@ -1019,6 +1092,60 @@ function commitShellGesture(before){
   renderDims(); renderAll();
 }
 
+function connectionEnds(wall: WallSeg, mode: WallConnectionMode): WallEnd[]{
+  return wallEnds.filter(end => (wallJointEnds(shellNow().walls,wall,end).length > 1) === (mode === 'detach'));
+}
+
+function nearestWallEnd(walls: WallSeg[], point: Point, ends: readonly WallEnd[] = wallEnds): WallEndpoint | undefined {
+  let best: WallEndpoint | undefined;
+  let distance = (COARSE ? 28 : 18) / view.s;
+  for (const wall of walls){
+    for (const end of ends){
+      const [x,y] = wall[end], d = Math.hypot(x-point[0],y-point[1]);
+      if (d < distance){ best = {wall,end}; distance = d; }
+    }
+  }
+  return best;
+}
+
+function finishWallConnection(id: string, end: WallEnd, target?: WallEndpoint){
+  const before = snap(), shell = shellNow();
+  const changed = target ? bindWallEnds(shell,id,end,target.wall.id,target.end) : detachWallEnd(shell,id,end);
+  if (!changed){
+    toast(target ? tr('无法绑定，请检查墙长及墙上的门窗','Cannot bind these ends. Check the wall length and its openings.')
+      : tr('这个墙端已脱离','This wall end is already detached'),'error');
+    return;
+  }
+  wallConnection = null;
+  commitShellGesture(before);
+}
+
+function startWallConnection(wall: WallSeg, mode: WallConnectionMode){
+  const ends = connectionEnds(wall,mode);
+  if (!ends.length) return;
+  if (ui.tool !== 'select' || libraryAsset || placementDraft) setTool('select');
+  if (wallConnection?.mode === mode) wallConnection = null;
+  else if (mode === 'detach' && ends.length === 1) return finishWallConnection(wall.id,ends[0]);
+  else wallConnection = { mode, wallId:wall.id, source:ends.length === 1 ? ends[0] : undefined };
+  renderSel(); renderFab();
+}
+
+function pickWallConnection(point: Point){
+  const pick = wallConnection!;
+  const walls = shellNow().walls;
+  const wall = walls.find(w => w.id === pick.wallId);
+  if (!wall){ wallConnection = null; renderSel(); renderFab(); return; }
+  if (pick.source){
+    const target = nearestWallEnd(walls.filter(w => w !== wall),point);
+    if (target) finishWallConnection(wall.id,pick.source,target);
+  } else {
+    const hit = nearestWallEnd([wall],point,connectionEnds(wall,pick.mode));
+    if (!hit) return;
+    if (pick.mode === 'detach') finishWallConnection(wall.id,hit.end);
+    else { pick.source = hit.end; renderSel(); renderFab(); }
+  }
+}
+
 function mutateShell(fn){
   const before = snap();
   let sh;
@@ -1045,11 +1172,9 @@ function mutateShell(fn){
 }
 
 function deleteStructural(kind, id){
-  mutateShell(sh => {
-    if (kind === 'wall') removeWall(sh, id);
-    else removeOpening(sh, id);
-  });
+  const removed = mutateShell(sh => kind === 'wall' ? removeWall(sh, id) : removeOpening(sh, id));
   select(null);
+  return removed;
 }
 
 function wallPanel(w){
@@ -1058,14 +1183,14 @@ function wallPanel(w){
   const chord = Math.round(Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]));
   return `<section><h3>${tr('墙体属性','Wall')}</h3>
     <div class="form">
+      <label class="full">${tr('墙体类型','Wall type')}<select id="wKind">
+        ${[['e',tr('外墙','Exterior')],['n',tr('隔墙（非承重）','Partition (non-bearing)')],['b',tr('承重墙','Load-bearing')],['low',tr('矮墙','Half wall')]]
+          .map(([k,n]) => `<option value="${k}" ${w.kind===k?'selected':''}>${n}</option>`).join('')}
+      </select></label>
       <label>${tr('长度（弦长）','Length (chord)')} (mm)<input type="number" id="wLength" value="${chord}" min="100" step="10"></label>
       ${arc ? `<label>${tr('弧长','Arc length')}<input value="${Math.round(len)} mm" disabled></label>` : ''}
       <label>${tr('厚度','Thickness')} (mm)<input type="number" id="wThick" value="${w.thickness}" min="10" step="10"></label>
       <label>${tr('墙高','Height')} (mm)<input type="number" id="wHeight" value="${w.height}" min="200" step="50"></label>
-      <label>${tr('类型','Type')}<select id="wKind">
-        ${[['n',tr('非承重','Non-bearing')],['b',tr('承重','Load-bearing')],['e',tr('外墙','Exterior')],['low',tr('矮墙','Half wall')]]
-          .map(([k,n]) => `<option value="${k}" ${w.kind===k?'selected':''}>${n}</option>`).join('')}
-      </select></label>
       ${arc ? `<label>${tr('矢高','Sagitta')} (mm)<input type="number" id="wSag" value="${Math.round(w.arcSagitta)}" step="50"></label>
         <label>${tr('半径','Radius')}<input value="${Math.round(arc.r)} mm" disabled></label>` : ''}
     </div>
@@ -1083,12 +1208,22 @@ function bindWallPanel(w){
   $('#wHeight').onchange = e => { const v = +e.target.value; if (v > 0) mutateShell(sh => { setWallHeight(sh, w.id, v); }); };
   if ($('#wSag')) $('#wSag').onchange = e => { const v = +e.target.value; mutateShell(sh => { setWallProps(sh, w.id, { arcSagitta: v }); }); };
   $('#wKind').onchange = e => { const v = e.target.value; mutateShell(sh => { setWallKind(sh, w.id, v); }); };
-  const addOpen = (kind) => { setOpeningPreset(ARCH_LIB.find(it => it.key === kind)?.opening); setTool('opening'); toast(tr('按住墙体并沿墙拖动，松开放置','Press and drag along the wall, then release')); };
-  $('#wDoor').onclick = () => addOpen('door');
-  $('#wWindow').onclick = () => addOpen('window');
+  $('#wDoor').onclick = () => handleArch('door');
+  $('#wWindow').onclick = () => handleArch('window');
   if ($('#wStraight')) $('#wStraight').onclick = () => mutateShell(sh => { setWallProps(sh, w.id, { arcSagitta: 0 }); });
   $('#wDel').onclick = () => deleteStructural('wall', w.id);
   $('#back').onclick = () => select(null);
+}
+
+function openingDistanceFields(w: WallSeg, o){
+  const dx = w.b[0] - w.a[0], dy = w.b[1] - w.a[1];
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const labels = horizontal ? [tr('距墙左端','From left wall end'),tr('距墙右端','From right wall end')]
+    : [tr('距墙上端','From top wall end'),tr('距墙下端','From bottom wall end')];
+  const ends = (horizontal ? dx : dy) >= 0 ? wallEnds : ['b','a'] as const;
+  const distances = openingEndDistances(w,o);
+  return ends.map((end,i) =>
+    `<label>${labels[i]} (mm)<input type="number" data-opening-end="${end}" value="${Math.round(distances[end])}" min="0" step="1"></label>`).join('');
 }
 
 function openingPanel(o){
@@ -1102,6 +1237,7 @@ function openingPanel(o){
     <div class="form">
       <label>${tr('类型','Type')}<input value="${kindName}" disabled></label>
       <label>${tr('宽度','Width')} (mm)<input type="number" id="oWidth" value="${Math.round(o.width)}" min="300" step="10"></label>
+      ${w ? openingDistanceFields(w,o) : ''}
       ${o.kind === 'window' ? `<label>${tr('窗台高','Sill')} (mm)<input type="number" id="oSill" value="${Math.round(o.sill ?? 900)}" min="0" step="50"></label>` : ''}
       ${o.fullHeight ? `<label>${tr('洞口高','Head')} (mm)<input value="${w?.height ?? o.head}" disabled></label>` :
         `<label>${tr('洞口高','Head')} (mm)<input type="number" id="oHead" value="${Math.round(o.head ?? 2100)}" min="300" step="50"></label>`}
@@ -1121,6 +1257,17 @@ function openingPanel(o){
 function bindOpeningPanel(o){
   const upd = (patch) => mutateShell(sh => setOpeningProps(sh, o.id, patch));
   $('#oWidth').onchange = e => mutateShell(sh => setOpeningWidth(sh, o.id, +e.target.value));
+  document.querySelectorAll<HTMLInputElement>('#panel [data-opening-end]').forEach(input => {
+    input.onchange = () => {
+      const before = snap();
+      if (setOpeningEndDistance(shellNow(),o.id,input.dataset.openingEnd as WallEnd,input.valueAsNumber)){
+        commitShellGesture(before);
+      } else {
+        input.value = input.defaultValue;
+        toast(tr('无法移动门窗，请保留两端墙垛并避开其他洞口','Leave wall space at both ends and avoid overlapping other openings.'),'error');
+      }
+    };
+  });
   if ($('#oSill')) $('#oSill').onchange = e => upd({ sill: +e.target.value });
   if ($('#oFullHeight')) $('#oFullHeight').onclick = () => upd({ kind:'passage', fullHeight:true });
   if ($('#oHead')) $('#oHead').onchange = e => upd({ head: +e.target.value });
@@ -1184,7 +1331,7 @@ function syncDrawOpts(){
 }
 
 function activateProjectLevel(level){
-  cancelPlacementTarget();
+  setTool('select');
   const project = getProject();
   project.activeLevelId = level.id;
   setProjectDoc(project);
@@ -1349,6 +1496,11 @@ svg.addEventListener('pointerdown', e => {
   }
   if (pinch) return;
   const p = toMM(e), t = e.target;
+  if (wallConnection){ pickWallConnection([p.x,p.y]); return; }
+  if (libraryAsset){
+    placeLibraryAsset(libraryAsset,e.clientX,e.clientY);
+    return;
+  }
   if (placementDraft?.mode){
     const f = getF(placementDraft.id);
     const candidate = !f ? null : placementDraft.mode === 'floor' ? {...f,cx:p.x,cy:p.y} : targetOnPlan(f,p).furniture;
@@ -1357,7 +1509,7 @@ svg.addEventListener('pointerdown', e => {
     return;
   }
   const dimEl = t.closest?.('[data-dim-wall]');
-  if (dimEl && ui.tool !== 'opening'){
+  if (dimEl && ui.tool === 'select'){
     const w = shellNow().walls.find(x => x.id === dimEl.dataset.dimWall);
     // Create the editor after the current pointer gesture so the input keeps focus.
     if (w) setTimeout(() => editDimensionAt(dimEl, w), 0);
@@ -1366,7 +1518,7 @@ svg.addEventListener('pointerdown', e => {
   if (ui.tool === 'measure'){
     const q = snapPoint(p, e.shiftKey);
     if (!ui.mA){ ui.mA = q; ui.mCur = q; drag = {kind:'measure', sx:e.clientX, sy:e.clientY, moved:false}; svg.setPointerCapture(e.pointerId); }
-    else { const a = ui.mA; ui.mA = null; ui.mCur = null; if (Math.hypot(q.x-a.x, q.y-a.y) > 20) mutate(() => state.measures.push({a, b:q})); }
+    else finishMeasurement(ui.mA,q);
     renderMeasure(); return;
   }
   if (ui.tool === 'wall'){
@@ -1402,15 +1554,15 @@ svg.addEventListener('pointerdown', e => {
     if (w){
       wallGesture = {
         kind: h.dataset.handle, wallId: w.id, before: snap(), sx: e.clientX, sy: e.clientY,
-        lx: e.clientX, ly: e.clientY, moved: false,
-        joint: h.dataset.handle === 'wall-a' ? [...w.a] : h.dataset.handle === 'wall-b' ? [...w.b] : null
+        lx: e.clientX, ly: e.clientY, moved: false
       };
       svg.setPointerCapture(e.pointerId);
       return;
     }
   } else if (ui.tool === 'demolish' && t.closest('[data-wall]')){
-    if (isLegacyShell()) toggleWall(t.closest('[data-wall]').dataset.wall);
-    else deleteStructural('wall', t.closest('[data-wall]').dataset.wall);
+    const id = t.closest('[data-wall]').dataset.wall;
+    const changed = isLegacyShell() ? toggleWall(id) : deleteStructural('wall',id);
+    if (changed) finishTool();
     return;
   } else if (ui.tool === 'select' && t.closest('[data-opening]')){
     const id = t.closest('[data-opening]').dataset.opening;
@@ -1427,7 +1579,7 @@ svg.addEventListener('pointerdown', e => {
     const w = shellNow().walls.find(x => x.id === id);
     if (w){
       select({kind:'wall', id});
-      wallGesture = { kind:'wall-body', wallId:id, before:snap(), sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false, joint:null };
+      wallGesture = { kind:'wall-body', wallId:id, before:snap(), sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false };
       svg.setPointerCapture(e.pointerId);
       return;
     }
@@ -1454,6 +1606,16 @@ svg.addEventListener('pointermove', e => {
   }
   const p = toMM(e);
   $('#cx').textContent = Math.round(p.x) + ' mm'; $('#cy').textContent = Math.round(p.y) + ' mm';
+  if (wallConnection){
+    if (wallConnection.source){
+      const target = nearestWallEnd(shellNow().walls.filter(w => w.id !== wallConnection.wallId),[p.x,p.y]);
+      if (target?.wall !== wallConnection.target?.wall || target?.end !== wallConnection.target?.end){
+        wallConnection.target = target;
+        renderSel();
+      }
+    }
+    return;
+  }
   if (openingDraft){
     if (e.pointerId !== openingDraft.pointer) return;
     openingDraft.end = projectToWall(openingDraft.wall,[p.x,p.y]).t;
@@ -1481,10 +1643,7 @@ svg.addEventListener('pointermove', e => {
     if (wallGesture.kind === 'wall-body'){
       if (dx || dy) moveWall(sh, wallGesture.wallId, dx, dy);
     } else if (wallGesture.kind === 'wall-a' || wallGesture.kind === 'wall-b'){
-      if (wallGesture.joint && (dx || dy)){
-        moveJoint(sh, wallGesture.joint, dx, dy);
-        wallGesture.joint[0] += dx; wallGesture.joint[1] += dy;
-      }
+      if (dx || dy) moveJoint(sh,wallGesture.wallId,wallGesture.kind === 'wall-a' ? 'a' : 'b',dx,dy);
     } else if (wallGesture.kind === 'wall-mid'){
       const w = sh.walls.find(x => x.id === wallGesture.wallId);
       if (w){
@@ -1532,6 +1691,11 @@ svg.addEventListener('pointermove', e => {
   if (!drag.moved && !far) return;             // 轻点家具不应让它抖动一下
   drag.moved = true;
   if (drag.kind === 'move'){
+    if (window.desktop && !drag.targetMode && !drag.wallOutlines){
+      drag.wallOutlines = isLegacyShell()
+        ? [...snapRects(), ...DOORS.map(o => o.rect), ...SLIDES.map(o => o.rect)].map(r => R(...r))
+        : shellNow().walls.map(wallOutline);
+    }
     if (drag.targetMode){
       const result = insideDropStage(e.clientX,e.clientY) ? targetOnPlan(f,p) : {furniture:null,error:'target'};
       drag.candidate = result.furniture;
@@ -1578,7 +1742,7 @@ function onPointerEnd(e){
     const res = mutateShell(sh => placeOpening(sh,draft.wall.id,draft.options.kind,span.t,span.width,draft.options));
     if (res?.opening){
       openingOpts.entry = false;
-      setTool('select');
+      finishTool(true);
       select({kind:'opening',id:res.opening.id});
     }
     return;
@@ -1587,16 +1751,19 @@ function onPointerEnd(e){
     const d = roomDraft;
     roomDraft = null;
     clearDrawPreview();
+    if (e.type === 'pointercancel') return;
     const x0 = Math.min(d.start.x, d.end.x), x1 = Math.max(d.start.x, d.end.x);
     const y0 = Math.min(d.start.y, d.end.y), y1 = Math.max(d.start.y, d.end.y);
     if ((x1 - x0) * (y1 - y0) >= 1e6){
-      mutateShell(sh => {
+      const created = mutateShell(sh => {
         addWall(sh, [x0, y0], [x1, y0], { thickness: 120, height: getLevel().storeyHeight, kind: 'n' });
         addWall(sh, [x1, y0], [x1, y1], { thickness: 120, height: getLevel().storeyHeight, kind: 'n' });
         addWall(sh, [x1, y1], [x0, y1], { thickness: 120, height: getLevel().storeyHeight, kind: 'n' });
         addWall(sh, [x0, y1], [x0, y0], { thickness: 120, height: getLevel().storeyHeight, kind: 'n' });
+        return true;
       });
-      setTool('select');
+      if (!created) return;
+      finishTool(true);
       toast(tr('已生成房间，可继续用门窗开洞', 'Room created. Add doors/windows next.'));
     }
     return;
@@ -1605,11 +1772,13 @@ function onPointerEnd(e){
     const d = holeDraft;
     holeDraft = null;
     clearDrawPreview();
+    if (e.type === 'pointercancel') return;
     const x0 = Math.min(d.start.x, d.end.x), x1 = Math.max(d.start.x, d.end.x);
     const y0 = Math.min(d.start.y, d.end.y), y1 = Math.max(d.start.y, d.end.y);
     if ((x1 - x0) * (y1 - y0) >= 200000){
-      mutateShell(sh => addFloorHole(sh, [x0, y0, x1, y1]));
-      setTool('select');
+      const created = mutateShell(sh => { addFloorHole(sh,[x0,y0,x1,y1]); return true; });
+      if (!created) return;
+      finishTool(true);
       toast(tr('已开楼板洞，可在 3D 中查看', 'Floor opening created — check it in 3D'));
     }
     return;
@@ -1618,11 +1787,12 @@ function onPointerEnd(e){
     const d = wallDraft;
     wallDraft = null;
     clearDrawPreview();
+    if (e.type === 'pointercancel') return;
     if (d && Math.hypot(d.end.x - d.start.x, d.end.y - d.start.y) >= 100){
       const wall = mutateShell(sh => addWall(sh, [d.start.x, d.start.y], [d.end.x, d.end.y], {
         thickness: wallOpts.thickness, height: wallOpts.height, kind: wallOpts.kind
       }));
-      if (wall) select({ kind:'wall', id: wall.id });
+      if (wall){ finishTool(); select({ kind:'wall', id: wall.id }); }
     }
     return;
   }
@@ -1662,8 +1832,11 @@ svg.addEventListener('contextmenu', e => { if (ui.tool==='measure'){ e.preventDe
 
 /* ======================= 键盘 ======================= */
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && wallConnection){ wallConnection = null; renderSel(); renderFab(); e.preventDefault(); return; }
+  if (e.key === 'Escape' && libraryAsset){ setTool('select'); e.preventDefault(); return; }
   if (e.key === 'Escape' && placementTool()){ cancelPlacementTarget(); e.preventDefault(); return; }
   if (e.key === 'Escape' && window.desktop && drag?.id){ endDrag(true); e.preventDefault(); return; }
+  if (e.key === 'Escape' && window.desktop && ui.tool !== 'select'){ setTool('select'); e.preventDefault(); return; }
   if (e.target.matches('input,select,textarea')) return;
   if (window.View3D?.walking()) return;
   const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();
@@ -1676,10 +1849,10 @@ document.addEventListener('keydown', e => {
   if (k === 't') setView(is3D() ? '2d' : '3d');
   else if (is3D() && ['v','m','x','f','w','n','+','=','-'].includes(k)) return;
   else if (k === 'v') setTool('select');
-  else if (k === 'm') setTool('measure');
-  else if (k === 'x') setTool('demolish');
-  else if (k === 'w') setTool('wall');
-  else if (k === 'n') setTool('opening');
+  else if (k === 'm') activateTool('measure');
+  else if (k === 'x') activateTool('demolish');
+  else if (k === 'w') activateTool('wall');
+  else if (k === 'n') activateTool('opening');
   else if (k === 'f') fitView();
   else if (k === 'r') rotateSel(e.shiftKey ? -90 : 90);
   else if (k === 'delete' || k === 'backspace'){ e.preventDefault(); deleteSel(); }
@@ -1757,7 +1930,7 @@ function buildLib(){
     const category = $('#libCategory');
     const refresh = () => {
       renderLibItems();
-      lib.closest('aside').scrollTop = 0;
+      $('#libItems').scrollTop = 0;
     };
     search.value = libQueries[libTab];
     search.oninput = () => {
@@ -1776,7 +1949,6 @@ function buildLib(){
     lib.querySelectorAll('[data-libtab]').forEach(b => b.onclick = () => {
       libTab = b.dataset.libtab;
       buildLib();
-      lib.closest('aside').scrollTop = 0;
     });
   }
   renderLibItems();
@@ -1794,7 +1966,7 @@ function renderLibItems(){
     libDrag = {el, id:e.pointerId, sx:e.clientX, sy:e.clientY, it:itemOf(el), ghost:null};
   }));
   if (window.desktop){
-    showLibraryPreviews(lib, card => card.dataset.arch
+    showLibraryPreviews(body, card => card.dataset.arch
       ? ARCH_LIB.find(it => it.key === card.dataset.arch)
       : itemOf(card));
   }
@@ -1864,7 +2036,10 @@ function handleArch(key: string){
     setTool('hole'); toast(tr('拖拽一个矩形开楼板洞', 'Drag a rectangle to cut a floor opening'));
   } else {
     const it = architectureObjects.get(key);
-    if (it) addArchObject(it);
+    if (it){
+      if (window.desktop && toolUse === 'repeat') armLibraryAsset(it);
+      else addArchObject(it);
+    }
   }
 }
 
@@ -1931,7 +2106,6 @@ function openingPresetKey(){
 }
 
 function syncArchActive(){
-  document.querySelectorAll('.arch-item').forEach(el => el.classList.remove('on'));
   let key: string | null = null;
   if (ui.tool === 'wall'){
     key = wallOpts.kind === 'e' ? 'wall-ext' : wallOpts.kind === 'b' ? 'wall-bearing' : wallOpts.kind === 'low' ? 'wall-low' : 'wall-partition';
@@ -1939,7 +2113,12 @@ function syncArchActive(){
     key = openingPresetKey();
   } else if (ui.tool === 'room') key = 'room';
   else if (ui.tool === 'hole') key = 'hole';
-  if (key) $('#arch-' + key)?.classList.add('on');
+  document.querySelectorAll('.arch-item').forEach(el => el.classList.toggle('on',
+    el.dataset.arch === key || (libraryAsset !== null && architectureObjects.get(el.dataset.arch) === libraryAsset)));
+  if (window.desktop){
+    document.querySelectorAll('#libItems .item').forEach(el => el.classList.toggle('on',itemOf(el) === libraryAsset));
+    $('#stage').classList.toggle('placing-library-asset',libraryAsset !== null);
+  }
 }
 
 function generateStarterShell(){
@@ -1954,6 +2133,16 @@ function generateStarterShell(){
   toast(tr('已生成 8m × 6m 外墙，可继续用「建筑 → 隔墙」加内墙，用「门 / 窗户」开洞', '8m × 6m shell created. Use Architecture → Partition for inner walls and Door/Window for openings.'));
 }
 const itemOf = el => { const [ci, ii] = el.dataset.key.split(':').map(Number); return CATALOG[ci].items[ii]; };
+
+function armLibraryAsset(it: LibItem){
+  const active = libraryAsset === it;
+  setTool('select');
+  if (active) return;
+  libraryAsset = it;
+  syncArchActive();
+  closeDrawers();
+  toast(tr('点击画布放置，再点素材或按 Esc 取消','Click the canvas to place. Click the asset again or press Esc to cancel.'));
+}
 
 // 家具库拖放：用 pointer 事件实现（iPad 上 HTML5 拖放不可靠）。
 // 列表设置了 touch-action:pan-y，竖向滑动交给浏览器滚动（会触发 pointercancel），横向拖动才开始拖放。
@@ -1977,11 +2166,21 @@ function libraryTarget(f,x,y,point){
     mode !== 'wall' && point ? targetOnPlan(f,point) : null;
   return hit && {...hit,mode};
 }
+
+function placeLibraryAsset(it: LibItem,x: number,y: number,f = libraryFurniture(it,0,0)){
+  const p = dropPoint(x,y);
+  const hit = libraryTarget(f,x,y,p);
+  if (hit?.furniture) addItem(it,p?.x,p?.y,hit.furniture);
+  else if (hit?.error === 'fit' || hit?.error === 'arc') reportPlacementFailure(hit.mode,hit.error);
+  else if (p) addItem(it,p.x,p.y);
+  else if (is3D() && x > $('#stage').getBoundingClientRect().left) toast(tr('请在地面上放置','Place the item on the floor'));
+}
 addEventListener('pointermove', e => {
   if (!libDrag || e.pointerId !== libDrag.id) return;
   const {it} = libDrag;
   if (!libDrag.ghost){
     if (Math.hypot(e.clientX-libDrag.sx, e.clientY-libDrag.sy) < TAP) return;
+    if (libraryAsset && libraryAsset !== it) setTool('select');
     if (window.desktop) libDrag.furniture = libraryFurniture(it,0,0);
     const g = libDrag.ghost = document.createElement('div'); g.id = 'ghost';
     g.innerHTML = `<svg viewBox="${-it[2]/2} ${-it[3]/2} ${it[2]} ${it[3]}">${furnSVG(it[0],it[2],it[3],it[4])}</svg>`;
@@ -2008,16 +2207,11 @@ function endLibDrag(e, ok){
     d.ghost.remove();
     window.View3D?.showPlacementPreview(null);
     if (planPlacementPreview){ planPlacementPreview = null; renderFurn(); }
-    if (!ok) return;
-    const p = dropPoint(e.clientX, e.clientY);
-    const hit = libraryTarget(d.furniture,e.clientX,e.clientY,p);
-    if (hit?.furniture) addItem(d.it,p?.x,p?.y,hit.furniture);
-    else if (hit?.error === 'fit' || hit?.error === 'arc') reportPlacementFailure(hit.mode,hit.error);
-    else if (p) addItem(d.it, p.x, p.y);
-    else if (is3D() && e.clientX > $('#stage').getBoundingClientRect().left) toast(tr('请拖到地面上', 'Drop it on the floor'));
+    if (ok) placeLibraryAsset(d.it,e.clientX,e.clientY,d.furniture);
     return;
   }
   if (!ok) return;
+  if (window.desktop && toolUse === 'repeat'){ armLibraryAsset(d.it); return; }
   // 轻点：放到选中房间中心，否则放到画面中心（3D 取屏幕中心对应的地面位置）
   let p = null;
   if (ui.sel?.kind === 'room'){ const b = bbox(ROOMS.find(r => r.id===ui.sel.id).poly); p = {x:(b[0]+b[2])/2, y:(b[1]+b[3])/2}; }
@@ -2082,6 +2276,7 @@ async function setView(m){
   if (m === viewMode || switching) return;
   if (!window.View3D) return toast(tr('3D 引擎仍在加载或加载失败（需要联网加载 three.js）', '3D engine is still loading or failed to load (three.js needs a network connection)'), 'error');
   cancelPlacementTarget();
+  if (wallConnection){ wallConnection = null; renderSel(); renderFab(); }
   switching = true; document.body.classList.add('busy');
   viewMode = m;
   closeEditorDisplay();
@@ -2095,7 +2290,7 @@ async function setView(m){
 document.querySelectorAll('.menu-pop .btn').forEach(b => b.addEventListener('click', () => b.closest('details').open = false));
 document.querySelectorAll('#viewSeg .btn').forEach(b => b.onclick = () => setView(b.dataset.view));
 
-document.querySelectorAll('#tools .btn').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.querySelectorAll('#tools .btn').forEach(b => b.onclick = () => activateTool(b.dataset.tool));
 document.querySelectorAll('#layers .btn').forEach(b => b.onclick = () => {
   const k = b.dataset.layer; ui.layers[k] = !ui.layers[k]; b.classList.toggle('on', ui.layers[k]);
   if (k === 'dims') $('#gDims').setAttribute('display', ui.layers.dims ? 'inline' : 'none');
@@ -2223,7 +2418,7 @@ export function bootPlanApp(){
   installClearanceLayer();
   syncPlacements();
   injectStructuralUi();
-  if (window.desktop) closeEditorDisplay = installEditorChrome(setTool);
+  if (window.desktop) closeEditorDisplay = installEditorChrome(activateTool);
 
   applyStaticLang(); syncFullscreen();
   prepareLibForLevel();

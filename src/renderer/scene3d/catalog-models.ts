@@ -456,6 +456,13 @@ function roomModel(type: string, k: Kit, ceiling: number) {
   const ivory = '#ece5d7'
   const steel = '#606c6d'
   switch (type){
+    case 'headboard':
+      for (const x of [-.39, .39]) box(.085,.32,.65,x,0,-.08,dark)
+      box(1,.72,.57,0,.28,-.215,dark)
+      for (let i = 0; i < 6; i++){
+        box(.153,.675,.48,(i - 2.5)/6,.3,.26,c)
+      }
+      return true
     case 'loftbed':
     case 'canopybed':
     case 'daybed': {
@@ -664,6 +671,20 @@ function roomModel(type: string, k: Kit, ceiling: number) {
       box(.994,.898,.057,0,.042,.468,light)
       box(.37,.016,.05,-.194,.85,.495,metal)
       box(.93,.020,.07,0,.03,.454,dark)
+      return true
+    case 'sidecabinetdesk':
+      box(1,.05,1,0,.95)
+      for (const z of [-.405, .405]) box(.031,.95,.07,-.452,0,z,metal)
+      box(.62,.08,.05,-.12,.87,-.43,dark)
+      // The right cabinet's lower compartment stays open at the front.
+      for (const x of [.188, .462]) box(.03,.95,.84,x,0,0)
+      box(.244,.84,.04,.325,.11,-.40,dark)
+      box(.244,.045,.84,.325,.06,0)
+      box(.244,.04,.84,.325,.55,0)
+      for (const y of [.595, .775]){
+        box(.241,.165,.05,.325,y,.414,light)
+        box(.075,.018,.04,.325,y+.078,.46,metal)
+      }
       return true
     case 'standingdesk':
     case 'cornerdesk':

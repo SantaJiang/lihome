@@ -1,15 +1,16 @@
 import { app } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Lang } from '../shared/types'
+import type { Lang, ToolUse } from '../shared/types'
 
 interface Settings {
   language: Lang
+  toolUse: ToolUse
   lastProjectId: string | null
   migratedLocalStorage: boolean
 }
 
-const DEFAULTS: Settings = { language: 'zh', lastProjectId: null, migratedLocalStorage: false }
+const DEFAULTS: Settings = { language: 'zh', toolUse: 'once', lastProjectId: null, migratedLocalStorage: false }
 let cached: Settings | null = null
 
 const file = () => join(app.getPath('userData'), 'settings.json')
@@ -37,6 +38,15 @@ export function setLanguage(lang: Lang){
 
 export function getLastProjectId(): string | null {
   return readSettings().lastProjectId ?? null
+}
+
+export function getToolUse(): ToolUse {
+  return readSettings().toolUse === 'repeat' ? 'repeat' : 'once'
+}
+
+export function setToolUse(toolUse: ToolUse){
+  cached = { ...readSettings(), toolUse }
+  try { writeFileSync(file(), JSON.stringify(cached, null, 2), 'utf8') } catch {}
 }
 
 export function setLastProjectId(id: string | null){

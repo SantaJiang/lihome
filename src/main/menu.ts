@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { IPC } from '../shared/ipc'
 import { MENU_STRINGS } from '../shared/menu-strings'
 import type { Lang, MenuAction } from '../shared/types'
-import { getVersion } from './settings'
+import { getToolUse, getVersion, setToolUse } from './settings'
 
 const isMac = process.platform === 'darwin'
 const mod = isMac ? '⌘' : 'Ctrl+'
@@ -158,6 +158,22 @@ export function buildMenu(win: BrowserWindow, lang: Lang){
         { label: `${s.tools.measure}    M`, click: () => send(win, 'tool.measure') },
         { label: `${s.tools.demolish}    X`, click: () => send(win, 'tool.demolish') }
       ]
+    },
+    {
+      label: s.settings.menu,
+      submenu: [{
+        label: s.settings.toolUse,
+        submenu: (['once', 'repeat'] as const).map<MenuItemConstructorOptions>(mode => ({
+          label: s.settings[mode],
+          type: 'radio',
+          checked: getToolUse() === mode,
+          click: () => {
+            if (getToolUse() === mode) return
+            setToolUse(mode)
+            send(win, `settings.toolUse.${mode}`)
+          }
+        }))
+      }]
     },
     {
       label: s.language.menu,

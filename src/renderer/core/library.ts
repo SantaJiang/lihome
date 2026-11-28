@@ -13,7 +13,7 @@ const applianceCards = [...applianceTypes, ...APPLIANCE_MODELS.map(([type]) => t
 
 const groups: FurnitureGroup[] = [
   { id: 'beds', zh: '床与卧具', en: 'Beds & Bedding', types: [
-    'bed', 'crib', 'bunkbed', 'sofabed', 'tatami', 'loftbed', 'murphybed', 'daybed', 'canopybed'
+    'bed', 'headlessbed', 'headboard', 'crib', 'bunkbed', 'sofabed', 'tatami', 'loftbed', 'murphybed', 'daybed', 'canopybed'
   ] },
   { id: 'seating', zh: '沙发与座椅', en: 'Sofas & Seating', types: [
     'sofa', 'cornersofa', 'armchair', 'chaise', 'beanbag', 'pouf', 'chair', 'officechair',
@@ -21,7 +21,7 @@ const groups: FurnitureGroup[] = [
   ] },
   { id: 'tables', zh: '桌几与工作台', en: 'Tables & Workstations', types: [
     'table', 'roundtable', 'dropleaftable', 'coffeetable', 'nesttables', 'sidetable', 'desk',
-    'standingdesk', 'cornerdesk', 'workbench', 'dresser', 'changingtable', 'sewingcab'
+    'sidecabinetdesk', 'standingdesk', 'cornerdesk', 'workbench', 'dresser', 'changingtable', 'sewingcab'
   ] },
   { id: 'wardrobes', zh: '衣柜与衣架', en: 'Wardrobes & Clothes Racks', types: [
     'wardrobe', 'slidewardrobe', 'cornerwardrobe', 'openwardrobe',
@@ -88,6 +88,9 @@ export const FURNITURE_SEARCH_ALIASES: Partial<Record<string, string>> = {
   vanity: '卫浴柜 洗手台 洗脸盆',
   pedestalsink: '洗手盆 洗脸盆',
   desk: '写字台 办公桌',
+  sidecabinetdesk: '带侧边柜书桌 写字台 办公桌 开放格',
+  headlessbed: '无床头板 不带床头 平台床 platform bed',
+  headboard: '单独床头 床靠背',
   ksink: '洗菜盆 kitchen sink',
   hood: '油烟机'
 }

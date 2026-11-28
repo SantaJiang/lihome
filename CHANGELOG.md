@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.8 — 2026-11-28
+
+- Edit the distance from either wall end to a door, window or passage.
+- Change existing wall types and bind or detach wall endpoints from the canvas toolbar.
+- Edit tabletop heights and see distances to walls while dragging floor furniture in 2D.
+- Add a headboard-free bed, a standalone headboard and a two-drawer side-cabinet desk.
+- Keep library tabs and search visible while scrolling. Choose between once-only and repeat tool use in Settings.
+
 ## 1.0.7 — 2026-11-27
 
 - Use standalone TV stands and place TVs on a cabinet in 2D or 3D, or mount

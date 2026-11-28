@@ -29,10 +29,11 @@ test('all added furniture can be placed and rendered in 2D and 3D', async () => 
   try {
     const furn = ctx.page.locator('#gFurn .furn')
     const before = await furn.count()
-    for (const [type] of [...Object.values(ROOM_ASSETS).flat(), ...STORAGE]){
+    const assets = [...Object.values(ROOM_ASSETS).flat(), ...STORAGE]
+    for (const [type] of assets){
       await ctx.page.locator(`.item[data-type="${type}"]`).click()
     }
-    await expect(furn).toHaveCount(before + 84)
+    await expect(furn).toHaveCount(before + assets.length)
     await ctx.page.keyboard.press('t')
     await expect(ctx.page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
     await expect(ctx.page.locator('#view3d canvas')).toBeVisible()
@@ -54,6 +55,66 @@ async function preview(page: Page, selector: string){
   expect(opaque).toBeGreaterThan(350)
   return imageUrl
 }
+
+test('the library toolbar stays fixed while either asset list scrolls', async () => {
+  const ctx = await launch()
+  try {
+    const { page } = ctx
+    const items = page.locator('#libItems')
+    const toolbar = page.locator('.lib-toolbar')
+    for (const tab of ['furn', 'arch']){
+      await page.locator(`[data-libtab="${tab}"]`).click()
+      const before = await toolbar.boundingBox()
+      await items.hover()
+      await page.mouse.wheel(0, 450)
+      await expect.poll(() => items.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+      expect(await toolbar.boundingBox()).toEqual(before)
+      await expect(page.locator('#libSearch')).toBeInViewport()
+    }
+    await page.locator('#libSearch').fill('墙')
+    expect(await items.evaluate(el => el.scrollTop)).toBe(0)
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir, { recursive: true, force: true })
+  }
+})
+
+test('headless bed, separate headboard and side-cabinet desk are independently placeable', async () => {
+  const ctx = await launch()
+  try {
+    const { page } = ctx
+    const search = page.locator('#libSearch')
+    const ids: string[] = []
+    for (const [type, query] of [
+      ['headlessbed', '不带床头'],
+      ['headboard', '单独床头'],
+      ['sidecabinetdesk', '侧边柜']
+    ]){
+      const selector = `.item[data-type="${type}"]`
+      await search.fill(query)
+      await expect(page.locator(selector)).toHaveCount(1)
+      await preview(page, selector)
+      await page.locator(selector).click()
+      ids.push(await page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string))
+    }
+    expect(new Set(ids).size).toBe(3)
+    await expect(page.locator('#fHeight')).toHaveValue('750')
+    await page.locator('#fHeight').fill('820')
+    await page.locator('#fHeight').blur()
+    await page.locator('[data-view="3d"]').click()
+    await expect(page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
+    await page.waitForFunction(() => !document.body.classList.contains('busy'))
+    const [bed, headboard, desk] = await page.evaluate(ids =>
+      ids.map(id => (window.View3D as any).testFurnitureBounds(id) as { bottom: number; top: number }), ids)
+    expect(bed.top).toBeLessThan(900)
+    expect(headboard).toEqual({ bottom: 0, top: 1080 })
+    expect(desk).toEqual({ bottom: 0, top: 820 })
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir, { recursive: true, force: true })
+  }
+})
 
 test('architecture has 3D cards and places distinct components', async () => {
   const ctx = await launch()
@@ -78,7 +139,7 @@ test('furniture categories give wardrobes one location and search across categor
   const ctx = await launch()
   try {
     await expect(ctx.page.locator('[data-libtab]')).toHaveText(['建筑', '家具'])
-    await expect(ctx.page.locator('.item')).toHaveCount(230)
+    await expect(ctx.page.locator('.item')).toHaveCount(233)
     await preview(ctx.page,'.item[data-key="0:0"]')
     const category = ctx.page.locator('#libCategory')
     await category.selectOption('wardrobes')

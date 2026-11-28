@@ -9,12 +9,12 @@ import { walkStart } from '../core/walk-start'
 import { effectiveFloorHoles } from '../core/levels'
 import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
-import { canUseSurface, ceilingFits, ceilingItemHeight, footprint, placementContext, resolvedPlacement, surfacePlacement, topHeight, usesCeiling, wallItemHeight, wallPlacement } from '../core/placement'
+import { canUseSurface, ceilingFits, ceilingItemHeight, defaultTableHeight, footprint, placementContext, resolvedPlacement, surfacePlacement, tableHeight, topHeight, usesCeiling, wallItemHeight, wallPlacement } from '../core/placement'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
 import { esc } from '../core/html'
-import { renderAll, download, placementTool, pickPlacementTarget, reportPlacementFailure, cancelPlacementTarget } from '../plan/app'
+import { renderAll, download, placementTool, placingLibraryAsset, pickPlacementTarget, reportPlacementFailure, cancelPlacementTarget } from '../plan/app'
 
 /* ============================================================
  *  3D 场景（three.js）—— 与 2D 共用 state / ui，切换时带过渡动画：
@@ -108,7 +108,7 @@ function init(){
   // Capture furniture drags before OrbitControls can start moving the camera.
   let fdrag = null;
   host.addEventListener('pointerdown', e => {
-    if (e.target !== cv || !e.isPrimary || (window.desktop && e.button !== 0) || anim || opt.mode !== 'orbit' || placementTool()) return;
+    if (e.target !== cv || !e.isPrimary || (window.desktop && e.button !== 0) || anim || opt.mode !== 'orbit' || placementTool() || placingLibraryAsset()) return;
     const h = pick(e), f = h?.fid && getF(h.fid);
     if (!f) return;
     const g = groundAt(e.clientX, e.clientY);
@@ -191,6 +191,7 @@ function init(){
       return;
     }
     if (anim || opt.mode !== 'orbit' || !tap) return;
+    if (placingLibraryAsset() && (!e.isPrimary || e.button !== 0)) return;
     if (pickPlacementTarget(e.clientX,e.clientY)) return;
     const h = pick(e);
     if (h?.door) h.door.open = !h.door.open;
@@ -368,11 +369,14 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   const desktop = !!window.desktop;
   const g = new THREE.Group(), w = M(f.w), d = M(f.d), c = f.color || '#ddd', bz = -d/2, R = rng(Math.round(f.w*7 + f.d*13 + f.cx + f.cy));
   switch (f.type){
-    case 'bed': {
-      const fr = woodM('#8d7258'), fab = fabric(c), fh = .3, mt = .22, top = fh + mt, n = Math.max(3, Math.round(w/.28)), sw = (w - .04)/n;
+    case 'bed': case 'headlessbed': {
+      const fr = woodM('#8d7258'), fab = fabric(c), fh = .3, mt = .22, top = fh + mt;
       g.add(box(w - .12, .06, d - .14, '#4a3e33', 0, 0, .03), rbox(w, fh - .06, d - .08, fr, 0, .06, .04, .015));        // 内缩踢脚 + 床箱
-      g.add(rbox(w, 1.08, .06, fr, 0, 0, bz + .03, .012));                                                                 // 床头板
-      for (let i = 0; i < n; i++) g.add(rbox(sw - .006, .62, .06, fabric(darker(c, .8)), -w/2 + .02 + sw*(i + .5), .42, bz + .08, .025));   // 竖向软包
+      if (f.type === 'bed'){
+        const n = Math.max(3, Math.round(w/.28)), sw = (w - .04)/n;
+        g.add(rbox(w, 1.08, .06, fr, 0, 0, bz + .03, .012));
+        for (let i = 0; i < n; i++) g.add(rbox(sw - .006, .62, .06, fabric(darker(c, .8)), -w/2 + .02 + sw*(i + .5), .42, bz + .08, .025));
+      }
       const md = d - .13, dd = md*.66, dz = d/2 - .015 - dd/2;
       g.add(rbox(w - .06, mt, md, '#f6f3ee', 0, fh, bz + .11 + md/2, .07));                                              // 床垫
       g.add(rbox(w + .02, .27, dd, fab, 0, top - .2, dz, .04), rbox(w + .024, .06, .22, fabric('#fbfaf7'), 0, top + .025, dz - dd/2 + .11, .025));   // 被子 + 翻边
@@ -1207,6 +1211,10 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
       piece.position.z += dz;
     }
   }
+  if (desktop && f.height !== undefined){
+    const requestedHeight = tableHeight(f), originalHeight = defaultTableHeight(f.type);
+    if (requestedHeight !== undefined && originalHeight !== undefined) g.scale.y = requestedHeight / originalHeight;
+  }
   g.position.set(wx(f.cx), M(pose?.base ?? 0), wz(f.cy));
   g.rotation.y = -f.rot * Math.PI/180;       // 平面顺时针旋转 → 绕 Y 轴负向
   g.userData.fid = f.id;
@@ -1741,7 +1749,7 @@ function placementAt(f,x,y,mode,grabHeight,wallId){
     const height = (point.y-activeElevM)*1000;
     if (mode === 'surface' && node){
       const host = ctx.furniture.get(node.userData.fid);
-      const top = host && topHeight(host.type);
+      const top = host && topHeight(host);
       if (top === undefined || !face) return invalid;
       const anchor = resolvedPlacement(host,ctx);
       const normal = face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(object.matrixWorld));

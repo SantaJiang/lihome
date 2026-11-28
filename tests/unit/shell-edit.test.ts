@@ -3,6 +3,8 @@ import { emptyShell } from '../../src/shared/project'
 import {
   addFloorHole,
   addWall,
+  bindWallEnds,
+  detachWallEnd,
   moveJoint,
   moveWall,
   placeOpening,
@@ -16,7 +18,7 @@ import {
   setWallLength,
   setWallProps
 } from '../../src/renderer/core/shell-edit'
-import { wallLength } from '../../src/renderer/core/wall-geometry'
+import { wallCornerJoins, wallLength } from '../../src/renderer/core/wall-geometry'
 
 function shell(){ return emptyShell({ x: -4000, y: -3000, w: 8000, h: 6000 }) }
 function rect(){
@@ -68,13 +70,28 @@ describe('shell editing', () => {
 
   it('moves walls and shared joints', () => {
     const { s, walls } = rect()
-    const corner = [...walls[0].b] as [number, number]
-    moveJoint(s, corner, 100, 100)
+    moveJoint(s, walls[0].id, 'b', 100, 100)
     expect(s.walls[0].b).toEqual([3100, -1900])
     expect(s.walls[1].a).toEqual([3100, -1900])
     moveWall(s, walls[2].id, 0, 100)
     expect(s.walls[2].a[1]).toBe(2100)
     expect(s.walls[1].b[1]).toBe(2100) // shared corner follows
+  })
+
+  it('detaches a coincident endpoint and can bind it again after reopening', () => {
+    const { s, walls: [top,right] } = rect()
+    expect(detachWallEnd(s,top.id,'b')).toBe(true)
+    expect(top.b).toEqual(right.a)
+    expect(wallCornerJoins(s.walls)).toHaveLength(3)
+
+    const reopened: typeof s = JSON.parse(JSON.stringify(s))
+    const [first,second] = reopened.walls
+    expect(moveJoint(reopened,first.id,'b',-250,0)).toBe(1)
+    expect(second.a).toEqual([3000,-2000])
+    expect(bindWallEnds(reopened,first.id,'b',second.id,'a')).toBe(true)
+    expect(first.b).toEqual(second.a)
+    expect(moveJoint(reopened,first.id,'b',0,100)).toBe(2)
+    expect(second.a).toEqual([3000,-1900])
   })
 
   it('resizes a wall by chord length and moves the shared joint', () => {

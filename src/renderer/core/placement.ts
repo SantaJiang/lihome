@@ -26,16 +26,38 @@ const ceilingTypes = new Set(['ceilingpendant', 'projector', 'bathheater', 'acca
 const topHeights: Record<string, number> = {
   tvstand: 500, nightstand: 500, desk: 745, cabinet: 850, coffeetable: 400,
   sidetable: 545, table: 750, roundtable: 750, counter: 860, island: 890,
-  cart: 820, chest: 1200, standingdesk: 1120, cornerdesk: 750, drawerbase: 900,
+  cart: 820, chest: 1200, standingdesk: 1120, cornerdesk: 750, sidecabinetdesk: modelHeights.get('sidecabinetdesk')! * 1000, drawerbase: 900,
   floatingcab: 460, floatingshelf: 50, wallcab: 700, washer: 850,
   washerslim: 850, washercombo: 850
 }
+
+const tableTypes = new Set([
+  'desk', 'sidecabinetdesk', 'standingdesk', 'cornerdesk', 'table', 'roundtable', 'dropleaftable',
+  'coffeetable', 'nesttables', 'sidetable', 'workbench', 'dresser', 'changingtable', 'sewingcab'
+])
+const standardTableHeights: Record<string, number> = { dresser: 750, changingtable: 980 }
 
 export const canUseSurface = (type: string) => surfaceAccessories.has(type) || countertopAppliances.has(type) || type === 'dryer'
 export const canUseWall = (type: string) => wallTypes.has(type)
 export const usesCeiling = (type: string) => ceilingTypes.has(type)
 export const requiresPlacement = (type: string) => type !== 'dryer' && (canUseSurface(type) || canUseWall(type) || usesCeiling(type))
-export const topHeight = (type: string): number | undefined => Object.hasOwn(topHeights, type) ? topHeights[type] : undefined
+export function defaultTableHeight(type: string): number | undefined {
+  if (!tableTypes.has(type)) return undefined
+  // The larger nesting table's top sits at 99% of the catalog model height.
+  return topHeights[type] ?? standardTableHeights[type] ?? (modelHeights.get(type)! * (type === 'nesttables' ? 990 : 1000))
+}
+
+export function tableHeight(f: Furniture): number | undefined {
+  const fallback = defaultTableHeight(f.type)
+  if (fallback === undefined) return undefined
+  const { height } = f
+  return height !== undefined && Number.isFinite(height) && height >= 50 ? height : fallback
+}
+
+export function topHeight(f: Furniture): number | undefined {
+  if (!Object.hasOwn(topHeights, f.type)) return undefined
+  return tableHeight(f) ?? topHeights[f.type]
+}
 
 export function wallItemHeight(f: Furniture): number {
   if (f.type === 'tv') return f.w * .5625
@@ -100,7 +122,7 @@ function corners(x: number, y: number, w: number, d: number, rot: number): Point
 }
 
 function compatible(f: Furniture, host: Furniture): boolean {
-  if (f.id === host.id || topHeight(host.type) === undefined) return false
+  if (f.id === host.id || topHeight(host) === undefined) return false
   if (f.type === 'dryer') return laundryHosts.has(host.type)
   if (laundryHosts.has(host.type)) return false
   return countertopAppliances.has(f.type) ? kitchenHosts.has(host.type) : surfaceAccessories.has(f.type)
@@ -182,7 +204,7 @@ export function resolvedPlacement(f: Furniture, ctx: PlacementContext, ancestors
   // past the support as long as both feet are completely on the surface.
   if (!insideTop(host,corners(p.x,p.y,contactWidth,d,p.rot))) return pending
   const anchor = resolvedPlacement(host,ctx,new Set([...ancestors,f.id]))
-  const base = anchor.base + topHeight(host.type)!
+  const base = anchor.base + topHeight(host)!
   if (anchor.kind === 'pending' || base >= ctx.ceiling) return pending
   const [x,y] = rotate(p.x,p.y,anchor.rot)
   return { cx:anchor.cx+x, cy:anchor.cy+y, rot:normAngle(anchor.rot+p.rot), base, kind:'surface' }

@@ -1,4 +1,4 @@
-import type { Opening, Point, WallSeg } from '../../shared/project'
+import type { Opening, Point, WallEnd, WallSeg } from '../../shared/project'
 
 export interface ArcInfo {
   cx: number
@@ -15,6 +15,24 @@ const EPS = 1e-6
 const TAU = Math.PI * 2
 
 export function dist(a: Point, b: Point): number { return Math.hypot(b[0] - a[0], b[1] - a[1]) }
+
+export const wallEnds = ['a', 'b'] as const
+export const isWallEndDetached = (wall: WallSeg, end: WallEnd) =>
+  Array.isArray(wall.detachedEnds) && wall.detachedEnds.includes(end)
+
+export function wallJointEnds(walls: readonly WallSeg[], wall: WallSeg, end: WallEnd) {
+  const joint = [{ wall, end }]
+  if (isWallEndDetached(wall,end)) return joint
+  for (const other of walls){
+    if (other === wall) continue
+    for (const otherEnd of wallEnds){
+      if (!isWallEndDetached(other,otherEnd) && dist(wall[end],other[otherEnd]) < 1.5){
+        joint.push({ wall:other, end:otherEnd })
+      }
+    }
+  }
+  return joint
+}
 
 export function arcInfo(w: WallSeg): ArcInfo | null {
   const s = w.arcSagitta ?? 0
@@ -204,6 +222,12 @@ export function openingRange(w: WallSeg, o: Opening): [number, number] {
   return [clamp01(o.t - half), clamp01(o.t + half)]
 }
 
+export function openingEndDistances(w: WallSeg, o: Opening): Record<WallEnd, number> {
+  const length = wallLength(w)
+  const [start,end] = openingRange(w,o)
+  return { a:start * length, b:(1 - end) * length }
+}
+
 export function openingGeometry(w: WallSeg, o: Opening){
   const [t0, t1] = openingRange(w, o)
   const p0 = pointAt(w, t0), p1 = pointAt(w, t1)
@@ -216,11 +240,12 @@ export function openingGeometry(w: WallSeg, o: Opening){
 export function wallCornerJoins(walls: WallSeg[]): { walls: [WallSeg, WallSeg]; outline: Point[] }[] {
   const joints = new Map<string, { point: Point; ends: { wall: WallSeg; direction: Point; angle: number }[] }>()
   for (const wall of walls){
-    for (const end of [0,1]){
-      const point = end === 0 ? wall.a : wall.b
+    for (const end of wallEnds){
+      if (isWallEndDetached(wall,end)) continue
+      const point = wall[end]
       const key = point.join(',')
-      const [x,y] = tangentAt(wall,end)
-      const direction: Point = end === 0 ? [x,y] : [-x,-y]
+      const [x,y] = tangentAt(wall,end === 'a' ? 0 : 1)
+      const direction: Point = end === 'a' ? [x,y] : [-x,-y]
       const joint = joints.get(key) ?? { point, ends:[] }
       joint.ends.push({ wall, direction, angle:Math.atan2(direction[1],direction[0]) })
       joints.set(key,joint)

@@ -68,6 +68,8 @@ export const cabinetLayouts = new Map(CABINET_MODULES.map(([type,,,,,,,layout]) 
 
 export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
   '卧室': [
+    ['headlessbed', '无床头双人床', 'Headboard-free Double Bed', 1800, 2000, 830, '#c9d6df'],
+    ['headboard', '独立软包床头板', 'Freestanding Upholstered Headboard', 1800, 85, 1080, '#bca38b'],
     ['loftbed', '高架床带书桌', 'Loft Bed with Desk', 1050, 2050, 1850, '#acb8a9'],
     ['murphybed', '壁床', 'Wall Bed', 1580, 460, 2200, '#baa48b'],
     ['daybed', '三面围边床', 'Daybed', 930, 2040, 850, '#beaaa2'],
@@ -101,6 +103,7 @@ export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
   ],
   '橱柜模块': CABINET_MODULES.slice(0,7),
   '书房 · 休闲': [
+    ['sidecabinetdesk', '双抽侧柜书桌', 'Desk with Two-drawer Side Cabinet', 1450, 650, 750, '#c3a582'],
     ['standingdesk', '电动升降桌', 'Standing Desk', 1400, 700, 1120, '#bc9f80'],
     ['cornerdesk', '转角工作台', 'L-shaped Workstation', 1600, 1400, 750, '#b69472'],
     ['workbench', '台钳工作台', 'Workbench with Vise', 1400, 650, 940, '#b99a74'],

@@ -61,7 +61,7 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
       else queue.delete(card)
     }
     if (version === generation && queue.size && !frame) frame = requestAnimationFrame(draw)
-  }, { root:container.closest('aside'), rootMargin:'120px 0px' })
+  }, { root:container, rootMargin:'120px 0px' })
 
   for (const card of container.querySelectorAll<HTMLElement>('.item, .arch-item')){
     const asset = assetFor(card)

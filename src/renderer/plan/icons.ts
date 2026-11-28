@@ -12,14 +12,20 @@ const DASH = 'stroke-dasharray="4 3"';
 export function furnSVG(t: string, w: number, d: number, c: string): string {
   const x = -w/2, y = -d/2, m = Math.min(w,d);
   switch (t){
-    case 'bed': {
-      let s = rc(x,y,w,d,'#fbf8f2','rx="30"') + rc(x,y,w,Math.min(90,d*.05),shade(c,.62),'rx="20"');
+    case 'bed': case 'headlessbed': {
+      let s = rc(x,y,w,d,'#fbf8f2','rx="30"');
+      if (t === 'bed') s += rc(x,y,w,Math.min(90,d*.05),shade(c,.62),'rx="20"');
       const ph = Math.min(360,d*.18), py = y+150;
       if (w >= 1300){ const pw = (w-240)/2; s += rc(x+80,py,pw,ph,'#fff','rx="70"') + rc(x+160+pw,py,pw,ph,'#fff','rx="70"'); }
       else s += rc(x+80,py,w-160,ph,'#fff','rx="70"');
       const by = py+ph+110, bh = y+d-15-by;
       s += rc(x+15,by,w-30,bh,c,'rx="40"') + pa(`M${x+15} ${by+300}H${x+w-15}`,'none',DASH);
       s += pa(`M${x+w-15-Math.min(420,w*.3)} ${by}L${x+w-15} ${by}L${x+w-15} ${by+Math.min(420,w*.3)}Z`, shade(c,1.12));
+      return s;
+    }
+    case 'headboard': {
+      let s = rc(x,y,w,d,shade(c,.76),'rx="12"') + rc(x+w*.02,y+d*.24,w*.96,d*.68,c,'rx="8"');
+      for (let i = 1; i < 6; i++) s += ln(x+w*i/6,y+d*.27,x+w*i/6,y+d*.88,'opacity=".45"');
       return s;
     }
     case 'sofa': case 'armchair': {
@@ -44,6 +50,9 @@ export function furnSVG(t: string, w: number, d: number, c: string): string {
     case 'cabinet': case 'shoecab': return rc(x,y,w,d,c) + ln(x,y+d,x+w,y);
     case 'dresser': return rc(x,y,w,d,c,'rx="20"') + rc(x+w*.2,y,w*.6,55,'#dfe9ee') + ec(0,d/2+180,160,140,shade(c,.9));
     case 'desk': return rc(x,y,w,d,c,'rx="20"') + (window.desktop ? '' : rc(-w*.18,y+50,w*.36,45,'#555') + rc(-w*.14,y+d*.45,w*.28,d*.28,'#f4f4f4','rx="10"'));
+    case 'sidecabinetdesk': return rc(x,y,w,d,c,'rx="20"')
+      + rc(x+w*.675,y+d*.08,w*.30,d*.84,shade(c,.9),'stroke-dasharray="3 2"')
+      + rc(x+w*.775,y+d*.91,w*.10,d*.06,shade(c,.60),'rx="5"');
     case 'chair': return rc(x+25,y+d*.16,w-50,d*.84-10,c,'rx="60"') + rc(x,y,w,d*.2,shade(c,.78),'rx="40"');
     case 'bookshelf': { let s = rc(x,y,w,d,c); for (let bx = x+400; bx < x+w-50; bx += 400) s += ln(bx,y,bx,y+d); return s; }
     case 'baycushion': return rc(x,y,w,d,c,'rx="60"') + rc(x+60,y+80,w-120,Math.min(300,d*.2),'#fff','rx="60"') + rc(x+60,y+d-80-Math.min(300,d*.2),w-120,Math.min(300,d*.2),'#fff','rx="60"');
