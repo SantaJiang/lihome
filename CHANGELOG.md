@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-11-28
+
+- Open the walkthrough scene fullscreen and press Escape to return to the editor.
+- Walk with a Switch Pro Controller or another standard dual-stick gamepad. In Settings → Controller, independently invert vertical look and forward/back movement.
+
 ## 1.0.21 — 2026-11-28
 
 - Pair import with export. Import All restores every floor. Import Floor Plan restores the saved active floor, including its walls, openings, storey height and furnishings.

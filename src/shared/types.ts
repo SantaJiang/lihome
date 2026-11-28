@@ -18,6 +18,8 @@ export type {
 
 export type Lang = 'zh' | 'zht' | 'en'
 export type ToolUse = 'once' | 'repeat'
+export type GamepadAxis = 'invertY' | 'invertZ'
+export type GamepadSettings = Record<GamepadAxis, boolean>
 export type SaveKind = 'json' | 'png'
 
 export interface ProjectStartup {
@@ -25,6 +27,7 @@ export interface ProjectStartup {
   lastProjectId: string | null
   language: Lang
   toolUse: ToolUse
+  gamepad: GamepadSettings
   migratedLocalStorage: boolean
 }
 
@@ -84,6 +87,7 @@ export type MenuAction =
   | 'tool.demolish'
   | 'settings.toolUse.once'
   | 'settings.toolUse.repeat'
+  | `settings.gamepad.${GamepadAxis}.${'on' | 'off'}`
   | 'mode.orbit'
   | 'mode.walk'
   | 'lang.zh'

@@ -179,8 +179,14 @@ if (!gotLock) {
 
   function installSecurity(){
     const ses = session.defaultSession
-    ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
-    ses.setPermissionCheckHandler(() => false)
+    const allowViewPermission = (permission: string, url: string) =>
+      (permission === 'fullscreen' || permission === 'pointerLock') && trusted(url)
+    ses.setPermissionRequestHandler((wc, permission, callback, details) =>
+      callback(wc === mainWindow?.webContents && details.isMainFrame &&
+        allowViewPermission(permission, details.requestingUrl || wc.getURL())))
+    ses.setPermissionCheckHandler((wc, permission, _origin, details) =>
+      !!wc && wc === mainWindow?.webContents && details.isMainFrame &&
+        allowViewPermission(permission, details.requestingUrl || wc.getURL()))
 
     ses.webRequest.onHeadersReceived({ urls: ['app://*/*'] }, (details, callback) => {
       const csp =

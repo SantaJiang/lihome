@@ -2,6 +2,7 @@ import type { Lang, MenuAction, OpenResult, ProjectDoc, ProjectStartup } from '.
 import { setBootProject } from '../core/boot-state'
 import { LANG, setLangCode, tr } from '../core/i18n'
 import { setToolUse } from '../core/tool-use'
+import { gamepadSettings } from '../core/gamepad-settings'
 import { refreshSavedRoomOutlines } from '../core/rooms'
 import { Gallery } from './gallery'
 import {
@@ -163,6 +164,14 @@ function bindMenu(){
         currentApp()?.setTool('select')
         return
       }
+      if (action === 'settings.gamepad.invertY.on' || action === 'settings.gamepad.invertY.off'){
+        gamepadSettings.invertY = action.endsWith('.on')
+        return
+      }
+      if (action === 'settings.gamepad.invertZ.on' || action === 'settings.gamepad.invertZ.off'){
+        gamepadSettings.invertZ = action.endsWith('.on')
+        return
+      }
       if (action === 'lang.zh' || action === 'lang.zht' || action === 'lang.en'){
         const lang: Lang = action === 'lang.zh' ? 'zh' : action === 'lang.zht' ? 'zht' : 'en'
         setLangCode(lang)
@@ -186,6 +195,7 @@ export async function startDesktop(){
   if (!desktop()) return
   const startup: ProjectStartup = await desktop().projects.startup()
   setToolUse(startup.toolUse)
+  Object.assign(gamepadSettings, startup.gamepad)
   if (startup.language && startup.language !== LANG) setLangCode(startup.language)
 
   gallery = new Gallery({

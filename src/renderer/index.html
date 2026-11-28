@@ -108,10 +108,14 @@
       <div id="walkOverlay"><div><h3 data-en="Walk mode">漫游模式</h3>
         <p id="wo1"></p>
         <p id="wo2"></p>
-        <p id="wo3"></p></div></div>
+        <p id="wo3"></p>
+        <p id="walkPadStart" hidden></p></div></div>
       <div id="cross"></div>
       <div id="joy"><i></i></div>
-      <button class="btn primary" id="walkExit" data-en="Exit walk">退出漫游</button>
+      <div id="walkActions" hidden>
+        <button class="btn" id="walkFullscreen">全屏</button>
+        <button class="btn primary" id="walkExit" data-en="Exit walk">退出漫游</button>
+      </div>
       <div id="hint3d"></div>
     </div>
     <div class="scalebar" id="scalebar"><span id="sbText">1 m</span><div class="bar" id="sbBar"></div></div>

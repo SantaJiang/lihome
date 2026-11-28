@@ -1,16 +1,20 @@
 import { app } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Lang, ToolUse } from '../shared/types'
+import type { GamepadAxis, GamepadSettings, Lang, ToolUse } from '../shared/types'
 
 interface Settings {
   language: Lang
   toolUse: ToolUse
+  gamepad: GamepadSettings
   lastProjectId: string | null
   migratedLocalStorage: boolean
 }
 
-const DEFAULTS: Settings = { language: 'zh', toolUse: 'once', lastProjectId: null, migratedLocalStorage: false }
+const DEFAULTS: Settings = {
+  language: 'zh', toolUse: 'once', gamepad: { invertY: false, invertZ: false },
+  lastProjectId: null, migratedLocalStorage: false
+}
 let cached: Settings | null = null
 
 const file = () => join(app.getPath('userData'), 'settings.json')
@@ -46,6 +50,16 @@ export function getToolUse(): ToolUse {
 
 export function setToolUse(toolUse: ToolUse){
   cached = { ...readSettings(), toolUse }
+  try { writeFileSync(file(), JSON.stringify(cached, null, 2), 'utf8') } catch {}
+}
+
+export function getGamepadSettings(): GamepadSettings {
+  const gamepad = readSettings().gamepad
+  return { invertY: gamepad?.invertY === true, invertZ: gamepad?.invertZ === true }
+}
+
+export function setGamepadAxis(axis: GamepadAxis, inverted: boolean){
+  cached = { ...readSettings(), gamepad: { ...getGamepadSettings(), [axis]: inverted } }
   try { writeFileSync(file(), JSON.stringify(cached, null, 2), 'utf8') } catch {}
 }
 

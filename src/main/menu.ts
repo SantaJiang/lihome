@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { IPC } from '../shared/ipc'
 import { MENU_STRINGS } from '../shared/menu-strings'
 import type { Lang, MenuAction } from '../shared/types'
-import { getToolUse, getVersion, setToolUse } from './settings'
+import { getGamepadSettings, getToolUse, getVersion, setGamepadAxis, setToolUse } from './settings'
 
 const isMac = process.platform === 'darwin'
 const mod = isMac ? '⌘' : 'Ctrl+'
@@ -171,6 +171,17 @@ export function buildMenu(win: BrowserWindow, lang: Lang){
             if (getToolUse() === mode) return
             setToolUse(mode)
             send(win, `settings.toolUse.${mode}`)
+          }
+        }))
+      }, {
+        label: s.settings.gamepad,
+        submenu: (['invertY', 'invertZ'] as const).map<MenuItemConstructorOptions>(axis => ({
+          label: s.settings[axis],
+          type: 'checkbox',
+          checked: getGamepadSettings()[axis],
+          click: item => {
+            setGamepadAxis(axis, item.checked)
+            send(win, `settings.gamepad.${axis}.${item.checked ? 'on' : 'off'}`)
           }
         }))
       }]

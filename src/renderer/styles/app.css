@@ -117,6 +117,7 @@ main.is3d .scalebar{opacity:0}
 #view3d{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s linear .45s}
 main.is3d #view3d{opacity:1;visibility:visible;transition:opacity .45s ease}
 #view3d canvas{display:block;outline:none}
+#view3d:fullscreen{width:100%;height:100%;background:#24221e}
 #walkOverlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(30,28,25,.35);z-index:3;cursor:pointer}
 #walkOverlay>div{background:var(--panel);border-radius:14px;padding:22px 28px;text-align:center;max-width:360px}
 #walkOverlay h3{margin:0 0 6px}
@@ -126,6 +127,7 @@ main.is3d #view3d{opacity:1;visibility:visible;transition:opacity .45s ease}
 #cross:before{left:6px;top:0;width:2px;height:14px}#cross:after{top:6px;left:0;height:2px;width:14px}
 #hint3d{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(43,40,36,.82);color:#fff;border-radius:20px;
   padding:5px 14px;font-size:12px;z-index:2;pointer-events:none;white-space:nowrap;transition:opacity .4s}
+.walking #hint3d{max-width:calc(100% - 24px);width:max-content;text-align:center;white-space:normal}
 main.animating #hint3d{opacity:0}
 .rlabel{font-size:12px;font-weight:600;color:#2b2824;background:rgba(255,253,249,.9);border:1px solid var(--line);
   border-radius:12px;padding:2px 9px;white-space:nowrap;pointer-events:none}
@@ -160,7 +162,9 @@ main.drawer-panel #fab{opacity:0;visibility:hidden}
   border:2px solid rgba(255,255,255,.7);box-shadow:0 4px 18px rgba(0,0,0,.18);z-index:3;display:none;touch-action:none;backdrop-filter:blur(3px)}
 #joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,253,249,.92);
   box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none}
-#walkExit{position:absolute;right:16px;bottom:28px;z-index:3;display:none}
+#walkActions:not([hidden]){position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));z-index:4;display:flex;gap:8px}
+#walkFullscreen{background:var(--panel);border:1px solid var(--line)}
+#walkFullscreen:hover{background:var(--accent-soft)}
 /* ---------- 触屏：加大点击区域 ---------- */
 @media (pointer:coarse){
   body{font-size:14px}

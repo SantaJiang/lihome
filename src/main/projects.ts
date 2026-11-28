@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { IPC } from '../shared/ipc'
 import {
   getLastProjectId,
+  getGamepadSettings,
   getLanguage,
   getMigratedLocalStorage,
   getToolUse,
@@ -48,6 +49,7 @@ export function installProjectIpc(trusted: (url: string) => boolean){
       lastProjectId: getLastProjectId(),
       language: getLanguage(),
       toolUse: getToolUse(),
+      gamepad: getGamepadSettings(),
       migratedLocalStorage: getMigratedLocalStorage()
     }
   })

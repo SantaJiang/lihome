@@ -12,6 +12,8 @@ import { ROOMS, WALLS, WALL_IDS, WINS, DOORS, SLIDES, LEVEL_REVISION, DEMO_WALL_
 import { WORLD_ORIGIN } from '../core/env'
 import { getLevel, getLevels, getProject } from '../core/shell'
 import { walkStart } from '../core/walk-start'
+import { gamepadSettings } from '../core/gamepad-settings'
+import { walkGamepad } from './walk-gamepad'
 import { effectiveFloorHoles } from '../core/levels'
 import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins, wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
@@ -20,7 +22,7 @@ import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
 import { esc } from '../core/html'
-import { cloneFurniture, renderAll, download, placementTool, placingLibraryAsset, pickPlacementTarget, reportPlacementFailure, cancelPlacementTarget, selectedArchitectureGuides, wallDistanceOutlines } from '../plan/app'
+import { cloneFurniture, renderAll, download, toast, placementTool, placingLibraryAsset, pickPlacementTarget, reportPlacementFailure, cancelPlacementTarget, selectedArchitectureGuides, wallDistanceOutlines } from '../plan/app'
 
 /* ============================================================
  *  3D 场景（three.js）—— 与 2D 共用 state / ui，切换时带过渡动画：
@@ -42,7 +44,7 @@ const FULL_CUT = 2.8, FOV = 45;
 const storeyMetres = (level = getLevel()) => level.storeyHeight / 1000;
 const cutHeight = (level = getLevel()) => opt.cut === FULL_CUT ? storeyMetres(level) : Math.min(opt.cut, storeyMetres(level));
 const wx = x => (x - OX) / 1000, wz = y => (y - OY) / 1000, M = v => v / 1000;
-const SW = () => stage.clientWidth, SH = () => stage.clientHeight;
+const SW = () => host.clientWidth, SH = () => host.clientHeight;
 const opt = {cut:FULL_CUT, furn:true, labels:true, night:false, hour:10, mode:'orbit', wallOcclusion:true};
 
 let inited = false, active = false, raf = 0, anim = null, fly = null;
@@ -85,9 +87,16 @@ function init(){
   orbit = new OrbitControls(camera, renderer.domElement);
   if (window.desktop) orbit.zoomSpeed = 2.8 * Math.max(1,Math.floor(devicePixelRatio));
   orbit.enableDamping = true; orbit.maxPolarAngle = Math.PI*.495; orbit.minDistance = 1.5; orbit.maxDistance = 45;
-  walkCtl = new PointerLockControls(camera, document.body);
-  walkCtl.addEventListener('lock', () => { $('#walkOverlay').style.display = 'none'; $('#cross').style.display = 'block'; });
-  walkCtl.addEventListener('unlock', () => { if (opt.mode === 'walk'){ $('#walkOverlay').style.display = 'flex'; $('#cross').style.display = 'none'; } });
+  walkCtl = new PointerLockControls(camera, host);
+  walkCtl.addEventListener('lock', () => {
+    if (opt.mode !== 'walk') walkCtl.unlock();
+    syncWalkUI();
+  });
+  walkCtl.addEventListener('unlock', () => {
+    clearWalkKeys();
+    if (opt.mode === 'walk') leaveWalkFullscreen();
+    syncWalkUI();
+  });
 
   hemi = new THREE.HemisphereLight(0xfff8ee, 0xb9a88f, 1.1);
   sun = new THREE.DirectionalLight(0xfff1dd, 2.6);
@@ -244,6 +253,10 @@ function init(){
       if (tap){ const h = pick(e); if (h?.door && h.dist < 3.5) h.door.open = !h.door.open; }   // 漫游时点门开关
       return;
     }
+    if (opt.mode === 'walk' && tap && e.button === 0 && !walkCtl.isLocked && !touchWalk){
+      startPointerWalk();
+      return;
+    }
     if (anim || opt.mode !== 'orbit' || !tap) return;
     if (placingLibraryAsset() && (!e.isPrimary || e.button !== 0)) return;
     if (pickPlacementTarget(e.clientX,e.clientY)) return;
@@ -254,11 +267,15 @@ function init(){
     else if (h?.room) window.select({kind:'room', id:h.room});
     else window.select(null);
   });
-  new ResizeObserver(() => {
-    renderer.setSize(SW(), SH()); labelRenderer.setSize(SW(), SH());
-    camera.aspect = SW()/SH(); camera.updateProjectionMatrix();
-  }).observe(stage);
+  new ResizeObserver(resizeView).observe(host);
   bindUI();
+}
+
+function resizeView(){
+  const width = SW(), height = SH();
+  if (!width || !height) return;
+  renderer.setSize(width, height); labelRenderer.setSize(width, height);
+  camera.aspect = width/height; camera.updateProjectionMatrix();
 }
 
 /* ======================= 材质 ======================= */
@@ -1879,7 +1896,7 @@ function flyToRoom(id){
 /* ======================= 进入 / 退出 3D ======================= */
 async function enter(){
   init(); active = true;
-  renderer.setSize(SW(), SH()); labelRenderer.setSize(SW(), SH()); camera.aspect = SW()/SH(); camera.updateProjectionMatrix();
+  resizeView();
   sync(true);
   opt.mode = 'orbit'; orbit.enabled = false; showLabels(false); syncWallOcclusionButton();
   const A = planPose(), B = isoFrom(A);
@@ -1901,8 +1918,10 @@ async function exit(){
   wallOcclusion.restore();
   dragWallGuides?.clear();
   architectureGuideKey = '';
-  if (opt.mode === 'walk'){ walkCtl.unlock(); stopTouchWalk(); $('#hint3d').textContent = HINT_ORBIT; $('#walkOverlay').style.display = 'none'; $('#cross').style.display = 'none';
-    const dir = new THREE.Vector3(); camera.getWorldDirection(dir); orbit.target.copy(camera.position).addScaledVector(dir, 3).setY(0); opt.mode = 'orbit'; syncModeBtns(); }
+  if (opt.mode === 'walk'){
+    opt.mode = 'orbit'; stopWalk(); syncModeBtns();
+    const dir = new THREE.Vector3(); camera.getWorldDirection(dir); orbit.target.copy(camera.position).addScaledVector(dir, 3).setY(0);
+  }
   fly = null; orbit.enabled = false; showLabels(false); stage.classList.add('animating');
   const A = curPose(), B = planPose();
   await animate(1300, t => {
@@ -2081,23 +2100,91 @@ function updateArchitectureGuides(){
 const HINT_ORBIT = () => COARSE ? tr('单指旋转 · 双指缩放 / 平移 · 点选家具后可拖动摆放 · 点门开关', '1 finger orbits · 2 fingers zoom / pan · select furniture to drag it · tap doors to open')
   : tr('左键旋转 · 右键平移 · 滚轮缩放 · 选中家具后拖动可摆放 · 点击门开关', 'Left-drag orbits · right-drag pans · scroll zooms · select furniture to drag it · click doors to open');
 const HINT_TOUCHWALK = () => tr('左下摇杆移动 · 拖动画面转向 · 点门开关', 'Joystick moves · drag to look · tap doors to open');
-const HINT_WALK = () => tr('WASD 移动 · 鼠标转向 · Shift 快走 · E 开关门 · Esc 暂停', 'WASD moves · mouse looks · Shift runs · E opens doors · Esc pauses');
-function syncHint3d(){ $('#hint3d').textContent = opt.mode === 'orbit' ? HINT_ORBIT() : touchWalk ? HINT_TOUCHWALK() : HINT_WALK(); }
-let touchWalk = false;
-const joy = {x:0, y:0, id:null}, eul = new THREE.Euler(0, 0, 0, 'YXZ');
-function lookBy(dx, dy){
-  eul.setFromQuaternion(camera.quaternion);
-  eul.y += dx * .005; eul.x = THREE.MathUtils.clamp(eul.x + dy * .005, -1.35, 1.35);
-  camera.quaternion.setFromEuler(eul);
+const HINT_WALK = () => tr('WASD 移动 · 鼠标转向 · Shift 快走 · E 开关门', 'WASD moves · mouse looks · Shift runs · E opens doors');
+function syncHint3d(){
+  let hint = HINT_ORBIT();
+  if (opt.mode === 'walk'){
+    hint = touchWalk ? HINT_TOUCHWALK() : HINT_WALK();
+    if (padWalking){
+      hint = connectedPad.nintendo
+        ? tr('左摇杆移动 · 右摇杆转向 · ZR 快走 · A 开关门 · B 退出漫游', 'Left stick moves · Right stick looks · ZR runs · A toggles doors · B exits')
+        : tr('左摇杆移动 · 右摇杆转向 · 右扳机快走 · 下方键开关门 · 右侧键退出漫游', 'Left stick moves · Right stick looks · Right trigger runs · Bottom button toggles doors · Right button exits');
+    }
+    if (walkFullscreen()){
+      if (!pointerWalking() && !touchWalk && !padWalking){
+        hint = COARSE ? tr('点按画面开始漫游 · Esc 退出全屏', 'Tap the scene to start · Esc exits fullscreen')
+          : tr('点击画面启用鼠标转向 · Esc 退出全屏', 'Click the scene for mouse look · Esc exits fullscreen');
+      } else hint += tr(' · Esc 退出全屏', ' · Esc exits fullscreen');
+    } else if (!touchWalk && !padWalking) hint += tr(' · Esc 暂停', ' · Esc pauses');
+  }
+  $('#hint3d').textContent = hint;
 }
-function startTouchWalk(){
-  touchWalk = true;
-  $('#walkOverlay').style.display = 'none'; $('#joy').style.display = 'block'; $('#walkExit').style.display = 'block';
+let touchWalk = false;
+let connectedPad = null, padWalking = false, heldPadButtons = 0, syncPadButtons = false;
+const joy = {x:0, y:0, id:null}, eul = new THREE.Euler(0, 0, 0, 'YXZ');
+const pointerWalking = () => document.pointerLockElement === host;
+const walkFullscreen = () => (document.fullscreenElement || document.webkitFullscreenElement) === host;
+
+function syncWalkUI(){
+  const walking = opt.mode === 'walk', locked = pointerWalking(), full = walkFullscreen();
+  host.classList.toggle('walking', walking);
+  $('#walkActions').hidden = !walking;
+  $('#walkOverlay').style.display = walking && !locked && !touchWalk && !padWalking && !full ? 'flex' : 'none';
+  $('#cross').style.display = walking && (locked || padWalking) ? 'block' : 'none';
+  $('#joy').style.display = walking && touchWalk ? 'block' : 'none';
+  const start = $('#walkPadStart');
+  start.hidden = !connectedPad;
+  start.textContent = connectedPad?.nintendo ? tr('按 A 开始漫游', 'Press A to start walking')
+    : tr('按手柄下方键开始漫游', 'Press the bottom face button to start walking');
+  const fullscreen = $('#walkFullscreen');
+  fullscreen.textContent = full ? tr('退出全屏', 'Exit fullscreen') : tr('全屏', 'Fullscreen');
+  fullscreen.title = full ? tr('退出全屏（Esc）', 'Exit fullscreen (Esc)') : fullscreen.textContent;
   syncHint3d();
 }
-function stopTouchWalk(){
+
+function leaveWalkFullscreen(){
+  if (!walkFullscreen()) return;
+  const leave = document.exitFullscreen || document.webkitExitFullscreen;
+  void Promise.resolve(leave?.call(document)).catch(() => {});
+}
+
+function toggleWalkFullscreen(){
+  if (walkFullscreen()){ leaveWalkFullscreen(); return; }
+  const request = host.requestFullscreen || host.webkitRequestFullscreen;
+  if (!request){
+    toast(tr('当前浏览器不支持漫游全屏', 'Fullscreen walkthrough is unavailable in this browser'), 'error');
+    return;
+  }
+  void Promise.resolve(request.call(host)).then(() => {
+    if (opt.mode !== 'walk') leaveWalkFullscreen();
+  }).catch(() => toast(tr('无法进入漫游全屏', 'Could not enter fullscreen walkthrough'), 'error'));
+}
+
+function rotateWalkView(yaw, pitch){
+  eul.setFromQuaternion(camera.quaternion);
+  eul.y += yaw; eul.x = THREE.MathUtils.clamp(eul.x + pitch, -1.35, 1.35);
+  camera.quaternion.setFromEuler(eul);
+}
+function lookBy(dx, dy){ rotateWalkView(dx * .005, dy * .005); }
+function startPointerWalk(){
+  if (COARSE || !host.requestPointerLock){ startTouchWalk(); return; }
+  void Promise.resolve(host.requestPointerLock()).catch(() => {
+    if (opt.mode === 'walk') startTouchWalk();
+  });
+}
+function startTouchWalk(){
+  if (touchWalk) return;
+  touchWalk = true;
+  syncWalkUI();
+}
+function clearWalkKeys(){ for (const key in keys) delete keys[key]; }
+function stopWalk(){
+  if (pointerWalking()) walkCtl.unlock();
+  leaveWalkFullscreen();
+  clearWalkKeys();
   touchWalk = false; joy.x = joy.y = 0; joy.id = null; $('#joy i').style.transform = '';
-  $('#joy').style.display = 'none'; $('#walkExit').style.display = 'none';
+  connectedPad = null; padWalking = false; heldPadButtons = 0; syncPadButtons = false;
+  syncWalkUI();
 }
 function bindJoystick(){
   const el = $('#joy'), knob = $('#joy i'), R = 50;
@@ -2114,7 +2201,7 @@ function bindJoystick(){
 }
 function setMode(m){
   if (m !== 'orbit') cancelPlacementTarget();
-  if (anim) return;
+  if (anim || stage.classList.contains('animating') || opt.mode === m) return;
   if (m === 'walk' && allFloorsOn) setAllFloors(false);
   opt.mode = m;
   if (m !== 'orbit') wallOcclusion.restore();
@@ -2134,12 +2221,9 @@ function setMode(m){
       camera.position.set(wx(position[0]),eye,wz(position[1]));
       camera.lookAt(wx(target[0]),eye-.10,wz(target[1]));
     }
-    $('#walkOverlay').style.display = 'flex';
-    syncHint3d();
+    syncWalkUI();
   } else {
-    walkCtl.unlock(); stopTouchWalk(); orbit.enabled = true;
-    $('#walkOverlay').style.display = 'none'; $('#cross').style.display = 'none';
-    syncHint3d();
+    stopWalk(); orbit.enabled = true;
     orbit.target.set(0, 0, 0); flyTo(isoWhole());
   }
   showLabels(opt.labels && m === 'orbit');
@@ -2154,14 +2238,56 @@ function blocked(x, z, r = .22){
   }
   return false;
 }
+function toggleWalkDoor(){
+  const h = pick();
+  if (h?.door && h.dist < 2.5) h.door.open = !h.door.open;
+}
+
+function readWalkPad(){
+  const pads = navigator.getGamepads?.() ?? [];
+  const supported = pad => pad?.connected && pad.mapping === 'standard' && pad.axes.length >= 4;
+  const pad = supported(pads[connectedPad?.index]) ? pads[connectedPad.index] : Array.from(pads).find(supported);
+  if (!pad){
+    if (connectedPad){
+      connectedPad = null; padWalking = false; heldPadButtons = 0;
+      syncWalkUI();
+    }
+    return null;
+  }
+  const input = walkGamepad(pad, gamepadSettings);
+  if (connectedPad?.index !== pad.index || connectedPad.id !== pad.id){
+    connectedPad = {index:pad.index, id:pad.id, nintendo:input.nintendo};
+    padWalking = false; heldPadButtons = 0;
+    syncWalkUI();
+  }
+  const buttons = Number(input.interact) | (Number(input.exit) << 1);
+  if (!document.hasFocus()){ syncPadButtons = true; return null; }
+  const pressed = syncPadButtons ? 0 : buttons & ~heldPadButtons;
+  heldPadButtons = buttons;
+  syncPadButtons = false;
+  if (pressed & 2){ setMode('orbit'); return null; }
+  if (padWalking || pointerWalking() || touchWalk || walkFullscreen()){
+    if (pressed & 1) toggleWalkDoor();
+  }
+  if (!padWalking && (pressed & 1 || input.strafe || input.forward || input.yaw || input.pitch)){
+    padWalking = true;
+    syncWalkUI();
+  }
+  return padWalking ? input : null;
+}
+
 function stepWalk(dt){
-  if (!walkCtl.isLocked && !touchWalk) return;
-  const sp = (keys.ShiftLeft || keys.ShiftRight ? 2.6 : 1.4) * dt, fwd = new THREE.Vector3();
+  const pad = readWalkPad();
+  if (opt.mode !== 'walk' || !document.hasFocus()) return;
+  if (!pointerWalking() && !touchWalk && !pad && !walkFullscreen()) return;
+  if (pad && (pad.yaw || pad.pitch)) rotateWalkView(pad.yaw * 2.4 * dt, pad.pitch * 1.75 * dt);
+  const sp = (keys.ShiftLeft || keys.ShiftRight || pad?.run ? 2.6 : 1.4) * dt, fwd = new THREE.Vector3();
   camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x), mv = new THREE.Vector3();
   if (keys.KeyW || keys.ArrowUp) mv.add(fwd); if (keys.KeyS || keys.ArrowDown) mv.sub(fwd);
   if (keys.KeyD || keys.ArrowRight) mv.add(right); if (keys.KeyA || keys.ArrowLeft) mv.sub(right);
   if (touchWalk){ mv.addScaledVector(fwd, -joy.y).addScaledVector(right, joy.x); }
+  if (pad){ mv.addScaledVector(fwd, pad.forward).addScaledVector(right, pad.strafe); }
   const mag = Math.min(1, mv.length());        // 摇杆推得越远走得越快
   if (mag < .05) return;
   mv.normalize().multiplyScalar(sp * mag);
@@ -2170,11 +2296,12 @@ function stepWalk(dt){
   if (!blocked(p.x, p.z + mv.z)) p.z += mv.z;
 }
 addEventListener('keydown', e => {
-  if (!active || e.target.matches('input,select,textarea')) return;
+  if (!active || opt.mode !== 'walk' || e.target.matches?.('input,select,textarea')) return;
   keys[e.code] = true;
-  if (opt.mode === 'walk' && e.code === 'KeyE'){ const h = pick(); if (h?.door && h.dist < 2.5) h.door.open = !h.door.open; }
+  if (e.code === 'KeyE' && !e.repeat) toggleWalkDoor();
 });
-addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('keyup', e => delete keys[e.code]);
+addEventListener('blur', () => { clearWalkKeys(); syncPadButtons = true; });
 
 /* ======================= 工具栏 ======================= */
 function syncModeBtns(){ document.querySelectorAll('#modes3d .btn').forEach(b => b.classList.toggle('on', b.dataset.mode === opt.mode)); }
@@ -2197,14 +2324,31 @@ function syncWalkTexts(){
        tr('<kbd>E</kbd> 开关正前方的门 · <kbd>Esc</kbd> 暂停', '<kbd>E</kbd> opens the door ahead · <kbd>Esc</kbd> pauses')];
   if (window.desktop) t[0] = COARSE ? tr('点按开始漫游','Tap to start walking') : tr('点击开始漫游','Click to start walking');
   t.forEach((h, i) => $('#wo' + (i + 1)).innerHTML = h);
-  syncHint3d();
+  syncWalkUI();
 }
 function bindUI(){
   document.querySelectorAll('#modes3d .btn').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   // 触屏设备用摇杆漫游；桌面端锁定鼠标，锁定失败时也退回到摇杆
-  $('#walkOverlay').onclick = () => COARSE ? startTouchWalk() : walkCtl.lock();
+  $('#walkOverlay').onclick = startPointerWalk;
   document.addEventListener('pointerlockerror', () => { if (active && opt.mode === 'walk') startTouchWalk(); });
+  $('#walkFullscreen').onclick = toggleWalkFullscreen;
   $('#walkExit').onclick = () => setMode('orbit');
+  let wasWalkFullscreen = false;
+  for (const event of ['fullscreenchange', 'webkitfullscreenchange']){
+    document.addEventListener(event, () => {
+      const fullscreen = walkFullscreen();
+      if (wasWalkFullscreen && !fullscreen && pointerWalking()) walkCtl.unlock();
+      wasWalkFullscreen = fullscreen;
+      resizeView();
+      syncWalkUI();
+    });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && walkFullscreen()){
+      e.preventDefault();
+      leaveWalkFullscreen();
+    }
+  }, true);
   bindJoystick();
   syncWalkTexts();
   $('#vIso').onclick = () => { if (opt.mode === 'walk') setMode('orbit'); else flyTo(isoWhole()); };

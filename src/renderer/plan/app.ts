@@ -2512,7 +2512,7 @@ let libDrag = null;
 function insideDropStage(x,y){
   const r = $('#stage').getBoundingClientRect();
   return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
-    !document.elementFromPoint(x,y)?.closest('aside.open,#fab,#walkOverlay,#joy,#walkExit,.placement-bar');
+    !document.elementFromPoint(x,y)?.closest('aside.open,#fab,#walkOverlay,#joy,#walkActions,.placement-bar');
 }
 function dropPoint(x, y){
   if (!insideDropStage(x,y)) return null;
