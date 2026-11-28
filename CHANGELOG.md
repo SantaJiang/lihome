@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.9 — 2026-11-28
+
+- Mirror or rotate the complete floor plan, keeping floors, furniture and openings aligned.
+- Start a new wall from an existing wall endpoint using the drawing handles on the wall edge.
+
 ## 1.0.8 — 2026-11-28
 
 - Edit the distance from either wall end to a door, window or passage.

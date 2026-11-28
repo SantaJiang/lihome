@@ -1,7 +1,7 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
 import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, R, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
-import { state, ui, view, undoStack, redoStack, snap, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
+import { state, ui, view, undoStack, redoStack, snap, snapProject, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
 import { canUseSurface, canUseWall, ceilingFits, footprint, reanchorDemoMounts, resolvedPlacement, surfaceTarget, tableHeight, usesCeiling, wallPlacement } from '../core/placement'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, snapRects, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
@@ -50,6 +50,7 @@ import { $, svg } from './dom'
 import { installEditorChrome } from './editor-chrome'
 import { clearanceSVG } from './clearance'
 import { wallDistancesSVG } from './wall-distances'
+import { wallStartsSVG } from './wall-starts'
 import { furnSVG } from './icons'
 import { architectureObjects, stairTypes } from '../core/catalog'
 import { FURNITURE_GROUPS, FURNITURE_SEARCH_ALIASES } from '../core/library'
@@ -59,6 +60,7 @@ import { tr, nm, nameInEnglish, toTraditional, applyStaticLang, setLangCode, LAN
 import { esc } from '../core/html'
 import { effects } from '../core/effects'
 import { toolUse } from '../core/tool-use'
+import { transformProject, usesLegacyShell, type PlanTransform } from '../core/plan-transform'
 
 /* ======================= 渲染 ======================= */
 const NOLABEL = ['plant','floorlamp','sidetable','barstool','beanbag','column'];
@@ -141,11 +143,12 @@ function renderFurn(){
     const pending = f.kind === 'pending';
     const icon = pending ? `<rect x="${-f.w/2}" y="${-f.d/2}" width="${f.w}" height="${f.d}" fill="#b5653a" fill-opacity=".15" stroke="#b5653a" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`
       : furnSVG(f.type,f.w,f.d,f.color);
-    return `<g class="furn" data-fid="${f.id}"${ctx ? ` data-placement="${f.kind}"` : ''} transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${icon}${label}</g>`;
+    const shape = f.mirrored ? `<g transform="scale(-1 1)">${icon}</g>` : icon;
+    return `<g class="furn" data-fid="${f.id}"${ctx ? ` data-placement="${f.kind}"` : ''} transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${shape}${label}</g>`;
   }).join('');
   if (ctx && planPlacementPreview){
     const f = planFurniture(planPlacementPreview,ctx);
-    g.insertAdjacentHTML('beforeend',`<g pointer-events="none" opacity=".56" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${furnSVG(f.type,f.w,f.d,f.color)}</g>`);
+    g.insertAdjacentHTML('beforeend',`<g pointer-events="none" opacity=".56" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})${f.mirrored ? ' scale(-1 1)' : ''}">${furnSVG(f.type,f.w,f.d,f.color)}</g>`);
   }
 }
 
@@ -380,7 +383,7 @@ function renderSel(){
       s += moving ? wallDistancesSVG(f, moving, k) : `<text x="${f.cx}" y="${f.cy+hh+24*k}" font-size="${12*k}" text-anchor="middle" fill="#b5653a" font-weight="600" pointer-events="none"
         stroke="#fff" stroke-width="${3*k}" paint-order="stroke">${f.w} × ${f.d}</text>`;
     }
-  } else if (ui.sel?.kind === 'wall'){
+  } else if (ui.sel?.kind === 'wall' && ui.tool !== 'wall'){
     const w = shellNow().walls.find(x => x.id === ui.sel!.id);
     if (w && !isLegacyShell()){
       const A = 'stroke="#b5653a" vector-effect="non-scaling-stroke"';
@@ -406,6 +409,9 @@ function renderSel(){
       const mp = pointAt(w, .5);
       s += `<circle data-handle="wall-mid" data-wall-id="${w.id}" cx="${mp[0]}" cy="${mp[1]}" r="${hit}" fill="transparent"/>`;
       s += `<circle cx="${mp[0]}" cy="${mp[1]}" r="${5*hs*k}" fill="#b5653a" pointer-events="none"/>`;
+      if (window.desktop && ui.tool === 'select' && !connection && !libraryAsset && !placementDraft){
+        s += wallStartsSVG(shellNow().walls,k,COARSE,w.id);
+      }
     }
   } else if (ui.sel?.kind === 'opening'){
     const o = shellNow().openings.find(x => x.id === ui.sel!.id);
@@ -419,6 +425,7 @@ function renderSel(){
     const r = ROOMS.find(r => r.id === ui.sel.id);
     s += `<polygon points="${r.poly.map(p=>p.join(',')).join(' ')}" fill="rgba(181,101,58,.08)" stroke="#b5653a" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
   }
+  if (window.desktop && ui.tool === 'wall') s += wallStartsSVG(drawingWalls(),k,COARSE);
   $('#gSel').innerHTML = s;
 }
 
@@ -817,11 +824,34 @@ function rotateSel(d){ if (ui.sel?.kind==='furn') mutate(() => { const f = getF(
 function restoreHistory(action){
   cancelPlacementTarget();
   wallConnection = null;
-  action();
-  if (window.desktop){ renderDims(); renderFloorBar(); }
+  const projectChanged = action();
+  if (window.desktop){
+    renderDims(); renderFloorBar();
+    if (projectChanged){ prepareLibForLevel(); buildLib(); fitView(); }
+  }
 }
 const undo = () => restoreHistory(undoState);
 const redo = () => restoreHistory(redoState);
+
+function applyPlanTransform(transform: PlanTransform){
+  const project = getProject();
+  if (project.levels.some(usesLegacyShell) && !confirm(tr(
+    '镜像或旋转前需要将示例户型转成可编辑户型。飘窗会简化，操作可以撤销。继续？',
+    'Convert the sample to an editable plan before transforming it? Bay windows will be simplified. You can undo this change.'
+  ))) return;
+  const before = snapProject();
+  const next = structuredClone(project);
+  next.levels.find(level => level.id === next.activeLevelId)!.plan = structuredClone(state);
+  transformProject(next,transform);
+  setTool('select');
+  ui.sel = null;
+  project.levels = next.levels;
+  setProjectDoc(project);
+  const level = getLevel();
+  replaceState(fixState(level.plan,level.shell.rooms));
+  prepareLibForLevel(); buildLib(); renderDims(); fitView(); renderAll();
+  commit(before); updateHeader();
+}
 function deleteSel(){
   cancelPlacementTarget();
   if (ui.sel?.kind==='furn'){ const id = ui.sel.id; ui.sel = null; mutate(() => state.furniture = state.furniture.filter(f => f.id !== id)); }
@@ -991,6 +1021,10 @@ let wallGesture = null;      // { kind, wallId, before, ... }
 type WallConnectionMode = 'bind' | 'detach';
 type WallEndpoint = { wall: WallSeg; end: WallEnd };
 let wallConnection: { mode:WallConnectionMode; wallId:string; source?:WallEnd; target?:WallEndpoint } | null = null;
+
+function drawingWalls(): WallSeg[]{
+  return isLegacyShell() ? [...currentPlacements().walls.values()] : shellNow().walls;
+}
 let openingGesture = null;   // { id, wallId, before, ... }
 let drawLayer = null;
 
@@ -1488,6 +1522,7 @@ svg.addEventListener('pointerdown', e => {
     svg.setPointerCapture(e.pointerId);
     if (touches.size >= 2){
       if (openingDraft){ openingDraft = null; clearDrawPreview(); }                    // 第二根手指落下：取消单指操作，进入双指缩放 / 平移
+      if (wallDraft){ wallDraft = null; clearDrawPreview(); }
       endDrag(!!window.desktop || drag?.kind === 'measure' || drag?.kind === 'pan');
       const {d, c} = pinchInfo();
       pinch = {d, c, s:view.s, px:view.x0 + c[0]/view.s, py:view.y0 + c[1]/view.s};
@@ -1521,9 +1556,14 @@ svg.addEventListener('pointerdown', e => {
     else finishMeasurement(ui.mA,q);
     renderMeasure(); return;
   }
-  if (ui.tool === 'wall'){
-    const q = snapWallPoint(p, null, e.shiftKey);
-    wallDraft = { start: q, end: q };
+  const wallStart = window.desktop && t.closest?.('[data-wall-start]');
+  if (ui.tool === 'wall' || (ui.tool === 'select' && wallStart)){
+    const end = wallStart?.dataset.wallEnd;
+    const wall = wallStart && drawingWalls().find(w => w.id === wallStart.dataset.wallStart);
+    const q = wall && (end === 'a' || end === 'b')
+      ? { x:wall[end][0], y:wall[end][1] } : snapWallPoint(p,null,e.shiftKey);
+    if (ui.tool !== 'wall') setTool('wall');
+    wallDraft = { start:q, end:q, pointer:e.pointerId, sx:e.clientX, sy:e.clientY };
     renderDrawPreview();
     svg.setPointerCapture(e.pointerId);
     return;
@@ -1629,6 +1669,7 @@ svg.addEventListener('pointermove', e => {
     return;
   }
   if (wallDraft){
+    if (e.pointerId !== wallDraft.pointer) return;
     wallDraft.end = snapWallPoint(p, wallDraft.start, e.shiftKey);
     renderDrawPreview();
     return;
@@ -1785,10 +1826,12 @@ function onPointerEnd(e){
   }
   if (wallDraft){
     const d = wallDraft;
+    if (e.pointerId !== d.pointer) return;
     wallDraft = null;
     clearDrawPreview();
-    if (e.type === 'pointercancel') return;
-    if (d && Math.hypot(d.end.x - d.start.x, d.end.y - d.start.y) >= 100){
+    if (e.type === 'pointercancel' || Math.hypot(e.clientX-d.sx,e.clientY-d.sy) < TAP) return;
+    d.end = snapWallPoint(toMM(e),d.start,e.shiftKey);
+    if (Math.hypot(d.end.x - d.start.x, d.end.y - d.start.y) >= 100){
       const wall = mutateShell(sh => addWall(sh, [d.start.x, d.start.y], [d.end.x, d.end.y], {
         thickness: wallOpts.thickness, height: wallOpts.height, kind: wallOpts.kind
       }));
@@ -2418,7 +2461,7 @@ export function bootPlanApp(){
   installClearanceLayer();
   syncPlacements();
   injectStructuralUi();
-  if (window.desktop) closeEditorDisplay = installEditorChrome(activateTool);
+  if (window.desktop) closeEditorDisplay = installEditorChrome(activateTool,applyPlanTransform);
 
   applyStaticLang(); syncFullscreen();
   prepareLibForLevel();

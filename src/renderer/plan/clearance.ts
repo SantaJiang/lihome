@@ -28,5 +28,5 @@ export function clearanceSVG(f: Furniture): string {
     if (DOUBLE_HINGE.has(type)) shape += sweep(-1,w/2)+sweep(1,w/2)
   }
   if (!shape) return ''
-  return `<g class="furn-clearance" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${shape}</g>`
+  return `<g class="furn-clearance" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})${f.mirrored ? ' scale(-1 1)' : ''}">${shape}</g>`
 }

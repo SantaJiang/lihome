@@ -41,6 +41,8 @@ export interface Furniture {
   d: number
   /** Optional table surface height above the item's base, in mm. */
   height?: number
+  /** Reflect the furniture model across its local left–right axis. */
+  mirrored?: boolean
   rot: number
   color: string
   placement?: FurniturePlacement

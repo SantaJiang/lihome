@@ -145,28 +145,36 @@ export function getDemoDataViews() {
 /**
  * Convert the legacy axis-aligned demo rectangles into editable centreline
  * walls. Wall fragments separated by a legacy opening are merged into one
- * continuous wall and the gap becomes an Opening. Bay-window panels are kept
- * as short walls without glass (documented simplification).
+ * continuous wall and the gap becomes an Opening. A transform also keeps
+ * isolated opening panels by creating a host wall for each.
  */
-export function convertLegacyShell(storeyHeight = DEMO_PROJECT.levels[0].storeyHeight): ShellDoc {
+export function convertLegacyShell(storeyHeight = DEMO_PROJECT.levels[0].storeyHeight, options: {
+  demolished?: readonly string[]
+  preserveOpenings?: boolean
+} = {}): ShellDoc {
   const walls: WallSeg[] = DEMO_WALL_RECTS.map((r, i) => {
     const [x0, y0, x1, y1, kind] = r
     const width = x1 - x0, height = y1 - y0
     return width >= height
       ? { id: 'w' + i, a: [x0, (y0 + y1) / 2] as [number, number], b: [x1, (y0 + y1) / 2] as [number, number], thickness: height, height: kind === 'low' ? 1000 : storeyHeight, kind }
       : { id: 'w' + i, a: [(x0 + x1) / 2, y0] as [number, number], b: [(x0 + x1) / 2, y1] as [number, number], thickness: width, height: kind === 'low' ? 1000 : storeyHeight, kind }
-  })
+  }).filter(w => !options.demolished?.includes(w.id))
   const openings: Opening[] = []
   let next = 2000
   const oid = (prefix: string) => `${prefix}-${next++}`
 
-  const addOpening = (rect: [number, number, number, number], kind: Opening['kind'], sill: number | undefined, head: number, legacy?: any) => {
+  const addOpening = (rect: [number, number, number, number], kind: Opening['kind'], sill: number | undefined, head: number, legacy?: (typeof DEMO_DOOR_DEFS)[number]) => {
     const [x0, y0, x1, y1] = rect
     const horizontal = (x1 - x0) >= (y1 - y0)
     const center = horizontal ? (y0 + y1) / 2 : (x0 + x1) / 2
     const opStart = horizontal ? x0 : y0
     const opEnd = horizontal ? x1 : y1
     const thickness = horizontal ? (y1 - y0) : (x1 - x0)
+    const door: Pick<Opening, 'hinge' | 'swing' | 'entry'> = legacy ? {
+      hinge: (horizontal ? legacy.h[0] : legacy.h[1]) < (opStart+opEnd)/2 ? 'start' : 'end',
+      swing: (horizontal ? legacy.o[1] : -legacy.o[0]) < 0 ? -1 : 1,
+      ...(legacy.entry ? {entry:true} : {})
+    } : {}
     const matches = (w: WallSeg) => {
       const h = Math.abs(w.a[1] - w.b[1]) < 1
       if (h !== horizontal) return false
@@ -182,8 +190,7 @@ export function convertLegacyShell(storeyHeight = DEMO_PROJECT.levels[0].storeyH
         const len = hi - lo || 1
         openings.push({
           id: oid('o'), wallId: w.id, kind, t: ((opStart + opEnd) / 2 - lo) / len, width: opEnd - opStart,
-          ...(sill !== undefined ? { sill } : {}), head, ...(legacy?.entry ? { entry: true } : {}),
-          ...(kind === 'door' ? { hinge: 'start' as const, swing: 1 as const } : {})
+          ...(sill !== undefined ? { sill } : {}), head, ...door
         })
         return
       }
@@ -205,22 +212,27 @@ export function convertLegacyShell(storeyHeight = DEMO_PROJECT.levels[0].storeyH
       return { walls: out, end: cur }
     }
     const left = chain(opStart, -1), right = chain(opEnd, 1)
-    if (!left.walls.length || !right.walls.length){
-      // Bay-window panels / isolated fragments: leave the gap as-is.
-      return
-    }
-    const remove = new Set([...left.walls, ...right.walls])
-    for (let i = walls.length - 1; i >= 0; i--) if (remove.has(walls[i])) walls.splice(i, 1)
+    if ((!left.walls.length || !right.walls.length) && !options.preserveOpenings) return
+    const joined = new Map([...left.walls, ...right.walls].map(w => [w.id,w]))
     const lo = Math.min(left.end, opStart), hi = Math.max(right.end, opEnd)
     const seed = left.walls[0] ?? right.walls[0]
+    const height = Math.max(seed?.height ?? storeyHeight, head + 100)
+    const wallKind = seed?.kind ?? (kind === 'window' ? 'e' : 'n')
     const merged: WallSeg = horizontal
-      ? { id: oid('w'), a: [lo, center], b: [hi, center], thickness, height: Math.max(seed.height, head + 100), kind: seed.kind }
-      : { id: oid('w'), a: [center, lo], b: [center, hi], thickness, height: Math.max(seed.height, head + 100), kind: seed.kind }
+      ? { id: oid('w'), a: [lo, center], b: [hi, center], thickness, height, kind:wallKind }
+      : { id: oid('w'), a: [center, lo], b: [center, hi], thickness, height, kind:wallKind }
+    for (const opening of openings){
+      const old = joined.get(opening.wallId)
+      if (!old) continue
+      const [start,end] = coords(old)
+      opening.t = (start + (end-start)*opening.t - lo) / (hi-lo)
+      opening.wallId = merged.id
+    }
+    for (let i = walls.length - 1; i >= 0; i--) if (joined.has(walls[i].id)) walls.splice(i, 1)
     walls.push(merged)
     openings.push({
       id: oid('o'), wallId: merged.id, kind, t: ((opStart + opEnd) / 2 - lo) / (hi - lo || 1), width: opEnd - opStart,
-      ...(sill !== undefined ? { sill } : {}), head, ...(legacy?.entry ? { entry: true } : {}),
-      ...(kind === 'door' ? { hinge: 'start' as const, swing: 1 as const } : {})
+      ...(sill !== undefined ? { sill } : {}), head, ...door
     })
   }
 

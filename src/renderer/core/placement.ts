@@ -133,7 +133,7 @@ function insideTop(host: Furniture, pts: Point[]): boolean {
   return pts.every(([x,y]) => {
     if (Math.abs(x) > w + 1 || Math.abs(y) > d + 1) return false
     if (host.type === 'roundtable' || host.type === 'sidetable') return Math.hypot(x,y) <= Math.min(w,d) + 1
-    if (host.type === 'cornerdesk') return y <= -.14 * host.d || x <= -.115 * host.w
+    if (host.type === 'cornerdesk') return y <= -.14 * host.d || (host.mirrored ? -x : x) <= -.115 * host.w
     return true
   })
 }

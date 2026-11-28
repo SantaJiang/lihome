@@ -1215,6 +1215,7 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
     const requestedHeight = tableHeight(f), originalHeight = defaultTableHeight(f.type);
     if (requestedHeight !== undefined && originalHeight !== undefined) g.scale.y = requestedHeight / originalHeight;
   }
+  if (f.mirrored) g.scale.x = -1;
   g.position.set(wx(f.cx), M(pose?.base ?? 0), wz(f.cy));
   g.rotation.y = -f.rot * Math.PI/180;       // 平面顺时针旋转 → 绕 Y 轴负向
   g.userData.fid = f.id;
