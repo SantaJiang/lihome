@@ -2,6 +2,8 @@
 import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
 import { buildCatalogModel } from './catalog-models'
 import { occlusionSamples, WallOcclusion } from './wall-occlusion'
+import { carveCabinetRecesses } from './cabinet-recesses'
+import { cabinetLayouts } from '../core/catalog'
 import { cutWall } from './wall-cutouts'
 import { DragWallGuides } from './drag-wall-guides'
 import { placedWallDistances } from '../core/wall-distances'
@@ -1459,10 +1461,7 @@ function buildLevelMassing(level, group){
   } else {
     buildCustomStructure(shell, group, false, cutHeight(level), cuts);
   }
-  for (const f of level.plan.furniture){
-    const model = buildPlacedModel(f,ctx,storeyMetres(level),false);
-    if (model) group.add(model);
-  }
+  group.add(...buildFurnitureModels(level.plan.furniture,ctx,storeyMetres(level),false));
 }
 
 function buildAllFloorsAux(){
@@ -1648,10 +1647,28 @@ function buildPlacedModel(f, ctx, ceiling, showPending){
   return group;
 }
 
+const applianceBays = new Set(['applianceniche','ovencavity','dishwasherbay','fridgehousing']);
+const cabinetHosts = new Set(['counter','island','cabinet','wallcab','cornerbasecab','pantrypullout','ovencol','platehutch']);
+
+function buildFurnitureModels(items,ctx,ceiling,showPending){
+  const cabinets = [], bays = [], models = [];
+  for (const f of items){
+    const model = buildPlacedModel(f,ctx,ceiling,showPending);
+    if (!model) continue;
+    models.push(model);
+    if (!ctx || model.userData.pending) continue;
+    const dimensions = {model,width:M(f.w),depth:M(f.d),height:M(defaultFurnitureHeight(f,ceiling*1000))};
+    if (applianceBays.has(f.type)) bays.push(dimensions);
+    else if (cabinetHosts.has(f.type) || cabinetLayouts.has(f.type)) cabinets.push(dimensions);
+  }
+  carveCabinetRecesses(cabinets,bays);
+  return models;
+}
+
 function buildFurn(){
   clearGroup(furnG);
   const ctx = window.desktop ? currentPlacements() : null;
-  for (const f of state.furniture) furnG.add(buildPlacedModel(f,ctx,storeyMetres(),true));
+  furnG.add(...buildFurnitureModels(state.furniture,ctx,storeyMetres(),true));
   furnG.scale.y = 1; furnG.position.y = 0; selKey = null;
   if (furnG.children.length){
     _furnBox.setFromObject(furnG);
@@ -2217,6 +2234,13 @@ if (window.desktop && new URLSearchParams(location.search).get('e2e')){
     testAnimationDone: () => !anim && !fly,
     testWallOcclusion: () => wallOcclusion.values(),
     testOrbitDistance: () => camera.position.distanceTo(orbit.target),
+    testFurnitureAlong(from,to){
+      const point = ([x,y,z]) => new THREE.Vector3(wx(x),M(y)+activeElevM,wz(z));
+      const start = point(from), direction = point(to).sub(start), length = direction.length();
+      const testRay = new THREE.Raycaster(start,direction.normalize(),0,length);
+      furnG.updateMatrixWorld(true);
+      return [...new Set(testRay.intersectObjects(furnG.children,true).map(hit => furnitureRoot(hit.object)?.userData.fid))];
+    },
     testWallBetween(from,to){
       const point = ([x,y,z]) => new THREE.Vector3(wx(x),M(y)+activeElevM,wz(z));
       const start = point(from), direction = point(to).sub(start), length = direction.length();

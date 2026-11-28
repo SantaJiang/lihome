@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.16 — 2026-11-28
+
+- Open the cabinet front and interior where an appliance bay is embedded so the bay can hold an independent appliance.
+
 ## 1.0.15 — 2026-11-28
 
 - Snap furniture edges to nearby objects and walls while resizing in 2D. Pause at first contact and allow overlap when the pointer continues past it. Hold Shift to bypass snapping.

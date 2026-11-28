@@ -940,3 +940,43 @@ test('resizing on the plan snaps at a neighbour and allows overlap after the cur
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('an embedded appliance bay opens the cabinet front and leaves room for an independent appliance', async () => {
+  const {app,page,errors,dir} = await launchSample()
+  try {
+    await page.locator('#pjBack').click()
+    await page.locator('#pjNewBtn').click()
+    await page.locator('#pjConfirm').click()
+    await page.waitForSelector('#pjChrome')
+    await page.locator('#archGuideRect').click()
+    await page.locator('[data-libtab="furn"]').click()
+
+    async function add(type: string,name: string, fields: [string,string][]){
+      await page.locator('#libSearch').fill(name)
+      await page.locator(`.item[data-type="${type}"]`).first().click()
+      for (const [id,value] of fields){
+        await page.locator('#'+id).fill(value)
+        await page.locator('#'+id).blur()
+      }
+      return page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string)
+    }
+    const cabinet = await add('counter','橱柜',[['fW','2200'],['fD','600'],['fX','0'],['fY','0']])
+    const bay = await add('applianceniche','嵌入式家电柜位',[['fX','0'],['fY','0']])
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => !document.body.classList.contains('busy') &&
+      (window.View3D as any).testAnimationDone())
+    const along = (from: number[],to: number[]) => page.evaluate(([a,b]) =>
+      (window.View3D as any).testFurnitureAlong(a,b) as string[],[from,to])
+
+    expect(await along([0,350,700],[0,350,-220])).toEqual([])
+    expect(await along([0,350,700],[0,350,-310])).toContain(bay)
+    expect(await along([0,835,700],[0,835,0])).toContain(cabinet)
+    expect(await along([650,350,700],[650,350,0])).toContain(cabinet)
+    const oven = await add('oven','嵌入式烤箱',[['fD','500'],['fX','0'],['fY','0']])
+    expect(await along([0,350,700],[0,350,0])).toEqual([oven])
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
