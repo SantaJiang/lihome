@@ -2116,6 +2116,8 @@ function syncHint3d(){
 }
 let touchWalk = false;
 let nativeGamepads = [], connectedPad = null, heldPadButtons = 0, syncPadButtons = false;
+const WALK_PAD_BUTTONS = {interact:1, exit:2, fullscreen:4};
+let enteringWalkFullscreen = false;
 window.desktop?.onNativeGamepads(pads => { nativeGamepads = pads; });
 const joy = {x:0, y:0, id:null}, eul = new THREE.Euler(0, 0, 0, 'YXZ');
 const pointerWalking = () => document.pointerLockElement === host;
@@ -2135,12 +2137,18 @@ function syncWalkUI(){
     $('#walkPadModeTitle').textContent = connectedPad.nintendo
       ? tr('Switch 手柄模式', 'Switch Controller Mode') : tr('手柄模式', 'Controller Mode');
     $('#walkPadHint').textContent = connectedPad.nintendo
-      ? tr('左摇杆移动 · 右摇杆转向 · ZR 快走 · A 开关门 · B 退出漫游', 'Left stick moves · Right stick looks · ZR runs · A toggles doors · B exits')
-      : tr('左摇杆移动 · 右摇杆转向 · 右扳机快走 · 下方键开关门 · 右侧键退出漫游', 'Left stick moves · Right stick looks · Right trigger runs · Bottom button toggles doors · Right button exits');
+      ? tr('左摇杆移动 · 右摇杆转向 · ZR 快走 · A 开关门', 'Left stick moves · Right stick looks · ZR runs · A toggles doors')
+      : tr('左摇杆移动 · 右摇杆转向 · 右扳机快走 · 下方键开关门', 'Left stick moves · Right stick looks · Right trigger runs · Bottom button toggles doors');
   }
   const fullscreen = $('#walkFullscreen');
-  fullscreen.textContent = full ? tr('退出全屏', 'Exit fullscreen') : tr('全屏', 'Fullscreen');
-  fullscreen.title = full ? tr('退出全屏（Esc）', 'Exit fullscreen (Esc)') : fullscreen.textContent;
+  const fullscreenLabel = full ? tr('退出全屏', 'Exit fullscreen') : tr('全屏', 'Fullscreen');
+  $('#walkFullscreen span').textContent = fullscreenLabel;
+  fullscreen.title = full ? tr('退出全屏（Esc）', 'Exit fullscreen (Esc)') : fullscreenLabel;
+  const fullscreenKey = $('#walkFullscreen kbd'), exitKey = $('#walkExit kbd');
+  fullscreenKey.hidden = !(gamepadMode && (window.desktop || full));
+  fullscreenKey.textContent = connectedPad?.nintendo ? '+' : 'Start';
+  exitKey.hidden = !gamepadMode;
+  exitKey.textContent = connectedPad?.nintendo ? 'B' : tr('右侧键', 'Right button');
   syncHint3d();
 }
 
@@ -2152,14 +2160,17 @@ function leaveWalkFullscreen(){
 
 function toggleWalkFullscreen(){
   if (walkFullscreen()){ leaveWalkFullscreen(); return; }
+  if (enteringWalkFullscreen) return;
   const request = host.requestFullscreen || host.webkitRequestFullscreen;
   if (!request){
     toast(tr('当前浏览器不支持漫游全屏', 'Fullscreen walkthrough is unavailable in this browser'), 'error');
     return;
   }
+  enteringWalkFullscreen = true;
   void Promise.resolve(request.call(host)).then(() => {
     if (opt.mode !== 'walk') leaveWalkFullscreen();
-  }).catch(() => toast(tr('无法进入漫游全屏', 'Could not enter fullscreen walkthrough'), 'error'));
+  }).catch(() => toast(tr('无法进入漫游全屏', 'Could not enter fullscreen walkthrough'), 'error'))
+    .finally(() => { enteringWalkFullscreen = false; });
 }
 
 function rotateWalkView(yaw, pitch){
@@ -2255,7 +2266,12 @@ function findWalkGamepad(){
     .filter(pad => pad?.connected && pad.mapping === 'standard' && pad.axes.length >= 4).map(browserWalkGamepad);
   return pads.find(pad => pad.id === connectedPad?.id) ?? pads.find(pad => pad.nintendo) ?? pads[0] ?? null;
 }
-function walkPadButtons(pad){ return pad ? Number(pad.interact) | (Number(pad.exit) << 1) : 0; }
+function walkPadButtons(pad){
+  if (!pad) return 0;
+  return (pad.interact ? WALK_PAD_BUTTONS.interact : 0) |
+    (pad.exit ? WALK_PAD_BUTTONS.exit : 0) |
+    (pad.fullscreen ? WALK_PAD_BUTTONS.fullscreen : 0);
+}
 function syncWalkController(pad){
   if (pad?.id === connectedPad?.id) return false;
   connectedPad = pad;
@@ -2275,8 +2291,9 @@ function readWalkPad(){
   const pressed = syncPadButtons ? 0 : buttons & ~heldPadButtons;
   heldPadButtons = buttons;
   syncPadButtons = false;
-  if (pressed & 2){ setMode('orbit'); return null; }
-  if (pressed & 1) toggleWalkDoor();
+  if (pressed & WALK_PAD_BUTTONS.exit){ setMode('orbit'); return null; }
+  if (pressed & WALK_PAD_BUTTONS.interact) toggleWalkDoor();
+  if (pressed & WALK_PAD_BUTTONS.fullscreen && (window.desktop || walkFullscreen())) toggleWalkFullscreen();
   return walkGamepad(pad, gamepadSettings);
 }
 

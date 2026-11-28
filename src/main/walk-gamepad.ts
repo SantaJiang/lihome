@@ -14,9 +14,7 @@ export function monitorWalkGamepads(win: BrowserWindow) {
   let gamepads: WalkGamepadState[] = []
 
   const publish = () => {
-    if (!win.isDestroyed() && !win.webContents.isLoadingMainFrame()) {
-      win.webContents.send(IPC.nativeGamepads, gamepads)
-    }
+    if (!win.isDestroyed()) win.webContents.send(IPC.nativeGamepads, gamepads)
   }
   output.on('line', line => {
     try { gamepads = JSON.parse(line) as WalkGamepadState[] }

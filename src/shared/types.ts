@@ -26,6 +26,7 @@ export interface WalkGamepadState {
   axes: readonly [number, number, number, number]
   interact: boolean
   exit: boolean
+  fullscreen: boolean
   run: boolean
   dpadX: number
   dpadY: number

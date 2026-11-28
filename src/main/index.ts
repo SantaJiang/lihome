@@ -110,6 +110,7 @@ if (!gotLock) {
         nodeIntegration: false,
         webviewTag: false,
         spellcheck: false,
+        disableHtmlFullscreenWindowResize: process.platform === 'darwin',
         devTools: !app.isPackaged
       }
     })
@@ -118,6 +119,20 @@ if (!gotLock) {
     projectOpen = false
     allowClose = false
     trackWindowState(win)
+    if (process.platform === 'darwin'){
+      // Keep HTML fullscreen synchronized with the window without a macOS Space transition.
+      let htmlFullscreenResizedWindow = false
+      win.on('enter-html-full-screen', () => {
+        if (win.isFullScreen() || win.isSimpleFullScreen()) return
+        htmlFullscreenResizedWindow = true
+        win.setSimpleFullScreen(true)
+      })
+      win.on('leave-html-full-screen', () => {
+        if (!htmlFullscreenResizedWindow) return
+        htmlFullscreenResizedWindow = false
+        win.setSimpleFullScreen(false)
+      })
+    }
     buildMenu(win, getLanguage())
     if (process.platform === 'win32') {
       // The native frame and menu can change the constructor size at high DPI.
@@ -186,7 +201,8 @@ if (!gotLock) {
   function installSecurity(){
     const ses = session.defaultSession
     const allowViewPermission = (permission: string, url: string) =>
-      (permission === 'fullscreen' || permission === 'pointerLock') && trusted(url)
+      (permission === 'fullscreen' || permission === 'automatic-fullscreen' || permission === 'pointerLock') &&
+      trusted(url)
     ses.setPermissionRequestHandler((wc, permission, callback, details) =>
       callback(wc === mainWindow?.webContents && details.isMainFrame &&
         allowViewPermission(permission, details.requestingUrl || wc.getURL())))

@@ -167,6 +167,9 @@ main.drawer-panel #fab{opacity:0;visibility:hidden}
 #joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,253,249,.92);
   box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none}
 #walkActions:not([hidden]){position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));z-index:4;display:flex;gap:8px}
+#walkActions .btn{display:flex;align-items:center;gap:6px}
+#walkActions kbd{min-width:1.5em;text-align:center}
+#walkExit kbd{color:var(--ink)}
 #walkFullscreen{background:var(--panel);border:1px solid var(--line)}
 #walkFullscreen:hover{background:var(--accent-soft)}
 /* ---------- 触屏：加大点击区域 ---------- */

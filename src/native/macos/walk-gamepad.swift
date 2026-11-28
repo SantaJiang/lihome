@@ -7,6 +7,7 @@ struct WalkGamepad: Encodable {
     let axes: [Float]
     let interact: Bool
     let exit: Bool
+    let fullscreen: Bool
     let run: Bool
     let dpadX: Float
     let dpadY: Float
@@ -21,6 +22,7 @@ struct WalkGamepad: Encodable {
         // GameController names the face buttons by label, including on Nintendo controllers.
         interact = pad.buttonA.isPressed
         exit = pad.buttonB.isPressed
+        fullscreen = pad.buttonMenu.isPressed
         run = pad.rightTrigger.isPressed || pad.leftThumbstickButton?.isPressed == true
         dpadX = pad.dpad.xAxis.value
         dpadY = pad.dpad.yAxis.value

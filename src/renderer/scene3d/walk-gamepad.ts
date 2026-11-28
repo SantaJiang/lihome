@@ -20,6 +20,7 @@ export function browserWalkGamepad(pad: Gamepad): WalkGamepadState {
     axes: [pad.axes[0], pad.axes[1], pad.axes[2], pad.axes[3]],
     interact: pressed(nintendo ? 1 : 0),
     exit: pressed(nintendo ? 0 : 1),
+    fullscreen: pressed(9),
     run: pressed(7) || pressed(10),
     dpadX: Number(pressed(15)) - Number(pressed(14)),
     dpadY: Number(pressed(12)) - Number(pressed(13))

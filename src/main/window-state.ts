@@ -66,4 +66,6 @@ export function trackWindowState(win: BrowserWindow){
   win.on('close', save)
 }
 
-function maximizedOrFull(win: BrowserWindow){ return win.isMaximized() || win.isFullScreen() }
+function maximizedOrFull(win: BrowserWindow){
+  return win.isMaximized() || win.isFullScreen() || (process.platform === 'darwin' && win.isSimpleFullScreen())
+}

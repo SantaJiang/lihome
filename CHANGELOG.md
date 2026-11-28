@@ -3,6 +3,7 @@
 ## 1.1.1 — 2026-11-29
 
 - Read connected controllers through macOS GameController so Switch Pro input works in the desktop app. Enter walkthrough directly in controller mode when a controller is connected and show its controls in the upper-right corner.
+- Show the controller shortcuts on the walkthrough buttons. Press + on a Switch controller to toggle fullscreen or B to exit walkthrough.
 
 ## 1.1.0 — 2026-11-28
 
