@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.17 — 2026-11-28
+
+- Add a single-bowl kitchen sink with a countertop cutout that follows its placement.
+
 ## 1.0.16 — 2026-11-28
 
 - Open the cabinet front and interior where an appliance bay is embedded so the bay can hold an independent appliance.

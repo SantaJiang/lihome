@@ -2,7 +2,7 @@
 import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
 import { buildCatalogModel } from './catalog-models'
 import { occlusionSamples, WallOcclusion } from './wall-occlusion'
-import { carveCabinetRecesses } from './cabinet-recesses'
+import { carveCabinetRecesses, carveSinkOpening } from './cabinet-recesses'
 import { cabinetLayouts } from '../core/catalog'
 import { cutWall } from './wall-cutouts'
 import { DragWallGuides } from './drag-wall-guides'
@@ -15,7 +15,7 @@ import { walkStart } from '../core/walk-start'
 import { effectiveFloorHoles } from '../core/levels'
 import { openingGeometry, pointInPolygon, pointAt as samplePoint, normalAt, arcInfo, wallLength, wallSegmentOutline, wallCornerJoins, wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
-import { canRecess, canUseSurface, ceilingFits, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, recessPlacement, resolvedPlacement, surfacePlacement, topHeight, usesCeiling, usesWorktopHeight, wallItemHeight, wallPlacement } from '../core/placement'
+import { canRecess, canUseSurface, ceilingFits, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, recessPlacement, requiresPlacement, resolvedPlacement, surfacePlacement, topHeight, usesCeiling, usesWorktopHeight, wallItemHeight, wallPlacement } from '../core/placement'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
@@ -132,6 +132,7 @@ function init(){
     fdrag = {
       id:f.id, pid:e.pointerId, sx:e.clientX, sy:e.clientY, ox:g ? g.x - f.cx : 0, oy:g ? g.y - f.cy : 0,
       before:snap(), initial:{...f}, moved:false, targetMode, candidate:null, error:null,
+      allowFreePlacement:targetMode === 'surface' && !requiresPlacement(f.type) && f.placement?.kind !== 'surface',
       copy:!!window.desktop && (e.metaKey || e.ctrlKey), copyItem:null, copyReady:false,
       wallOutlines:window.desktop ? wallDistanceOutlines() : null,
       grabHeight:h.point ? h.point.y * 1000 - activeElevM * 1000 - (f.placement?.bottom ?? 0) : 0
@@ -152,7 +153,7 @@ function init(){
       fdrag.candidate = hit.furniture;
       fdrag.error = hit.error;
       showPlacementPreview(fdrag.candidate);
-      if (fdrag.candidate || f.type !== 'dryer' || f.placement?.kind === 'surface'){
+      if (fdrag.candidate || !fdrag.allowFreePlacement){
         if (fdrag.candidate) showDragWallDistances(fdrag.candidate);
         else if (g) showDragWallDistances({...f,cx:g.x-fdrag.ox,cy:g.y-fdrag.oy,placement:undefined});
         else dragWallGuides?.clear();
@@ -202,7 +203,7 @@ function init(){
     showPlacementPreview(null);
     if (!f || !d.moved || (d.copy && !d.copyReady && !d.candidate)) return;
     if (!window.desktop){ commit(d.before); renderAll(); return; }
-    if (cancel || (d.targetMode && !d.candidate && (f.type !== 'dryer' || f.placement?.kind === 'surface' || d.error === 'fit'))){
+    if (cancel || (d.targetMode && !d.candidate && (!d.allowFreePlacement || d.error === 'fit'))){
       if (!d.copy) Object.assign(f,d.initial);
       if (!cancel) reportPlacementFailure(d.targetMode,d.error);
       sigFurn = ''; renderAll();
@@ -407,6 +408,9 @@ function tableLamp(g, x, y, z, s = 1){
 const plate = (g, r, x, y, z) => g.add(lathe([[0, 0], [r*.6, 0], [r*.72, .008], [r, .02]], ceramic({side:THREE.DoubleSide}), x, y, z, 32));
 
 /* ======================= 家具模型（局部坐标：背面朝 -z） ======================= */
+const singleSinkDeck = .18;
+const singleSinkBowl = (w,d) => [w*.86,d*.70];
+
 function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   const desktop = !!window.desktop;
   const g = new THREE.Group(), w = M(f.w), d = M(f.d), c = f.color || '#ddd', bz = -d/2, R = rng(Math.round(f.w*7 + f.d*13 + f.cx + f.cy));
@@ -671,6 +675,21 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
         g.add(rbox(w, .06, .5, sm, 0, 1.55, bz + .25, .01), box(.3, .72, .26, sm, 0, 1.61, bz + .13));
         g.add(rot(box(w - .02, .3, .008, mat('#15181b', {roughness:.05, metalness:.5}), 0, 1.58, bz + .38), -.9), box(.16, .012, .003, mat('#101214', {emissive:'#6fd0ff', emissiveIntensity:.6}), 0, 1.575, bz + .502));
       }
+      break;
+    }
+    case 'ksinksingle': {
+      const [bw,bd] = singleSinkBowl(w,d), deck = singleSinkDeck;
+      const steel = mat(c,{metalness:.82,roughness:.27}), cm = chrome();
+      const rim = rrect(w,d,.014);
+      rim.holes.push(rrect(bw-.006,bd-.006,.017));
+      const rimGeo = new THREE.ExtrudeGeometry(rim,{depth:.008,bevelEnabled:false});
+      rimGeo.rotateX(-Math.PI/2);
+      const rimMesh = mesh(rimGeo,steel); rimMesh.position.y = deck; g.add(rimMesh);
+      g.add(shell(bw,bd,deck,.004,.023,steel),rbox(bw,.009,bd,steel,0,0,0,.004));
+      g.add(cyl(Math.min(.026,w*.12,d*.12),Math.min(.026,w*.12,d*.12),.003,cm,0,.009,0,24));
+      const rear = -d*.438, spout = rear+d*.32;
+      g.add(cyl(Math.min(.022,d*.06),Math.min(.024,d*.07),.027,cm,0,deck+.008,rear,24),
+        tube([[0,deck+.03,rear],[0,deck+.23,rear],[0,deck+.275,rear+d*.12],[0,deck+.23,spout],[0,deck+.19,spout]],.012,cm));
       break;
     }
     case 'ksink': {
@@ -1273,7 +1292,7 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   // Mounted models use a common contact plane. Worktops measure from the
   // model's floor plane to the working surface; other items use their mesh span.
   const mounted = ['surface','wall','ceiling','recess'].includes(pose?.kind);
-  if (desktop && (mounted || f.height !== undefined)){
+  if (desktop && (mounted || f.height !== undefined || f.type === 'ksinksingle')){
     const bounds = new THREE.Box3().setFromObject(g,true);
     if (!bounds.isEmpty()){
       const ceilingMount = pose?.kind === 'ceiling';
@@ -1283,7 +1302,8 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
       const nativeHeight = worktop ? M(defaultFurnitureHeight(f,ceiling*1000)) - (mounted ? bounds.min.y : 0) : bounds.max.y-bounds.min.y;
       const requested = M(furnitureHeight(f,ceiling*1000));
       const ratio = f.height !== undefined && nativeHeight > .0001 ? requested/nativeHeight : 1;
-      const y = ceilingMount ? M(ceilingItemHeight(f)) : mounted ? 0 : anchor;
+      const y = f.type === 'ksinksingle' ? (mounted ? 0 : .862)-singleSinkDeck*ratio
+        : ceilingMount ? M(ceilingItemHeight(f)) : mounted ? 0 : anchor;
       for (const piece of g.children){
         piece.position.y += y/ratio-anchor;
         if (rearMount) piece.position.z += -d/2-bounds.min.z;
@@ -1651,17 +1671,26 @@ const applianceBays = new Set(['applianceniche','ovencavity','dishwasherbay','fr
 const cabinetHosts = new Set(['counter','island','cabinet','wallcab','cornerbasecab','pantrypullout','ovencol','platehutch']);
 
 function buildFurnitureModels(items,ctx,ceiling,showPending){
-  const cabinets = [], bays = [], models = [];
+  const cabinets = [], bays = [], models = [], sinks = [];
+  const byId = new Map();
   for (const f of items){
     const model = buildPlacedModel(f,ctx,ceiling,showPending);
     if (!model) continue;
     models.push(model);
     if (!ctx || model.userData.pending) continue;
     const dimensions = {model,width:M(f.w),depth:M(f.d),height:M(defaultFurnitureHeight(f,ceiling*1000))};
+    byId.set(f.id,model);
+    if (f.type === 'ksinksingle' && f.placement?.kind === 'surface' && resolvedPlacement(f,ctx).kind === 'surface'){
+      sinks.push({model,hostId:f.placement.hostId,bowl:singleSinkBowl(dimensions.width,dimensions.depth)});
+    }
     if (applianceBays.has(f.type)) bays.push(dimensions);
     else if (cabinetHosts.has(f.type) || cabinetLayouts.has(f.type)) cabinets.push(dimensions);
   }
   carveCabinetRecesses(cabinets,bays);
+  for (const {model,hostId,bowl} of sinks){
+    const host = byId.get(hostId);
+    if (host) carveSinkOpening(host,model,...bowl,singleSinkDeck);
+  }
   return models;
 }
 

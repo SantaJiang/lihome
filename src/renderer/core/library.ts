@@ -44,7 +44,7 @@ const groups: FurnitureGroup[] = [
   { id: 'kitchen', zh: '厨房橱柜与台面', en: 'Kitchen Cabinets & Counters', types: [
     'counter', 'island', 'breakfastbar', 'wallcab', 'cornerbasecab', 'pantrypullout', 'ovencol',
     'ovencavity', 'applianceniche', 'sinkbase', 'hobbase', 'drawerbase', 'dishwasherbay', 'fridgehousing', 'narrowbase', 'cabinetfiller',
-    'ksink', 'cart', 'kitchenshelf', 'potrack', 'platehutch', 'winecab'
+    'ksink', 'ksinksingle', 'cart', 'kitchenshelf', 'potrack', 'platehutch', 'winecab'
   ] },
   { id: 'bathroom', zh: '卫浴洁具与配件', en: 'Bathroom Fixtures & Accessories', types: [
     'toilet', 'squattoilet', 'urinal', 'vanity', 'pedestalsink', 'shower', 'walkinshower',
@@ -97,7 +97,8 @@ export const FURNITURE_SEARCH_ALIASES: Partial<Record<string, string>> = {
   ovencavity: '嵌装烤箱空间 烤箱预留',
   applianceniche: '壁龛 橱柜预留 家电空间',
   floornightstand: '窗头柜 窗边矮柜 独立床头柜 双抽床头柜 nightstand',
-  ksink: '洗菜盆 kitchen sink',
+  ksink: '洗菜盆 双槽水槽 kitchen sink',
+  ksinksingle: '单口水槽 单盆 洗菜盆 厨房水槽 kitchen sink',
   wallfaucet: '水龙头 面盆龙头 入墙龙头 wall faucet',
   showerhead: '花洒 淋浴头 shower head',
   bibcock: '水嘴 洗衣机龙头 拖把池龙头 bibcock',

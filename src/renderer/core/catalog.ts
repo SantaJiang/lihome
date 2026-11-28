@@ -86,6 +86,7 @@ export const ROOM_ASSETS: Record<string, (Asset | StorageAsset)[]> = {
     ['ceilingpendant', '餐吊灯', 'Pendant Light', 400, 400, 520, '#c18f61'],
   ],
   '餐厨': [
+    ['ksinksingle', '单槽水槽', 'Single-bowl Kitchen Sink', 620, 470, 467, '#c7ccd1'],
     ['ovencavity', '嵌入式烤箱柜位', 'Built-in Oven Cabinet Bay', 620, 610, 920, '#acb9ac'],
     ['applianceniche', '嵌入式家电柜位', 'Built-in Appliance Niche', 830, 590, 660, '#b4b4a6'],
     ['pantrypullout', '高柜抽拉篮', 'Pull-out Pantry', 450, 600, 2050, '#b5ad9c'],

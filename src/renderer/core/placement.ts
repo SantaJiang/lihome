@@ -6,7 +6,7 @@ import { effectiveFloorHoles } from './levels'
 
 const countertopAppliances = new Set([
   'stove', 'microwave', 'coffeemachine', 'ricecooker', 'airfryer', 'counteroven',
-  'dishwashercounter', 'inductionportable'
+  'dishwashercounter', 'inductionportable', 'ksinksingle'
 ])
 const surfaceAccessories = new Set(['tv', 'soundbar', 'monitor', 'printer', 'tablelamp', 'humidifier'])
 const laundryHosts = new Set(['washer', 'washerslim', 'washercombo'])
@@ -66,7 +66,7 @@ const storeyFitted = new Set(['switchbackstairs', 'spiralstairs', 'roundcolumn',
 export const canUseSurface = (type: string) => surfaceAccessories.has(type) || countertopAppliances.has(type) || type === 'dryer'
 export const canUseWall = (type: string) => wallTypes.has(type)
 export const usesCeiling = (type: string) => ceilingTypes.has(type)
-export const requiresPlacement = (type: string) => type !== 'dryer' && (canUseSurface(type) || canUseWall(type) || usesCeiling(type))
+export const requiresPlacement = (type: string) => type !== 'dryer' && type !== 'ksinksingle' && (canUseSurface(type) || canUseWall(type) || usesCeiling(type))
 export function defaultTableHeight(type: string): number | undefined {
   if (!tableTypes.has(type)) return undefined
   // The larger nesting table's top sits at 99% of the catalog model height.
@@ -242,7 +242,7 @@ export function wallPlacement(f: Furniture, ctx: PlacementContext, wallId: strin
   return resolveWall(f, p, ctx) ? p : null
 }
 
-export const canRecess = (type: string) => !usesCeiling(type) && !['stairs','switchbackstairs','spiralstairs','column','roundcolumn','ceilingbeam'].includes(type)
+export const canRecess = (type: string) => !usesCeiling(type) && !['stairs','switchbackstairs','spiralstairs','column','roundcolumn','ceilingbeam','ksinksingle'].includes(type)
 
 export function recessVolume(f: Furniture, ctx: PlacementContext) {
   const p = f.placement
@@ -326,7 +326,7 @@ export function resolvedPlacement(f: Furniture, ctx: PlacementContext, ancestors
     const offset = side * (wall.thickness/2 + f.d/2-depth+2)
     return {cx:x+nx*offset,cy:y+ny*offset,rot:normAngle(degrees(Math.atan2(ty,tx))+(side < 0 ? 180 : 0)),base:p.bottom,kind:'recess'}
   }
-  if (!requiresPlacement(f.type) && f.type !== 'dryer') return fallback
+  if (!requiresPlacement(f.type) && !canUseSurface(f.type)) return fallback
   if (p.kind === 'wall') return resolveWall(f,p,ctx) ?? pending
   if (p.kind === 'ceiling') return usesCeiling(f.type) && ceilingFits(f,ctx)
     ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : pending
@@ -393,9 +393,9 @@ export function reanchorDemoMounts(ctx: PlacementContext, next: PlacementContext
 
 /** Materialize a valid plan projection and retain the last position when its anchor disappears. */
 export function reconcilePlacements(ctx: PlacementContext): void {
-  // Older plans drew independent gas hobs at a fixed worktop height.
+  // Use the nearby worktop for loose hobs and kitchen sinks that fit on it.
   for (const f of ctx.furniture.values()){
-    if (f.type === 'stove' && !f.placement){
+    if (['stove','ksinksingle'].includes(f.type) && !f.placement){
       const support = surfacePlacement(f,ctx,[f.cx,f.cy])
       if (support) f.placement = support
     }

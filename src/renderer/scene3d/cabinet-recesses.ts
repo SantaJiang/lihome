@@ -30,9 +30,9 @@ function carveMesh(mesh: Mesh, toBay: Matrix4, min: Bounds, max: Bounds) {
   geometry.computeBoundingBox()
   const bounds = geometry.boundingBox?.clone().applyMatrix4(toBay)
   if (!bounds || bounds.isEmpty() || bounds.max.x <= min[0] || bounds.min.x >= max[0] ||
-      bounds.max.y <= min[1] || bounds.min.y >= max[1] || bounds.max.z <= min[2]) return
+      bounds.max.y <= min[1] || bounds.min.y >= max[1] || bounds.max.z <= min[2] || bounds.min.z >= max[2]) return
 
-  const planes: Plane[] = [p => p.x-min[0], p => max[0]-p.x, p => p.y-min[1], p => max[1]-p.y, p => p.z-min[2]]
+  const planes: Plane[] = [p => p.x-min[0], p => max[0]-p.x, p => p.y-min[1], p => max[1]-p.y, p => p.z-min[2], p => max[2]-p.z]
   const attributes = Object.entries(geometry.attributes)
   const position = geometry.getAttribute('position')
   const {index} = geometry
@@ -107,4 +107,16 @@ export function carveCabinetRecesses(cabinets: Model[], bays: Model[]) {
       })
     }
   }
+}
+
+
+/** Make a cut only in the sink's supporting worktop, beneath its rim. */
+export function carveSinkOpening(host: Group, sink: Group, width: number, depth: number, drop: number) {
+  sink.updateMatrixWorld(true)
+  host.updateMatrixWorld(true)
+  const toSink = sink.matrixWorld.clone().invert()
+  host.traverse(object => {
+    if (object instanceof Mesh) carveMesh(object,new Matrix4().multiplyMatrices(toSink,object.matrixWorld),
+      [-width/2,-drop+.003,-depth/2],[width/2,Infinity,depth/2])
+  })
 }

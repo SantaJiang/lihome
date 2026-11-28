@@ -2,7 +2,7 @@
 import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, R, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
 import { state, ui, view, undoStack, redoStack, snap, snapProject, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
-import { canRecess, canUseSurface, canUseWall, ceilingFits, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement } from '../core/placement'
+import { canRecess, canUseSurface, canUseWall, ceilingFits, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, requiresPlacement, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement } from '../core/placement'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, snapRects, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
 import { applyLevel, convertLegacyShell, getLevel, getProject, setProjectDoc } from '../core/shell'
@@ -1229,7 +1229,7 @@ function endDrag(cancel){
     const f = d.copyItem ?? getF(d.id);
     planPlacementPreview = null;
     if (!f) { renderAll(); return; }
-    if (window.desktop && (cancel || (d.targetMode && !d.candidate && (f.type !== 'dryer' || d.initial.placement?.kind === 'surface' || d.error === 'fit')))){
+    if (window.desktop && (cancel || (d.targetMode && !d.candidate && (!d.allowFreePlacement || d.error === 'fit')))){
       if (!d.copy) Object.assign(f,d.initial);
       if (!cancel) reportPlacementFailure(d.targetMode,'fit');
     } else {
@@ -1927,7 +1927,9 @@ svg.addEventListener('pointerdown', e => {
     if (ui.sel?.id !== f.id) select({kind:'furn', id:f.id});
     const targetMode = window.desktop && (['wall','recess'].includes(f.placement?.kind) ? f.placement.kind :
       usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null);
-    drag = {kind:'move', id:f.id, sx:e.clientX, sy:e.clientY, ox:p.x-f.cx, oy:p.y-f.cy, before:snap(), initial:{...f}, moved:false, targetMode, copy:!!window.desktop && (e.metaKey || e.ctrlKey)};
+    const allowFreePlacement = targetMode === 'surface' && !requiresPlacement(f.type) && f.placement?.kind !== 'surface';
+    drag = {kind:'move', id:f.id, sx:e.clientX, sy:e.clientY, ox:p.x-f.cx, oy:p.y-f.cy, before:snap(),
+      initial:{...f}, moved:false, targetMode, allowFreePlacement, copy:!!window.desktop && (e.metaKey || e.ctrlKey)};
   } else {
     const room = t.closest('[data-room]');
     drag = {kind:'pan', sx:e.clientX, sy:e.clientY, x0:view.x0, y0:view.y0, room:room && room.dataset.room, moved:false};
@@ -2026,7 +2028,7 @@ svg.addEventListener('pointermove', e => {
       drag.error = result.error;
       planPlacementPreview = drag.candidate;
     }
-    if (!drag.targetMode || (!drag.candidate && f.type === 'dryer' && drag.initial.placement?.kind !== 'surface')){
+    if (!drag.targetMode || (!drag.candidate && drag.allowFreePlacement)){
       [f.cx, f.cy] = snapMove(f, p.x-drag.ox, p.y-drag.oy,e.shiftKey);
       drag.guide = f;
     }

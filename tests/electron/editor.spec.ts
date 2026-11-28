@@ -980,3 +980,45 @@ test('an embedded appliance bay opens the cabinet front and leaves room for an i
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('a single-bowl kitchen sink cuts an opening in the mounted worktop', async () => {
+  const {app,page,errors,dir} = await launchSample()
+  try {
+    await page.locator('#pjBack').click()
+    await page.locator('#pjNewBtn').click()
+    await page.locator('#pjConfirm').click()
+    await page.waitForSelector('#pjChrome')
+    await page.locator('#archGuideRect').click()
+    await page.locator('[data-libtab="furn"]').click()
+    const search = page.locator('#libSearch')
+    await search.fill('橱柜台面')
+    await page.locator('.item[data-type="counter"]').click()
+    for (const id of ['fX','fY']){
+      await page.locator('#'+id).fill('0')
+      await page.locator('#'+id).blur()
+    }
+    const selectedId = () => page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string)
+    const cabinet = await selectedId()
+    await search.fill('单口水槽')
+    await page.locator('.item[data-type="ksinksingle"]').click()
+    await expect(page.locator('#fName')).toHaveValue('单槽水槽')
+    await expect(page.locator('#fW')).toHaveValue('620')
+    const sink = await selectedId()
+    await page.locator('#placeSurface').click()
+    const center = await page.evaluate(() => (window.__floorcraft as any).toScreen(0,0) as {x:number;y:number})
+    await page.mouse.click(center.x,center.y)
+    await expect(page.locator('[data-placement-status="surface"]')).toContainText('橱柜台面')
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => !document.body.classList.contains('busy') &&
+      (window.View3D as any).testAnimationDone())
+    const along = (from: number[],to: number[]) => page.evaluate(([a,b]) =>
+      (window.View3D as any).testFurnitureAlong(a,b) as string[],[from,to])
+    expect(await along([125,950,0],[125,800,0])).toEqual([])
+    expect(await along([125,950,0],[125,665,0])).toEqual([sink])
+    expect(await along([540,950,0],[540,800,0])).toContain(cabinet)
+    expect(errors).toEqual([])
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
