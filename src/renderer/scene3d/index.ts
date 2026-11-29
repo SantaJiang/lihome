@@ -41,6 +41,7 @@ const stage = $('#stage'), host = $('#view3d');
 let OX = WORLD_ORIGIN[0], OY = WORLD_ORIGIN[1];       // 户型中心放在世界原点
 // The full-wall button retains the reference data-cut value. Its geometry uses the active storey height.
 const FULL_CUT = 2.8, FOV = 45;
+const PENDING_PREVIEW_LIFT = .04;
 const storeyMetres = (level = getLevel()) => level.storeyHeight / 1000;
 const cutHeight = (level = getLevel()) => opt.cut === FULL_CUT ? storeyMetres(level) : Math.min(opt.cut, storeyMetres(level));
 const wx = x => (x - OX) / 1000, wz = y => (y - OY) / 1000, M = v => v / 1000;
@@ -197,7 +198,7 @@ function init(){
       const item = ctx.furniture.get(node.userData.fid);
       if (item){
         const pose = resolvedPlacement(item,ctx);
-        node.position.set(wx(pose.cx), pose.kind === 'pending' ? .04 : M(pose.base), wz(pose.cy));
+        node.position.set(wx(pose.cx), pose.kind === 'pending' ? PENDING_PREVIEW_LIFT : M(pose.base), wz(pose.cy));
         node.rotation.y = -pose.rot * Math.PI/180;
       }
     }
@@ -1321,18 +1322,19 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   // Mounted models use a common contact plane. Worktops measure from the
   // model's floor plane to the working surface; other items use their mesh span.
   const mounted = ['surface','wall','ceiling','recess'].includes(pose?.kind);
-  if (desktop && (mounted || f.height !== undefined || f.type === 'ksinksingle')){
+  const pending = pose?.kind === 'pending';
+  if (desktop && (mounted || pending || f.height !== undefined || f.type === 'ksinksingle')){
     const bounds = new THREE.Box3().setFromObject(g,true);
     if (!bounds.isEmpty()){
       const ceilingMount = pose?.kind === 'ceiling';
       const rearMount = ['wall','recess'].includes(pose?.kind);
       const worktop = usesWorktopHeight(f.type);
-      const anchor = ceilingMount || f.type === 'ceilingbeam' ? bounds.max.y : worktop && !mounted ? 0 : bounds.min.y;
+      const anchor = ceilingMount || f.type === 'ceilingbeam' ? bounds.max.y : worktop && !mounted && !pending ? 0 : bounds.min.y;
       const nativeHeight = worktop ? M(defaultFurnitureHeight(f,ceiling*1000)) - (mounted ? bounds.min.y : 0) : bounds.max.y-bounds.min.y;
       const requested = M(furnitureHeight(f,ceiling*1000));
       const ratio = (f.height !== undefined || pose?.kind === 'wall') && nativeHeight > .0001 ? requested/nativeHeight : 1;
       const y = f.type === 'ksinksingle' ? (mounted ? 0 : .862)-singleSinkDeck*ratio
-        : ceilingMount ? M(ceilingItemHeight(f)) : mounted ? 0 : anchor;
+        : ceilingMount ? M(ceilingItemHeight(f)) : mounted || pending ? 0 : anchor;
       for (const piece of g.children){
         piece.position.y += y/ratio-anchor;
         if (rearMount) piece.position.z += -d/2-bounds.min.z;
@@ -1684,14 +1686,25 @@ function updateWallOcclusion(dt,now){
 }
 
 const pendingMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.26, depthWrite:false});
+const placementPreviewMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.48, depthWrite:false});
+function tintPlacementPreview(model){
+  model.traverse(o => { if (o.isMesh){ o.material = placementPreviewMaterial; o.castShadow = false; } });
+}
+
 function buildPlacedModel(f, ctx, ceiling, showPending){
   const pose = ctx && resolvedPlacement(f,ctx);
   if (pose?.kind !== 'pending') return buildFurniture(pose ? {...f,...pose} : f,ceiling,pose);
   if (!showPending) return null;
   const group = new THREE.Group();
+  // Keep the real silhouette and sizing even before a support has been chosen.
+  const preview = buildFurniture({...f,...pose},ceiling,pose);
+  group.position.copy(preview.position).setY(PENDING_PREVIEW_LIFT);
+  group.rotation.copy(preview.rotation);
+  preview.position.set(0,0,0); preview.rotation.set(0,0,0);
+  delete preview.userData.fid;
+  tintPlacementPreview(preview);
   const marker = new THREE.Mesh(new THREE.BoxGeometry(M(Math.max(160,f.w)),.035,M(Math.max(160,f.d))),pendingMaterial);
-  group.add(marker);
-  group.position.set(wx(f.cx),.04,wz(f.cy)); group.rotation.y = -f.rot*Math.PI/180;
+  group.add(marker,preview);
   group.userData.fid = f.id; group.userData.pending = true; group.visible = opt.mode !== 'walk';
   return group;
 }
@@ -2032,7 +2045,6 @@ function placementAt(f,x,y,mode,grabHeight,wallId){
   return invalid;
 }
 
-const placementPreviewMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.48, depthWrite:false});
 let placementPreview = null, placementPreviewKey = '';
 function showPlacementPreview(f){
   if (!scene) return;
@@ -2046,7 +2058,7 @@ function showPlacementPreview(f){
   if (key !== placementPreviewKey){
     showPlacementPreview(null);
     placementPreview = buildFurniture({...f,...pose},storeyMetres(),pose);
-    placementPreview.traverse(o => { if (o.isMesh){ o.material = placementPreviewMaterial; o.castShadow = false; } });
+    tintPlacementPreview(placementPreview);
     scene.add(placementPreview);
     placementPreviewKey = key;
   }
@@ -2459,6 +2471,54 @@ if (window.desktop && new URLSearchParams(location.search).get('e2e')){
       const v = new THREE.Vector3(wx(x),M(y)+activeElevM,wz(z)).project(camera);
       const r = renderer.domElement.getBoundingClientRect();
       return {x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2};
+    },
+    testFurniturePixels(ids){
+      const size = 96;
+      const target = new THREE.WebGLRenderTarget(size,size);
+      const pixels = new Uint8Array(size*size*4);
+      const modelScene = new THREE.Scene();
+      modelScene.add(hemi.clone());
+      const light = new THREE.DirectionalLight(0xfff1dd,2.6);
+      light.position.set(3,6,5);
+      modelScene.add(light);
+      const modelCamera = new THREE.OrthographicCamera();
+      const previousTarget = renderer.getRenderTarget();
+      const previousAlpha = renderer.getClearAlpha();
+      furnG.updateMatrixWorld(true);
+      try {
+        renderer.setRenderTarget(target);
+        renderer.setClearAlpha(0);
+        return ids.map(id => {
+          const source = furnG.children.find(o => o.userData.fid === id);
+          if (!source || !visibleToPlacement(source)) return 0;
+          const model = source.clone();
+          model.applyMatrix4(furnG.matrixWorld);
+          // The awaiting-placement footprint is an editor affordance, not a model.
+          model.children.find(o => o.material === pendingMaterial)?.removeFromParent();
+          const bounds = new THREE.Box3().setFromObject(model,true);
+          if (bounds.isEmpty()) return 0;
+          const center = bounds.getCenter(new THREE.Vector3());
+          const radius = bounds.getSize(new THREE.Vector3()).length()/2;
+          if (!Number.isFinite(radius) || radius <= 0) return 0;
+          model.position.sub(center);
+          const frame = radius*1.08;
+          Object.assign(modelCamera,{left:-frame,right:frame,top:frame,bottom:-frame,near:.01,far:radius*8+1});
+          modelCamera.position.set(3,4,5).normalize().multiplyScalar(radius*3+.1);
+          modelCamera.lookAt(0,0,0);
+          modelCamera.updateProjectionMatrix();
+          modelScene.add(model);
+          renderer.render(modelScene,modelCamera);
+          renderer.readRenderTargetPixels(target,0,0,size,size,pixels);
+          model.removeFromParent();
+          let coverage = 0;
+          for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 24) coverage++;
+          return coverage;
+        });
+      } finally {
+        renderer.setRenderTarget(previousTarget);
+        renderer.setClearAlpha(previousAlpha);
+        target.dispose();
+      }
     },
     testFurnitureBounds(id){
       let node;

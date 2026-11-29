@@ -61,6 +61,7 @@ test('a standalone cabinet supports independent TVs and audio, including a wall 
     await page.locator('#placeWall').click()
     await ready3D(page)
     await expect(page.locator('#cancelPlacement')).toBeVisible()
+    expect((await bounds(page,wideTV.id)).top).toBeGreaterThan(800)
     await page.evaluate(() => (window.View3D as any).testCamera([7800,3600,10800],[7600,950,7210]))
     expect(await bounds(page,cabinet.id)).toEqual({bottom:0,top:500})
     expect((await bounds(page,tv.id)).bottom).toBe(500)
@@ -128,6 +129,7 @@ test('a standalone cabinet supports independent TVs and audio, including a wall 
 
     await page.locator('#aDel').click()
     expect((await furniture(page,tv.id)).placement?.kind).toBe('pending')
+    expect((await bounds(page,tv.id)).top).toBeGreaterThan(700)
     const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
     await page.keyboard.press(mod+'+z')
     expect((await furniture(page,tv.id)).placement?.kind).toBe('surface')

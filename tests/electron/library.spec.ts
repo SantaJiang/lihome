@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PNG } from 'pngjs'
 import { APPLIANCE_SECTIONS } from '../../src/renderer/core/appliances'
-import { ROOM_ASSETS, STORAGE, ARCH_OBJECTS } from '../../src/renderer/core/catalog'
+import { ARCH_OBJECTS, asLibItem } from '../../src/renderer/core/catalog'
+import { FURNITURE_GROUPS } from '../../src/renderer/core/library'
+import type { Furniture } from '../../src/renderer/core/types'
 
 const root = process.cwd()
 
@@ -24,19 +26,81 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page; errors:
   return { app, page, errors, dir }
 }
 
-test('all added furniture can be placed and rendered in 2D and 3D', async () => {
+test('every furniture card and architectural object renders a model in the 3D editor', async () => {
   const ctx = await launch()
   try {
-    const furn = ctx.page.locator('#gFurn .furn')
-    const before = await furn.count()
-    const assets = [...Object.values(ROOM_ASSETS).flat(), ...STORAGE]
-    for (const [type] of assets){
-      await ctx.page.locator(`.item[data-type="${type}"]`).click()
+    const { page } = ctx
+    const cards = FURNITURE_GROUPS.flatMap(group => group.items)
+    await expect(page.locator('.item')).toHaveCount(cards.length)
+    const assets: Furniture[] = [...cards, ...ARCH_OBJECTS.map(asLibItem)].map(([type,name,w,d,color],i) => ({
+      id:`catalog-${i}`,type,name,w,d,color,cx:-4000+2500*(i%16),cy:-4000+3000*Math.floor(i/16),rot:0
+    }))
+    await page.evaluate(items => {
+      const editor = window.__floorcraft as {state: {furniture: Furniture[]}; renderAll(): void}
+      editor.state.furniture = items
+      editor.renderAll()
+    },assets)
+    await expect(page.locator('#gFurn .furn')).toHaveCount(assets.length)
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => !document.body.classList.contains('busy') && (window.View3D as any).testAnimationDone())
+    await expect(page.locator('#view3d canvas')).toBeVisible()
+    const invisible = async (items: Furniture[]) => {
+      const pixels = await page.evaluate(ids => (window.View3D as any).testFurniturePixels(ids) as number[],
+        items.map(({id}) => id))
+      return items.flatMap(({type,name,placement},i) => pixels[i] > 16
+        ? [] : [`${type} / ${name} / ${placement?.kind ?? 'unmounted'} (${pixels[i]} px)`])
     }
-    await expect(furn).toHaveCount(before + assets.length)
-    await ctx.page.keyboard.press('t')
-    await expect(ctx.page.locator('#stage')).toHaveClass(/is3d/, { timeout: 20_000 })
-    await expect(ctx.page.locator('#view3d canvas')).toBeVisible()
+    expect(await invisible(assets)).toEqual([])
+
+    // The fixture imports the renderer's placement rules in the Node test worker.
+    const mockMedia = !globalThis.matchMedia
+    if (mockMedia) globalThis.matchMedia = () => ({matches:false}) as MediaQueryList
+    const [rules, { DEMO_PROJECT }] = await Promise.all([
+      import('../../src/renderer/core/placement'), import('../../src/renderer/core/shell')
+    ]).finally(() => { if (mockMedia) Reflect.deleteProperty(globalThis,'matchMedia') })
+    const { canUseSurface, canUseWall, ceilingFits, placementContext, resolvedPlacement, usesCeiling } = rules
+    const supports: Furniture[] = []
+    const mounted: Furniture[] = []
+    const placements = placementContext(DEMO_PROJECT,DEMO_PROJECT.levels[0])
+    for (const asset of assets){
+      if (canUseWall(asset.type)){
+        const item: Furniture = {...asset,id:asset.id+'-wall'}
+        for (const wallId of placements.walls.keys()){
+          item.placement = {kind:'wall',wallId,t:.5,side:1,bottom:900}
+          if (resolvedPlacement(item,placements).kind === 'wall') break
+        }
+        expect(resolvedPlacement(item,placements).kind,asset.name).toBe('wall')
+        mounted.push(item)
+      }
+      if (canUseSurface(asset.type)){
+        const support = {...asset,id:asset.id+'-support',type:asset.type === 'dryer' ? 'washer' : 'counter',
+          w:Math.max(asset.w+100,900),d:Math.max(asset.d+100,650)}
+        supports.push(support)
+        placements.furniture.set(support.id,support)
+        const item: Furniture = {...asset,id:asset.id+'-surface',
+          placement:{kind:'surface',hostId:support.id,x:0,y:0,rot:0}}
+        expect(resolvedPlacement(item,placements).kind,asset.name).toBe('surface')
+        mounted.push(item)
+      }
+      if (usesCeiling(asset.type)){
+        const item: Furniture = {...asset,id:asset.id+'-ceiling',placement:{kind:'ceiling'}}
+        for (const {at} of placements.rooms){
+          if (!at) continue
+          item.cx = at[0]
+          item.cy = at[1]
+          if (ceilingFits(item,placements)) break
+        }
+        expect(resolvedPlacement(item,placements).kind,asset.name).toBe('ceiling')
+        mounted.push(item)
+      }
+    }
+    await page.evaluate(items => {
+      const editor = window.__floorcraft as {state: {furniture: Furniture[]}; renderAll(): void}
+      editor.state.furniture = items
+      editor.renderAll()
+    },[...supports,...mounted])
+    await expect(page.locator('#gFurn .furn[data-placement="pending"]')).toHaveCount(0)
+    expect(await invisible(mounted)).toEqual([])
     expect(ctx.errors).toEqual([])
   } finally {
     await ctx.app.close()

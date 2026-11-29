@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3 — 2026-11-29
+
+- Show the actual 3D shape of furniture awaiting a wall, surface, or ceiling mount in the editor.
+- Verify that every furniture card and architectural object renders in 3D, including mounted variants.
+
 ## 1.1.2 — 2026-11-29
 
 - Package the Switch Pro walkthrough controls and fullscreen shortcuts in the local macOS release.
