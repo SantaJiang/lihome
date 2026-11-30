@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.3 — 2026-11-30
+
+- Show live wall clearances in all four directions when dragging furniture in 3D, with measurement lines in the scene and a fixed readout.
+- Bound the idle GLB and thumbnail caches. Keep models in use and retry temporary model-loading failures.
+- Split plan gestures, scene geometry, camera movement, picking, and walkthrough controls into typed modules. Enable strict TypeScript checks for both editor entry points.
+
 ## 1.2.2 — 2026-11-30
 
 - Keep furniture dragging responsive in 2D by reusing its SVG elements, and redraw the 3D scene only when its contents or camera change.

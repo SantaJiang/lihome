@@ -32,6 +32,16 @@ describe('furniture wall distances', () => {
     expect(moveByWallDistance(monitor,'right',100,walls,ctx)).toBeNull()
   })
 
+  it('can report overlapping walls as zero while still omitting an open side', () => {
+    const {project,level,walls} = room()
+    const cabinet = item('cabinet','wardrobe',2720,500,600,500)
+    const ctx = placementContext(project,level)
+    expect(placedWallDistances(cabinet,walls,ctx).map(m => m.direction)).toEqual(['top','bottom'])
+    const distances = placedWallDistances(cabinet,walls,ctx,true)
+    expect(distances.map(m => m.direction)).toEqual(['right','top','bottom'])
+    expect(distances[0]).toMatchObject({distance:0,from:[2940,500],to:[2940,500]})
+  })
+
   it('keeps a mounted item on its wall while allowing distances along the wall to change', () => {
     const {project,level,top,walls} = room()
     const tv = item('tv','tv',0,0,600,100)

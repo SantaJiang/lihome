@@ -370,10 +370,16 @@ test('all 30 IKEA entries have distinct renderable GLBs and exact placed dimensi
     const cards = page.locator(selector)
     await expect(cards).toHaveCount(30)
     const thumbs = new Set<string>()
-    for (const key of await cards.evaluateAll(list => list.map(card => (card as HTMLElement).dataset.key))){
+    const keys = await cards.evaluateAll(list => list.map(card => (card as HTMLElement).dataset.key))
+    for (const key of keys){
       thumbs.add(await preview(page,`${selector}[data-key="${key}"]`))
     }
     expect(thumbs.size).toBe(30)
+
+    const firstCard = `${selector}[data-key="${keys[0]}"]`
+    await expect(page.locator(firstCard).locator('svg')).toHaveCount(1)
+    await expect(page.locator(firstCard).locator('img.lib-preview')).toHaveCount(0)
+    expect(await preview(page,firstCard)).toBe(thumbs.values().next().value)
 
     const items = await page.evaluate(async () => {
       const { active } = await window.desktop!.assets.list()

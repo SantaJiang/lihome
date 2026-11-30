@@ -57,7 +57,8 @@ function crossSection(polygon: Point[], center: Point, axis: 0 | 1) {
   return hits
 }
 
-function measureDistances(center: Point, walls: Point[][], edgeDistance: (axis: 0 | 1, sign: -1 | 1) => number): WallDistance[] {
+function measureDistances(center: Point, walls: Point[][],
+  edgeDistance: (axis: 0 | 1, sign: -1 | 1) => number, includeOverlap = false): WallDistance[] {
   const result: WallDistance[] = []
   for (const axis of [0,1] as const){
     const hits = walls.flatMap(polygon => crossSection(polygon,center,axis))
@@ -69,9 +70,9 @@ function measureDistances(center: Point, walls: Point[][], edgeDistance: (axis: 
         const gap = hit.offset*sign
         if (gap >= 0 && gap < nearest){ nearest = gap; slope = hit.slope }
       }
-      if (!Number.isFinite(nearest) || nearest < reach-.5) continue
+      if (!Number.isFinite(nearest) || (!includeOverlap && nearest < reach-.5)) continue
       const from: Point = [...center], to: Point = [...center]
-      from[axis] += sign*reach
+      from[axis] += sign*(includeOverlap ? Math.min(nearest,reach) : reach)
       to[axis] += sign*nearest
       result.push({
         direction:wallDirections[axis*2+(sign === 1 ? 1 : 0)], axis, sign, from, to, slope,
@@ -90,17 +91,17 @@ export function outlineWallDistances(center: Point, outline: Point[], walls: Poi
   })
 }
 
-export function furnitureWallDistances(f: Footprint, walls: Point[][]): WallDistance[] {
+export function furnitureWallDistances(f: Footprint, walls: Point[][], includeOverlap = false): WallDistance[] {
   const angle = f.rot * Math.PI/180
   const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle))
   const reach = [Math.min(f.w/2/c,f.d/2/s), Math.min(f.w/2/s,f.d/2/c)]
-  return measureDistances([f.cx,f.cy],walls,axis => reach[axis])
+  return measureDistances([f.cx,f.cy],walls,axis => reach[axis],includeOverlap)
 }
 
-export function placedWallDistances(f: Furniture, walls: Point[][], ctx: PlacementContext): WallDistance[] {
+export function placedWallDistances(f: Furniture, walls: Point[][], ctx: PlacementContext, includeOverlap = false): WallDistance[] {
   const pose = resolvedPlacement(f,ctx)
   const [w,d] = footprint(f,pose.kind)
-  return furnitureWallDistances({...pose,w,d},walls)
+  return furnitureWallDistances({...pose,w,d},walls,includeOverlap)
 }
 
 function distanceMotion(f: Furniture, measure: WallDistance, ctx: PlacementContext) {

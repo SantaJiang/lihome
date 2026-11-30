@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { stairTypes } from '../core/catalog'
 import { catalogCards, desktopArchitectureObjects } from '../core/asset-library'
-import { loadExternalModel } from './external-models'
+import { loadExternalModel, releaseExternalModel } from './external-models'
 import type { ArchAsset } from '../core/data'
 import type { LibItem } from '../core/types'
 import { furniturePreviewModel } from './index'
@@ -89,6 +89,7 @@ export async function renderLibraryPreview(asset: PreviewAsset): Promise<string>
     return renderModelPreview(model,type)
   } finally {
     model.traverse(node => {
+      releaseExternalModel(node)
       if (!(node instanceof THREE.Mesh)) return
       if (!node.userData.sharedAssetGeometry) node.geometry.dispose()
       if (!tuple) (node.material as THREE.Material).dispose()

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, LineBasicMaterial, LineSegments } from 'three'
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js'
-import { wallAxisLabel, type MountClearances, type WallDistance } from '../core/wall-distances'
+import { tr } from '../core/i18n'
+import { wallAxisLabel, wallDirections, type MountClearances, type WallDistance } from '../core/wall-distances'
 
 export class DragWallGuides {
   readonly group = new Group()
@@ -12,17 +13,44 @@ export class DragWallGuides {
   private readonly labels = Array.from({length:6},() => {
     const el = document.createElement('div')
     el.className = 'wall-distance-3d'
-    return new CSS2DObject(el)
+    const label = new CSS2DObject(el)
+    label.renderOrder = 20
+    return label
   })
 
-  constructor() {
+  private readonly readout = document.createElement('div')
+  private readonly values = wallDirections.map(direction => {
+    const item = document.createElement('span')
+    const name = document.createElement('b')
+    const value = document.createElement('span')
+    name.textContent = wallAxisLabel[direction]
+    item.dataset.direction = direction
+    item.dataset.axis = wallAxisLabel[direction]
+    item.append(name,' ',value)
+    this.readout.append(item)
+    return value
+  })
+
+  constructor(host: HTMLElement) {
+    this.readout.id = 'drag-wall-clearances'
+    this.readout.setAttribute('role','group')
+    host.append(this.readout)
     this.lines.frustumCulled = false
     this.lines.renderOrder = 20
     this.group.add(this.lines,...this.labels)
     this.clear()
   }
 
-  show(distances: WallDistance[], y: number, originX: number, originY: number, vertical?: MountClearances | null, floorY = 0) {
+  show(distances: WallDistance[], y: number, originX: number, originY: number, vertical?: MountClearances | null, floorY = 0, dragging = false) {
+    if (dragging && this.readout.hidden) this.readout.setAttribute('aria-label',tr('拖动时的四周墙距','Wall clearances during drag'))
+    this.readout.hidden = !dragging
+    if (dragging){
+      for (const [i,direction] of wallDirections.entries()){
+        const distance = distances.find(item => item.direction === direction)
+        const text = distance ? `${Math.round(distance.distance)} mm` : '—'
+        if (this.values[i].textContent !== text) this.values[i].textContent = text
+      }
+    }
     const x = (v: number) => (v-originX)/1000
     const z = (v: number) => (v-originY)/1000
     let vertex = 0
@@ -70,6 +98,7 @@ export class DragWallGuides {
   }
 
   clear() {
+    this.readout.hidden = true
     this.group.visible = false
     this.lines.visible = false
     for (const label of this.labels) label.visible = false

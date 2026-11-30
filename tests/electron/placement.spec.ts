@@ -377,3 +377,54 @@ test('3D dragging orbits over an unselected object and moves it after a separate
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('3D furniture drag keeps all four wall clearances visible and updates their values', async () => {
+  const dir = mkdtempSync(join(tmpdir(),'lihome-3d-drag-clearance-'))
+  const app = await electron.launch({
+    cwd:process.cwd(), args:process.platform === 'linux' ? ['--no-sandbox','.'] : ['.'],
+    env:{...process.env,FLOORCRAFT_USER_DATA:dir,FLOORCRAFT_E2E:'editor'}
+  })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForFunction(() => !!window.__floorcraft)
+    await page.locator('#pjBack').click()
+    await page.locator('#pjNewBtn').click()
+    await page.locator('#pjConfirm').click()
+    await page.locator('#archGuideRect').click()
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('双人床 1.8m')
+    await page.locator('.item[data-type="bed"]').click()
+    const bed = await selected(page)
+
+    await page.locator('[data-view="3d"]').click()
+    await ready3D(page)
+    await page.evaluate(({cx,cy}) => (window.View3D as any).testCamera([cx+600,7600,cy+900],[cx,0,cy]), bed)
+    const readout = page.locator('#drag-wall-clearances')
+    const values = readout.locator('[data-axis]')
+    await expect(readout).toBeHidden()
+    const start = await worldPoint(page,bed.cx,470,bed.cy)
+    await page.mouse.move(start.x,start.y)
+    await page.mouse.down()
+
+    const moveAndRead = async (x: number, z: number) => {
+      const point = await worldPoint(page,x,0,z)
+      await page.mouse.move(point.x,point.y,{steps:4})
+      const {cx,cy,w,d} = await furniture(page,bed.id)
+      const expected = [3880+cx-w/2,3880-cx-w/2,2880+cy-d/2,2880-cy-d/2]
+      await expect(values).toHaveText(expected.map((value,index) =>
+        `${['X1','X2','Y1','Y2'][index]} ${Math.round(value)} mm`))
+      await expect(readout).toBeVisible()
+      for (const axis of ['X1','X2','Y1','Y2']) {
+        await expect(page.locator(`.wall-distance-3d[data-axis="${axis}"]:visible`)).toContainText('mm')
+      }
+      return cx
+    }
+    const firstX = await moveAndRead(580,330)
+    expect(await moveAndRead(940,330)).toBeGreaterThan(firstX)
+    await page.mouse.up()
+    await expect(readout).toBeHidden()
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
