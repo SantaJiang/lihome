@@ -63,6 +63,7 @@ export class WallOcclusion {
   private rotation?: Quaternion
   private aspect = 0
   private nextScan = 0
+  private fading = false
 
   setModel(groups: { root: Object3D; levelId: string; samples: Sample[] }[]) {
     this.clear()
@@ -139,12 +140,15 @@ export class WallOcclusion {
       this.rotation = camera.quaternion.clone()
       this.aspect = camera.aspect
       this.nextScan = now + 55
-    }
+    } else if (!this.fading) return false
+    this.fading = false
     const touched = new Set<Part>()
     for (const id of new Set([...this.current.keys(),...this.target.keys()])){
       const before = this.current.get(id) ?? 1, target = this.target.get(id) ?? 1
+      if (before === target) continue
       let opacity = target + (before-target)*Math.exp(-dt*(target < before ? 14 : 8))
       if (Math.abs(opacity-target) < .008) opacity = target
+      if (opacity !== target) this.fading = true
       if (opacity === before) continue
       if (opacity === 1) this.current.delete(id)
       else this.current.set(id,opacity)
@@ -163,6 +167,7 @@ export class WallOcclusion {
       part.mesh.material = part.faded
       part.mesh.castShadow = false
     }
+    return touched.size > 0
   }
 
   private restorePart(part: Part){
@@ -171,11 +176,14 @@ export class WallOcclusion {
   }
 
   restore(){
+    const changed = this.current.size > 0
     for (const id of this.current.keys()) for (const part of this.parts.get(id) ?? []) this.restorePart(part)
     this.target.clear()
     this.current.clear()
     this.rotation = undefined
     this.nextScan = 0
+    this.fading = false
+    return changed
   }
 
   clear(){

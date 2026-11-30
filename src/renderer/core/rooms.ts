@@ -1,4 +1,4 @@
-import type { Bounds, Point, ProjectDoc, RoomDef, RoomState, ShellDoc, WallSeg } from '../../shared/project'
+import type { Bounds, Point, ProjectDoc, RoomDef, RoomState, ShellDoc } from '../../shared/project'
 import {
   pointInPolygon,
   polygonArea,
@@ -6,9 +6,9 @@ import {
   sampleWallPoints,
   wallCornerJoins,
   wallSegmentOutline,
-  wallLength
+  openingsByWall,
+  solidWallIntervals
 } from './wall-geometry'
-import type { Opening } from '../../shared/project'
 
 export interface RoomGenOptions {
   /** Force a raster resolution in mm (tests). */
@@ -24,22 +24,6 @@ const MIN_ROOM_MM2 = 500_000 // 0.5 m²
 const MAX_CELLS = 6_000_000
 const ROOM_GEOMETRY_VERSION = 2
 
-function solidIntervals(w: WallSeg, ops: Opening[]): [number, number][] {
-  const len = Math.max(1, wallLength(w))
-  const ranges = ops.map((o) => {
-    const half = o.width / 2 / len
-    return [Math.max(0, o.t - half), Math.min(1, o.t + half)] as [number, number]
-  }).sort((a, b) => a[0] - b[0])
-  const out: [number, number][] = []
-  let cur = 0
-  for (const [a, b] of ranges){
-    if (a > cur + 1e-5) out.push([cur, a])
-    cur = Math.max(cur, b)
-  }
-  if (cur < 1 - 1e-5) out.push([cur, 1])
-  return out
-}
-
 export function generateRooms(shell: ShellDoc, prevRooms: RoomDef[] = [], prevStates: Record<string, RoomState> = {}, opts: RoomGenOptions = {}): RoomGenResult {
   if (!shell.walls.length){
     // Keep manually authored rooms (demo template) but drop stale auto rooms.
@@ -49,11 +33,13 @@ export function generateRooms(shell: ShellDoc, prevRooms: RoomDef[] = [], prevSt
     return { rooms: manual, states }
   }
 
-  const pts: [number, number][] = []
-  for (const w of shell.walls) for (const p of sampleWallPoints(w, 50)) pts.push(p)
-  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
-  const minX = Math.min(...xs) - 1000, maxX = Math.max(...xs) + 1000
-  const minY = Math.min(...ys) - 1000, maxY = Math.max(...ys) + 1000
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const wall of shell.walls) for (const [x,y] of sampleWallPoints(wall,50)){
+    minX = Math.min(minX,x); minY = Math.min(minY,y)
+    maxX = Math.max(maxX,x); maxY = Math.max(maxY,y)
+  }
+  minX -= 1000; minY -= 1000
+  maxX += 1000; maxY += 1000
   const width = Math.max(2000, maxX - minX)
   const height = Math.max(2000, maxY - minY)
   const areaM2 = width * height / 1e6
@@ -61,7 +47,9 @@ export function generateRooms(shell: ShellDoc, prevRooms: RoomDef[] = [], prevSt
   while ((width / cell) * (height / cell) > MAX_CELLS) cell *= 2
 
   const gw = Math.ceil(width / cell), gh = Math.ceil(height / cell)
-  const blocked = new Uint8Array(gw * gh)
+  // Each cell is either unvisited, a wall, outside, or assigned to a room.
+  const wallCell = 1, outside = 2
+  const cells = new Uint32Array(gw * gh)
   const mark = (outline: Point[]) => {
     const ys = outline.map(p => p[1])
     const r0 = Math.max(0, Math.ceil((Math.min(...ys) - minY) / cell - .5))
@@ -78,63 +66,55 @@ export function generateRooms(shell: ShellDoc, prevRooms: RoomDef[] = [], prevSt
       for (let i = 0; i + 1 < xs.length; i += 2){
         const left = Math.max(0, Math.ceil((xs[i] - minX) / cell - .5))
         const right = Math.min(gw - 1, Math.floor((xs[i + 1] - minX) / cell - .5))
-        if (left <= right) blocked.fill(1, row * gw + left, row * gw + right + 1)
+        if (left <= right) cells.fill(wallCell, row * gw + left, row * gw + right + 1)
       }
     }
   }
   // Use the same flat-ended wall footprints as the renderers. The minimum
   // thickness keeps a very thin partition connected on a coarse raster.
   const rasterWalls = shell.walls.map(w => w.thickness >= cell * 1.5 ? w : { ...w, thickness:cell * 1.5 })
-  const passages = new Map<string, Opening[]>()
-  for (const opening of shell.openings){
-    if (opening.kind !== 'passage') continue
-    const list = passages.get(opening.wallId) ?? []
-    list.push(opening)
-    passages.set(opening.wallId, list)
-  }
+  const passages = openingsByWall(shell.openings.filter(opening => opening.kind === 'passage'))
   // Doors, windows and sliders separate rooms. Passages leave the floor continuous.
   for (const w of rasterWalls){
-    for (const [t0,t1] of solidIntervals(w, passages.get(w.id) ?? [])) mark(wallSegmentOutline(w,t0,t1))
+    for (const [t0,t1] of solidWallIntervals(w, passages.get(w.id))) mark(wallSegmentOutline(w,t0,t1))
   }
   for (const { outline } of wallCornerJoins(rasterWalls)) mark(outline)
 
-  const seen = new Uint8Array(gw * gh)
-  const queue: number[] = []
-  const push = (i: number) => { if (!seen[i] && !blocked[i]){ seen[i] = 1; queue.push(i) } }
+  const queue = new Uint32Array(cells.length)
+  let end = 0, region = outside
+  const push = (i: number) => {
+    if (cells[i] !== 0) return
+    cells[i] = region
+    queue[end++] = i
+  }
+  const flood = () => {
+    for (let head = 0; head < end; head++){
+      const i = queue[head], x = i % gw
+      if (x > 0) push(i - 1)
+      if (x < gw - 1) push(i + 1)
+      if (i >= gw) push(i - gw)
+      if (i + gw < cells.length) push(i + gw)
+    }
+  }
   for (let x = 0; x < gw; x++){ push(x); push((gh - 1) * gw + x) }
   for (let y = 0; y < gh; y++){ push(y * gw); push(y * gw + gw - 1) }
-  for (let qi = 0; qi < queue.length; qi++){
-    const i = queue[qi], x = i % gw, y = (i - x) / gw
-    if (x > 0) push(i - 1)
-    if (x < gw - 1) push(i + 1)
-    if (y > 0) push(i - gw)
-    if (y < gh - 1) push(i + gw)
-  }
+  flood()
 
   const generated: RoomDef[] = []
-  const visited = new Uint8Array(gw * gh)
-  for (let i = 0; i < gw * gh; i++){
-    if (seen[i] || blocked[i] || visited[i]) continue
-    const comp: number[] = []
-    const compSet = new Set<number>()
-    const q = [i]
-    visited[i] = 1
-    for (let qi = 0; qi < q.length; qi++){
-      const c = q[qi]; comp.push(c); compSet.add(c)
-      const x = c % gw, y = (c - x) / gw
-      const nb = [x > 0 ? c - 1 : -1, x < gw - 1 ? c + 1 : -1, y > 0 ? c - gw : -1, y < gh - 1 ? c + gw : -1]
-      for (const n of nb){
-        if (n < 0 || seen[n] || blocked[n] || visited[n]) continue
-        visited[n] = 1; q.push(n)
-      }
-    }
-    const areaMm2 = comp.length * cell * cell
-    if (areaMm2 < MIN_ROOM_MM2) continue
-    const poly = traceComponent(compSet, gw, gh, minX, minY, cell)
+  for (let i = 0; i < cells.length; i++){
+    if (cells[i] !== 0) continue
+    region++
+    end = 0
+    push(i)
+    flood()
+    if (end * cell * cell < MIN_ROOM_MM2) continue
+    const component = queue.subarray(0,end)
+    const inside = (index: number) => cells[index] === region
+    const poly = traceComponent(component, inside, gw, gh, minX, minY, cell)
     if (!poly || poly.length < 3) continue
     const area = polygonArea(poly)
     if (area < MIN_ROOM_MM2) continue
-    const label = labelPoint(compSet, gw, gh, minX, minY, cell, poly)
+    const label = labelPoint(component, inside, gw, gh, minX, minY, cell, poly)
     generated.push({
       id: '',
       name: '',
@@ -173,7 +153,7 @@ export function refreshSavedRoomOutlines(project: ProjectDoc){
 
 interface Edge { x1: number; y1: number; x2: number; y2: number; used: boolean }
 
-function traceComponent(comp: Set<number>, gw: number, gh: number, minX: number, minY: number, cell: number): [number, number][] | null {
+function traceComponent(comp: Uint32Array, inside: (index: number) => boolean, gw: number, gh: number, minX: number, minY: number, cell: number): [number, number][] | null {
   const edges: Edge[] = []
   const byStart = new Map<string, Edge[]>()
   const key = (x: number, y: number) => x + ',' + y
@@ -187,7 +167,7 @@ function traceComponent(comp: Set<number>, gw: number, gh: number, minX: number,
   }
   for (const i of comp){
     const x = i % gw, y = (i - x) / gw
-    const n = (xx: number, yy: number) => xx >= 0 && yy >= 0 && xx < gw && yy < gh && comp.has(yy * gw + xx)
+    const n = (xx: number, yy: number) => xx >= 0 && yy >= 0 && xx < gw && yy < gh && inside(yy * gw + xx)
     if (!n(x, y - 1)) add(x, y, x + 1, y)
     if (!n(x + 1, y)) add(x + 1, y, x + 1, y + 1)
     if (!n(x, y + 1)) add(x + 1, y + 1, x, y + 1)
@@ -248,13 +228,12 @@ function rdp(points: [number, number][], eps: number): [number, number][] {
   return rdp(points.slice(0, idx + 1), eps).slice(0, -1).concat(rdp(points.slice(idx), eps))
 }
 
-function labelPoint(comp: Set<number>, gw: number, gh: number, minX: number, minY: number, cell: number, poly: [number, number][]): [number, number] {
+function labelPoint(comp: Uint32Array, inside: (index: number) => boolean, gw: number, gh: number, minX: number, minY: number, cell: number, poly: [number, number][]): [number, number] {
   const centroid = polygonCentroid(poly)
   if (pointInPolygon(centroid, poly)) return centroid
   // Distance transform inside the component; pick the cell farthest from the boundary.
   const dist = new Map<number, number>()
   const q: number[] = []
-  const inside = (i: number) => comp.has(i)
   for (const i of comp){
     const x = i % gw, y = (i - x) / gw
     const boundary = !inside(i - 1) || !inside(i + 1) || !inside(i - gw) || !inside(i + gw) ||

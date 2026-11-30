@@ -8,7 +8,7 @@ import type {
   WallKind,
   WallSeg
 } from '../../shared/project'
-import { dist, isWallEndDetached, openingRange, pointAt, projectToWall, wallEnds, wallJointEnds, wallLength } from './wall-geometry'
+import { dist, isWallEndDetached, openingRange, openingsByWall, pointAt, projectToWall, wallEnds, wallJointEnds, wallLength } from './wall-geometry'
 
 const MIN_WALL = 100
 const MIN_OPENING = 300
@@ -329,9 +329,12 @@ export function removeFloorHole(shell: ShellDoc, id: string){
 }
 
 export function clampOpenings(shell: ShellDoc){
+  const openings = openingsByWall(shell.openings)
   for (const w of shell.walls){
+    const hosted = openings.get(w.id)
+    if (!hosted) continue
     const len = wallLength(w)
-    for (const o of shell.openings.filter((x) => x.wallId === w.id)){
+    for (const o of hosted){
       o.width = Math.max(MIN_OPENING, Math.min(o.width, Math.max(MIN_OPENING, len - PIER * 2)))
       const half = o.width / 2 / len
       o.t = Math.max(half, Math.min(1 - half, o.t))

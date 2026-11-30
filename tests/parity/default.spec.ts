@@ -12,10 +12,13 @@ test('default 2D plan is identical', async () => {
   expect(pair.errors).toEqual([])
 })
 
-test('interactive element inventory is identical', async () => {
+test('shared interactive elements match and walkthrough controls are present', async () => {
+  await expect(pair.app.locator('#walkFullscreen')).toHaveText('全屏')
+  await expect(pair.app.locator('#walkExit')).toHaveText(await pair.ref.locator('#walkExit').textContent() ?? '')
   const inventory = async (page: Pair['ref']) =>
     page.evaluate(() =>
       [...document.querySelectorAll('button, input, select, [data-en], [data-en-title], [data-tool], [data-layer], [data-view], [data-mode], [data-t], [data-cut], [data-lang], .item, #roomList button')]
+        .filter(el => !el.closest('#walkFullscreen, #walkExit'))
         .map((el) => ({
           tag: el.tagName,
           id: (el as HTMLElement).id,

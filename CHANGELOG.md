@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2 — 2026-11-30
+
+- Keep furniture dragging responsive in 2D by reusing its SVG elements, and redraw the 3D scene only when its contents or camera change.
+- Speed up room detection on large floor plans and share wall opening calculations across the editor.
+- Prevent a delayed save from recreating a deleted project and preserve the existing project file if replacement fails.
+
 ## 1.2.1 — 2026-11-30
 
 - Load desktop furniture and building presets from independently installable asset packs.

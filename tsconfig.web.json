@@ -23,5 +23,6 @@
     "assets/asset-pack.schema.json",
     "tests/unit/**/*.ts",
     "tests/parity/**/*.ts"
-  ]
+  ],
+  "exclude": ["tests/unit/main/**/*.ts"]
 }

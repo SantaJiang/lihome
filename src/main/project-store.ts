@@ -178,10 +178,15 @@ export class ProjectStore {
     const err = validateProjectPayload(payload)
     if (err) throw new Error(err)
     return this.enqueue(id, async () => {
-      await mkdir(this.dir(id), { recursive: true })
+      const old = await this.readMeta(id)
+      // A save queued behind a deletion must not recreate the project.
+      if (!old){
+        try { await stat(this.dir(id)) } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+          throw error
+        }
+      }
       const now = Date.now()
-      let old: ProjectMeta | null = null
-      try { old = JSON.parse(await readFile(this.metaPath(id), 'utf8')) as ProjectMeta } catch {}
       const meta = this.metaFromPayload(id, old?.name ?? '未命名户型', payload, old?.createdAt ?? now, now, old?.thumbUpdatedAt)
       await this.writePayload(id, payload, true)
       if (thumb) {
@@ -223,21 +228,23 @@ export class ProjectStore {
 
   async remove(id: string): Promise<boolean> {
     if (!validProjectId(id)) return false
-    const src = this.dir(id)
-    try {
-      await stat(src)
-    } catch {
-      return false
-    }
-    const trash = join(this.projectsDir, '.trash')
-    await mkdir(trash, { recursive: true })
-    const dest = join(trash, `${id}-${Date.now()}`)
-    try {
-      await rename(src, dest)
-    } catch {
-      await rm(src, { recursive: true, force: true })
-    }
-    return true
+    return this.enqueue(id, async () => {
+      const src = this.dir(id)
+      try {
+        await stat(src)
+      } catch {
+        return false
+      }
+      const trash = join(this.projectsDir, '.trash')
+      await mkdir(trash, { recursive: true })
+      const dest = join(trash, `${id}-${Date.now()}`)
+      try {
+        await rename(src, dest)
+      } catch {
+        await rm(src, { recursive: true, force: true })
+      }
+      return true
+    })
   }
 
   async thumbnail(id: string): Promise<Uint8Array | null> {
@@ -291,16 +298,16 @@ export class ProjectStore {
   }
 
   private async atomicWrite(file: string, data: string | Buffer, backup: boolean){
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-    await writeFile(tmp, data)
-    if (backup){
-      try { await copyFile(file, file + '.bak') } catch {}
-    }
+    const tmp = `${file}.${randomUUID()}.tmp`
     try {
+      await writeFile(tmp, data)
+      if (backup){
+        try { await copyFile(file, file + '.bak') } catch {}
+      }
       await rename(tmp, file)
-    } catch {
-      await rm(file, { force: true })
-      await rename(tmp, file)
+    } catch (error) {
+      await rm(tmp, { force: true }).catch(() => {})
+      throw error
     }
   }
 }

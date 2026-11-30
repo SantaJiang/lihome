@@ -215,6 +215,34 @@ export function polygonCentroid(poly: Point[]): Point {
   return [cx / (3 * a), cy / (3 * a)]
 }
 
+export function openingsByWall(openings: readonly Opening[]): Map<string, Opening[]> {
+  const byWall = new Map<string, Opening[]>()
+  for (const opening of openings) {
+    const existing = byWall.get(opening.wallId)
+    if (existing) existing.push(opening)
+    else byWall.set(opening.wallId, [opening])
+  }
+  return byWall
+}
+
+/** Sections of a wall left after subtracting its openings, in centreline coordinates. */
+export function solidWallIntervals(wall: WallSeg, openings: readonly Pick<Opening, 't' | 'width'>[] = []): [number, number][] {
+  if (!openings.length) return [[0, 1]]
+  const length = Math.max(1, wallLength(wall))
+  const ranges = openings.map(({ t, width }): [number, number] => {
+    const half = width / 2 / length
+    return [Math.max(0, t - half), Math.min(1, t + half)]
+  }).sort((a, b) => a[0] - b[0])
+  const solid: [number, number][] = []
+  let end = 0
+  for (const [start, stop] of ranges) {
+    if (start > end + 1e-5) solid.push([end, start])
+    end = Math.max(end, stop)
+  }
+  if (end < 1 - 1e-5) solid.push([end, 1])
+  return solid
+}
+
 /** Parameter range of an opening on its host wall. */
 export function openingRange(w: WallSeg, o: Opening): [number, number] {
   const len = Math.max(1, wallLength(w))

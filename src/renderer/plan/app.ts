@@ -14,7 +14,6 @@ import {
   addWall,
   bindWallEnds,
   detachWallEnd,
-  moveJoint,
   moveOpeningTo,
   openingFromDrag,
   placeOpening,
@@ -35,6 +34,8 @@ import {
   normalAt,
   openingEndDistances,
   openingGeometry,
+  openingsByWall,
+  solidWallIntervals,
   pointAt,
   projectToWall,
   wallLength,
@@ -47,6 +48,7 @@ import {
 import { DEFAULT_STOREY_HEIGHT, type Point, type ProjectDoc, type ShellDoc, type WallEnd, type WallSeg } from '../../shared/project'
 import type { LibItem, Tool } from '../core/types'
 import { $, svg } from './dom'
+import { FurnitureLayer, type FurnitureDrawing } from './furniture-layer'
 import { installEditorChrome } from './editor-chrome'
 import { clearanceSVG } from './clearance'
 import { beginResize, resizeOutline } from '../core/resize-snap'
@@ -140,15 +142,18 @@ function planFurniture(f, ctx){
   return {...f,...pose,w,d};
 }
 
+let furnitureLayer: FurnitureLayer, embeddedLayer: FurnitureLayer;
+
 function renderFurn(){
   const g = $('#gFurn');
-  let embedded = $('#gEmbedded');
-  if (window.desktop && !embedded){
-    embedded = document.createElementNS('http://www.w3.org/2000/svg','g');
+  furnitureLayer ??= new FurnitureLayer(g);
+  if (window.desktop && !embeddedLayer){
+    const embedded = document.createElementNS('http://www.w3.org/2000/svg','g');
     embedded.id = 'gEmbedded';
     $('#gWalls').after(embedded);
+    embeddedLayer = new FurnitureLayer(embedded);
   }
-  embedded?.setAttribute('display', ui.layers.furn ? 'inline' : 'none');
+  $('#gEmbedded')?.setAttribute('display', ui.layers.furn ? 'inline' : 'none');
   g.setAttribute('display', ui.layers.furn ? 'inline' : 'none');
   const ctx = window.desktop ? currentPlacements() : null;
   const list = drag?.copyItem && !drag.targetMode ? [...state.furniture,drag.copyItem] : state.furniture;
@@ -157,7 +162,7 @@ function renderFurn(){
     const layer = $('#gClearance');
     if (layer) layer.innerHTML = showClearance && ui.layers.furn ? items.filter(f => f.kind === 'floor').map(clearanceSVG).join('') : '';
   }
-  const itemMarkup = f => {
+  const drawingFor = (f): FurnitureDrawing => {
     const fs = Math.max(80, Math.min(170, Math.min(f.w,f.d)*.2));
     const label = Math.min(f.w,f.d) >= 380 && !NOLABEL.includes(f.type)
       ? `<text transform="rotate(${-f.rot})" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#4a443c" opacity=".8" pointer-events="none">${esc(activeObjectName(f))}</text>` : '';
@@ -165,42 +170,31 @@ function renderFurn(){
     const icon = pending ? `<rect x="${-f.w/2}" y="${-f.d/2}" width="${f.w}" height="${f.d}" fill="#b5653a" fill-opacity=".15" stroke="#b5653a" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`
       : furnSVG(iconFor(f.type,f.assetRef),f.w,f.d,f.color);
     const shape = f.mirrored ? `<g transform="scale(-1 1)">${icon}</g>` : icon;
-    return `<g class="furn" data-fid="${f.id}"${ctx ? ` data-placement="${f.kind}"` : ''} transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${shape}${label}</g>`;
+    return {id:f.id, placement:ctx ? f.kind : undefined, transform:`translate(${f.cx} ${f.cy}) rotate(${f.rot})`, content:shape+label};
   };
-  g.innerHTML = items.filter(f => f.kind !== 'recess').map(itemMarkup).join('');
-  if (embedded) embedded.innerHTML = items.filter(f => f.kind === 'recess').map(itemMarkup).join('');
+  const regular: FurnitureDrawing[] = [], recessed: FurnitureDrawing[] = [];
+  for (const f of items) (f.kind === 'recess' ? recessed : regular).push(drawingFor(f));
   if (ctx && planPlacementPreview){
     const f = planFurniture(planPlacementPreview,ctx);
-    (f.kind === 'recess' ? embedded : g).insertAdjacentHTML('beforeend',`<g pointer-events="none" opacity=".56" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})${f.mirrored ? ' scale(-1 1)' : ''}">${furnSVG(iconFor(f.type,f.assetRef),f.w,f.d,f.color)}</g>`);
+    (f.kind === 'recess' ? recessed : regular).push({
+      transform:`translate(${f.cx} ${f.cy}) rotate(${f.rot})${f.mirrored ? ' scale(-1 1)' : ''}`,
+      content:furnSVG(iconFor(f.type,f.assetRef),f.w,f.d,f.color)
+    });
   }
+  furnitureLayer.render(regular);
+  embeddedLayer?.render(recessed);
 }
 
 function wallFill(kind: string): string {
   return kind==='b' ? (ui.layers.bearing ? '#b8412c' : '#26241f') : kind==='low' ? '#e9e3d8' : kind==='e' ? '#8f897d' : '#a7a195';
 }
 
-function solidIntervals(w: WallSeg, ops: { t: number; width: number }[]): [number, number][] {
-  const len = Math.max(1, wallLength(w));
-  const ranges = ops.map(o => {
-    const half = o.width / 2 / len;
-    return [Math.max(0, o.t - half), Math.min(1, o.t + half)] as [number, number];
-  }).sort((a, b) => a[0] - b[0]);
-  const out: [number, number][] = [];
-  let cur = 0;
-  for (const [a, b] of ranges){
-    if (a > cur + 1e-5) out.push([cur, a]);
-    cur = Math.max(cur, b);
-  }
-  if (cur < 1 - 1e-5) out.push([cur, 1]);
-  return out;
-}
-
 function renderCustomWalls(){
   const shell = shellNow();
   let s = '';
+  const openings = openingsByWall(shell.openings);
   for (const w of shell.walls){
-    const ops = shell.openings.filter(o => o.wallId === w.id);
-    for (const [t0, t1] of solidIntervals(w, ops)){
+    for (const [t0, t1] of solidWallIntervals(w, openings.get(w.id))){
       if (t1 - t0 < 1e-5) continue;
       const poly = wallSegmentOutline(w, t0, t1);
       const ex = w.kind==='low' ? 'stroke="#8f897d" stroke-width="1" vector-effect="non-scaling-stroke"' : '';
@@ -216,17 +210,11 @@ function renderCustomWalls(){
 
 export function wallDistanceOutlines(excluding?: string, shell = shellNow()): Point[][] {
   if (shell.template === 'demo' && !shell.edited) return [...snapRects(), ...DOORS.map(o => o.rect), ...SLIDES.map(o => o.rect)].map(r => R(...r));
-  const passages = new Map();
-  for (const opening of shell.openings){
-    if (opening.kind !== 'passage') continue;
-    const list = passages.get(opening.wallId) ?? [];
-    list.push(opening);
-    passages.set(opening.wallId,list);
-  }
+  const passages = openingsByWall(shell.openings.filter(o => o.kind === 'passage'));
   return shell.walls.flatMap(w => {
     if (w.id === excluding) return [];
     return passages.has(w.id)
-      ? solidIntervals(w,passages.get(w.id)).map(([t0,t1]) => wallSegmentOutline(w,t0,t1))
+      ? solidWallIntervals(w,passages.get(w.id)).map(([t0,t1]) => wallSegmentOutline(w,t0,t1))
       : [wallOutline(w)];
   });
 }
@@ -490,7 +478,7 @@ function renderSel(){
     if (w && !isLegacyShell()){
       const A = 'stroke="#b5653a" vector-effect="non-scaling-stroke"';
       const ops = shellNow().openings.filter(o => o.wallId === w.id);
-      for (const [t0,t1] of solidIntervals(w, ops)){
+      for (const [t0,t1] of solidWallIntervals(w, ops)){
         const poly = wallSegmentOutline(w, t0, t1);
         s += `<polygon points="${ptsAttr(poly)}" fill="rgba(181,101,58,.08)" ${A} stroke-width="1.5" pointer-events="none"/>`;
       }
