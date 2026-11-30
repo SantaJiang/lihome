@@ -7,10 +7,12 @@ import {
   protocol,
   session
 } from 'electron'
-import { readFile } from 'node:fs/promises'
-import { extname, join, normalize, resolve, sep } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { basename, extname, join, normalize, resolve, sep } from 'node:path'
 import { IPC } from '../shared/ipc'
 import type { Lang, SaveKind } from '../shared/types'
+import { ASSET_EXTENSION, MAX_ARCHIVE_BYTES, MAX_MODEL_BYTES } from '../shared/assets'
+import { AssetStore } from './asset-store'
 import { openPlanFile, saveFile } from './files'
 import { initLogging, log } from './logging'
 import { buildMenu } from './menu'
@@ -46,6 +48,7 @@ if (!gotLock) {
   let quitting = false
   let closeTimer: NodeJS.Timeout | null = null
   const devUrl = process.env.ELECTRON_RENDERER_URL
+  const assets = new AssetStore(join(app.getPath('userData'), 'assets'))
 
   function requestClose(){
     const win = mainWindow
@@ -70,6 +73,8 @@ if (!gotLock) {
     registerProtocol()
     installSecurity()
     installIpc()
+    const packs = app.isPackaged ? join(process.resourcesPath, 'asset-packs') : join(app.getAppPath(), 'assets/packs')
+    await assets.init(join(packs, 'default.json'), join(packs, 'ikea.lihome-assets'))
     await initProjectStore()
     installProjectIpc(trusted)
 
@@ -77,6 +82,10 @@ if (!gotLock) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
+  }).catch(error => {
+    log.error('startup-error', error)
+    dialog.showErrorBox(displayName(), String(error))
+    app.quit()
   })
 
   app.on('window-all-closed', () => {
@@ -213,7 +222,7 @@ if (!gotLock) {
     ses.webRequest.onHeadersReceived({ urls: ['app://*/*'] }, (details, callback) => {
       const csp =
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; " +
-        "script-src 'self'; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; " +
+        "script-src 'self'; font-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; " +
         "object-src 'none'; base-uri 'none'; form-action 'none'"
       callback({
         responseHeaders: {
@@ -242,7 +251,46 @@ if (!gotLock) {
   function installIpc(){
     ipcMain.handle(IPC.openPlan, (event, title?: unknown) => {
       if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) return { canceled: true, error: 'Untrusted sender' }
-      return openPlanFile(BrowserWindow.fromWebContents(event.sender), typeof title === 'string' ? title : undefined)
+      return openPlanFile(BrowserWindow.fromWebContents(event.sender), typeof title === 'string' ? title : undefined, bytes => assets.importProject(bytes))
+    })
+
+    ipcMain.handle(IPC.assets, async (event, action: unknown, arg, extra) => {
+      if (!trusted(event.senderFrame?.url ?? event.sender.getURL())) throw new Error('Untrusted sender')
+      const win = BrowserWindow.fromWebContents(event.sender)
+      switch (action) {
+        case 'list': return assets.list()
+        case 'choose': {
+          const result = await dialog.showOpenDialog(win ?? undefined as unknown as BrowserWindow, {
+            title: typeof arg === 'string' ? arg.slice(0, 80) : 'Import Assets',
+            properties: ['openFile'],
+            filters: [{ name: 'Lihome Assets / GLB', extensions: [ASSET_EXTENSION, 'glb'] }]
+          })
+          const path = result.filePaths[0]
+          if (result.canceled || !path) return null
+          const max = extname(path).toLowerCase() === '.glb' ? MAX_MODEL_BYTES : MAX_ARCHIVE_BYTES
+          if ((await stat(path)).size > max) throw new Error('Asset file is too large')
+          const bytes = await readFile(path)
+          if (bytes.length > max) throw new Error('Asset file is too large')
+          return { name: basename(path), bytes }
+        }
+        case 'inspect': return assets.inspect(arg)
+        case 'install': return assets.install(arg, extra)
+        case 'remove': return assets.remove(arg)
+        case 'get': return assets.get(arg)
+        case 'model': return assets.model(arg)
+        case 'export':
+        case 'exportPack':
+        case 'exportProject': {
+          const title = typeof extra === 'string' ? extra : undefined
+          if (action === 'exportProject') {
+            const output = await assets.exportProject(arg)
+            return saveFile(win, output.name, output.bytes, output.kind, title)
+          }
+          const output = action === 'export' ? await assets.exportItem(arg) : await assets.exportPack(arg)
+          return saveFile(win, output.name, output.bytes, ASSET_EXTENSION, title)
+        }
+        default: throw new Error('Unknown asset operation')
+      }
     })
 
     ipcMain.handle(IPC.saveFile, (event, payload: { name?: string; bytes?: Uint8Array; kind?: SaveKind; title?: string }) => {

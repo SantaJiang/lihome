@@ -1,8 +1,8 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
-import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB, F, R, uid } from '../core/data'
+import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB as LEGACY_ARCH_LIB, F, R, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
 import { state, ui, view, undoStack, redoStack, snap, snapProject, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
-import { canRecess, canUseSurface, canUseWall, ceilingFits, ceilingItemHeight, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, requiresPlacement, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement } from '../core/placement'
+import { canRecess, canUseSurface, canUseWall, ceilingFits, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, requiresPlacement, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement } from '../core/placement'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, snapRects, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
 import { applyLevel, convertLegacyShell, getLevel, getProject, setProjectDoc } from '../core/shell'
@@ -55,9 +55,11 @@ import { canEditWallDistance, furnitureWallDistances, moveByMountClearance, move
 import type { MountAxis, MountClearances, WallDirection, WallDistance } from '../core/wall-distances'
 import { wallStartsSVG } from './wall-starts'
 import { furnSVG } from './icons'
-import { architectureObjects, stairTypes } from '../core/catalog'
+import { architectureObjects as legacyArchitectureObjects, stairTypes } from '../core/catalog'
+import { ARCHITECTURE_CATEGORIES } from '../../shared/assets'
+import { architectureCards, assetRecords, catalogCards, desktopArchitecture, desktopArchitectureObjects, desktopCategories, iconFor, templateRef } from '../core/asset-library'
+import { assetContextMenu, assetToolbar, bindAssetToolbar } from './asset-ui'
 import { allApplianceTypes } from '../core/appliances'
-import { FURNITURE_GROUPS, FURNITURE_SEARCH_ALIASES } from '../core/library'
 import { showLibraryPreviews } from './library-previews'
 import { buildDefs } from './defs'
 import { tr, nm, nameInEnglish, toTraditional, applyStaticLang, setLangCode, LANG } from '../core/i18n'
@@ -68,22 +70,29 @@ import { transformProject, usesLegacyShell, type PlanTransform } from '../core/p
 
 /* ======================= 渲染 ======================= */
 const NOLABEL = ['plant','floorlamp','sidetable','barstool','beanbag','column'];
-const CATALOG = window.desktop ? FURNITURE_GROUPS : LIB;
+const CATALOG = window.desktop ? desktopCategories : LIB;
+const ARCH_LIB = window.desktop ? desktopArchitecture : LEGACY_ARCH_LIB;
+const architectureObjects = window.desktop ? desktopArchitectureObjects : legacyArchitectureObjects;
+function activeObjectName(f){
+  const item = f.assetRef && assetRecords.get(f.assetRef)?.item;
+  return item && item.zh === f.name ? tr(item.zh,item.en) : nm(f.name);
+}
+const cardName = (it: LibItem) => {
+  const item = catalogCards.get(it)?.item;
+  return item ? tr(item.zh,item.en) : nm(it[1]);
+};
 let libTab: 'arch' | 'furn' = 'furn';
 const libQueries = { arch:'', furn:'' };
 let furnitureGroup = '';
 
-const ARCH_GROUPS: { zh: string; en: string; keys: string[] }[] = [
-  { zh: '墙体', en: 'Walls', keys: ['wall-ext', 'wall-bearing', 'wall-partition', 'wall-low'] },
-  { zh: '门窗', en: 'Openings', keys: ARCH_LIB.filter(asset => asset.opening).map(asset => asset.key) },
-  { zh: '空间', en: 'Space', keys: ['room', 'hole'] },
-  { zh: '楼梯 · 高差', en: 'Stairs & Level Changes', keys: ['stairs', 'switchbackstairs', 'spiralstairs', 'entrysteps', 'ramp', 'raiseddeck'] },
-  { zh: '柱梁 · 隔断', en: 'Columns, Beams & Partitions', keys: ['column', 'roundcolumn', 'ceilingbeam', 'slatpartition', 'balustrade', 'glassrail'] }
-];
-
 function archSVG(key: string): string {
   const S = 'stroke="#3d3a34" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"';
-  switch (key){
+  const preset = architectureCards.get(key)?.item;
+  const drawing = preset?.kind === 'wall' ? ({e:'wall-ext',b:'wall-bearing',n:'wall-partition',low:'wall-low'})[preset.wall.kind]
+    : preset?.kind === 'opening' ? preset.opening.kind === 'door' ? preset.opening.leaf === false ? 'doorway' : 'door'
+      : preset.opening.kind === 'passage' ? 'arch' : preset.opening.kind
+    : preset?.kind === 'room' || preset?.kind === 'hole' ? preset.kind : key;
+  switch (drawing){
     case 'wall-ext': return `<rect x="10" y="30" width="80" height="20" fill="#8f897d" ${S}/><line x1="10" y1="34" x2="90" y2="34" ${S}/><line x1="10" y1="46" x2="90" y2="46" ${S}/>`;
     case 'wall-bearing': return `<rect x="10" y="30" width="80" height="20" fill="#26241f" ${S}/>`;
     case 'wall-partition': return `<rect x="10" y="35" width="80" height="10" fill="#a7a195" ${S}/>`;
@@ -99,7 +108,7 @@ function archSVG(key: string): string {
     case 'hole': return `<rect x="18" y="18" width="64" height="44" fill="rgba(181,101,58,.08)" stroke="#b5653a" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/><line x1="18" y1="62" x2="82" y2="18" stroke="#b5653a" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
     default: {
       const it = architectureObjects.get(key);
-      return it ? `<svg x="8" y="6" width="84" height="68" viewBox="${-it[2]/2} ${-it[3]/2} ${it[2]} ${it[3]}">${furnSVG(it[0],it[2],it[3],it[4])}</svg>` : '';
+      return it ? `<svg x="8" y="6" width="84" height="68" viewBox="${-it[2]/2} ${-it[3]/2} ${it[2]} ${it[3]}">${assetCardSvg(it)}</svg>` : '';
     }
   }
 }
@@ -151,10 +160,10 @@ function renderFurn(){
   const itemMarkup = f => {
     const fs = Math.max(80, Math.min(170, Math.min(f.w,f.d)*.2));
     const label = Math.min(f.w,f.d) >= 380 && !NOLABEL.includes(f.type)
-      ? `<text transform="rotate(${-f.rot})" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#4a443c" opacity=".8" pointer-events="none">${esc(nm(f.name))}</text>` : '';
+      ? `<text transform="rotate(${-f.rot})" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#4a443c" opacity=".8" pointer-events="none">${esc(activeObjectName(f))}</text>` : '';
     const pending = f.kind === 'pending';
     const icon = pending ? `<rect x="${-f.w/2}" y="${-f.d/2}" width="${f.w}" height="${f.d}" fill="#b5653a" fill-opacity=".15" stroke="#b5653a" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`
-      : furnSVG(f.type,f.w,f.d,f.color);
+      : furnSVG(iconFor(f.type,f.assetRef),f.w,f.d,f.color);
     const shape = f.mirrored ? `<g transform="scale(-1 1)">${icon}</g>` : icon;
     return `<g class="furn" data-fid="${f.id}"${ctx ? ` data-placement="${f.kind}"` : ''} transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})">${shape}${label}</g>`;
   };
@@ -162,7 +171,7 @@ function renderFurn(){
   if (embedded) embedded.innerHTML = items.filter(f => f.kind === 'recess').map(itemMarkup).join('');
   if (ctx && planPlacementPreview){
     const f = planFurniture(planPlacementPreview,ctx);
-    (f.kind === 'recess' ? embedded : g).insertAdjacentHTML('beforeend',`<g pointer-events="none" opacity=".56" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})${f.mirrored ? ' scale(-1 1)' : ''}">${furnSVG(f.type,f.w,f.d,f.color)}</g>`);
+    (f.kind === 'recess' ? embedded : g).insertAdjacentHTML('beforeend',`<g pointer-events="none" opacity=".56" transform="translate(${f.cx} ${f.cy}) rotate(${f.rot})${f.mirrored ? ' scale(-1 1)' : ''}">${furnSVG(iconFor(f.type,f.assetRef),f.w,f.d,f.color)}</g>`);
   }
 }
 
@@ -630,7 +639,7 @@ function renderFab(){
   const measure = ui.sel?.kind === 'measure' && state.measures[+ui.sel.id];
   if (!f && !r && !w && !o && !measure){ fab.classList.remove('show'); return; }
   if (f){
-    fab.innerHTML = `<span class="name">${esc(nm(f.name))}</span><button class="btn" data-a="rotL">↺</button><button class="btn" data-a="rotR">↻ ${tr('旋转','Rotate')}</button>
+    fab.innerHTML = `<span class="name">${esc(activeObjectName(f))}</span><button class="btn" data-a="rotL">↺</button><button class="btn" data-a="rotR">↻ ${tr('旋转','Rotate')}</button>
        <button class="btn" data-a="dup">${tr('复制','Duplicate')}</button><button class="btn danger" data-a="del">${tr('删除','Delete')}</button><span class="sep"></span>
        <button class="btn narrow-only" data-a="prop">${tr('属性','Properties')}</button><button class="btn" data-a="done">${tr('完成','Done')}</button>`;
   } else if (measure){
@@ -706,7 +715,7 @@ function roomPanel(r){
   <section><h3>${tr('地面材料','Flooring')}</h3><div class="mats">${mats}</div>
     <div class="total"><span>${tr('材料估价','Estimated cost')}</span><b>¥${Math.round(a*MATS[st.mat].price*1.05).toLocaleString()}</b></div></section>
   <section><h3>${tr('房间内家具','Furniture in room')} <small>${tr(`${inside.length} 件`, `${inside.length} items`)}</small></h3>
-    <table>${inside.map(f => `<tr class="click" data-fid="${f.id}"><td>${esc(nm(f.name))}</td><td class="r muted">${f.w}×${f.d}</td></tr>`).join('') || `<tr><td class="muted">${tr('暂无','None')}</td></tr>`}</table>
+    <table>${inside.map(f => `<tr class="click" data-fid="${f.id}"><td>${esc(activeObjectName(f))}</td><td class="r muted">${f.w}×${f.d}</td></tr>`).join('') || `<tr><td class="muted">${tr('暂无','None')}</td></tr>`}</table>
     <div class="actions"><button class="btn" id="back">${tr('← 返回总览','← Back to overview')}</button></div></section>`;
 }
 function bindRoomPanel(){
@@ -718,8 +727,13 @@ function bindRoomPanel(){
 }
 
 function itemCategory(f){
-  return FURNITURE_GROUPS.find(group => group.items.some(([type]) => type === f.type)) ??
-    (architectureObjects.has(f.type) ? {zh:'建筑构件',en:'Building elements',items:[...architectureObjects.values()]} : null);
+  const item = f.assetRef && assetRecords.get(f.assetRef)?.item;
+  const group = item ? desktopCategories.find(category => category.id === item.group)
+    : desktopCategories.find(category => category.items.some(([type]) => type === f.type));
+  if (group) return group;
+  const arch = [...architectureObjects.values()];
+  return arch.some(([type]) => type === f.type) || item
+    ? {zh:'建筑构件',en:'Building elements',items:arch} : null;
 }
 
 function furnPanel(f){
@@ -730,7 +744,7 @@ function furnPanel(f){
   const category = ctx && itemCategory(f);
   const categoryRow = category ? `<label class="full">${tr('对象','Object')}
     <select id="fCategory"><option value="">${tr(category.zh,category.en)}</option>
-      ${category.items.map(([,name],index) => `<option value="${index}">${esc(nm(name))}</option>`).join('')}
+      ${category.items.map((item,index) => `<option value="${index}">${esc(cardName(item))}</option>`).join('')}
     </select></label>` : '';
   const attached = ctx && ['wall','surface','recess'].includes(f.placement?.kind);
   const fixedAngle = ctx && (['wall','recess'].includes(f.placement?.kind) || f.placement?.kind === 'surface' && ['tv','dryer'].includes(f.type));
@@ -745,7 +759,7 @@ function furnPanel(f){
   return `<section><h3>${tr('家具属性','Furniture')}</h3>
     <div class="form">${categoryRow ? `
       ${categoryRow}` : ''}
-      <label class="full">${tr('名称','Name')}<input id="fName" value="${esc(nm(f.name))}"></label>
+      <label class="full">${tr('名称','Name')}<input id="fName" value="${esc(activeObjectName(f))}"></label>
       <label>${tr('宽','Width')} (mm)<input type="number" id="fW" value="${f.w}" min="50" step="10"></label>
       <label>${tr('深','Depth')} (mm)<input type="number" id="fD" value="${f.d}" min="50" step="10"></label>${height === undefined ? '' : `
       <label>${worktop ? tr('台面高度','Tabletop height') : tr('高度','Height')} (mm)<input type="number" id="fHeight" value="${Math.round(height)}" min="${heightMin}" step="1"></label>`}
@@ -936,7 +950,8 @@ function bindFurnPanel(f){
     const [type,name] = preset;
     upd(g => {
       const ctx = currentPlacements();
-      const next = {...g,type,name};
+      const record = catalogCards.get(preset);
+      const next = {...g,type,name,assetRef:record && templateRef(record)};
       const height = furnitureHeight(g,ctx.ceiling);
       if (furnitureHeight(next,ctx.ceiling) !== height){
         next.height = Math.max(usesWorktopHeight(type) ? 50 : 1,height);
@@ -1125,7 +1140,16 @@ function duplicateSel(){
 }
 function libraryFurniture(it,x,y){
   const [type,name,w,d,color] = it;
-  return F(type,name,Math.round(x/10)*10,Math.round(y/10)*10,w,d,0,color);
+  const f = F(type,name,Math.round(x/10)*10,Math.round(y/10)*10,w,d,0,color);
+  const record = catalogCards.get(it);
+  if (record && templateRef(record)){
+    f.assetRef = record.ref;
+    const item = record.item;
+    if (item.kind === 'object' && (item.model || item.dimensions[2] !== Math.round(defaultFurnitureHeight(f)))) {
+      f.height = item.dimensions[2];
+    }
+  }
+  return f;
 }
 function addItem(it, x, y, candidate = null){
   if (window.desktop && ui.tool !== 'select') setTool('select');
@@ -1274,6 +1298,8 @@ const wallOpts = { thickness: 120, height: DEFAULT_STOREY_HEIGHT, kind: 'n', ort
 const openingOpts = { kind: 'door', entry: false, leaf: true, sill: undefined, head: undefined, fullHeight:false };
 let openingDraft = null;
 let activeOpeningPreset: string | undefined;
+let activeWallPreset: string | undefined;
+let activeSpacePreset: string | undefined;
 let wallDraft = null;        // { start, end }
 let holeDraft = null;        // { start, end }
 let roomDraft = null;        // { start, end }
@@ -1327,7 +1353,9 @@ function renderDrawPreview(){
   const g = ensureDrawLayer();
   if (openingDraft){
     const { shell, wall, start, end } = openingDraft;
-    const span = openingFromDrag(shell,wall,start,end);
+    const { presetWidth, dragged } = openingDraft;
+    const half = presetWidth / 2 / wallLength(wall);
+    const span = presetWidth && !dragged ? openingFromDrag(shell,wall,start-half,start+half) : openingFromDrag(shell,wall,start,end);
     if (!span.width){ g.innerHTML = ''; return; }
     const [x,y] = pointAt(wall,span.t), k = 1 / view.s;
     const color = span.error ? '#a84437' : '#39758a';
@@ -1631,7 +1659,7 @@ function syncDrawOpts(){
           .map(([k,n]) => `<option value="${k}" ${wallOpts.kind===k?'selected':''}>${n}</option>`).join('')}
       </select>
       <label><input type="checkbox" id="dwOrtho" ${wallOpts.ortho?'checked':''}> ${tr('正交','Ortho')}</label>${done}`;
-    $('#dwKind').onchange = e => { wallOpts.kind = e.target.value; wallOpts.thickness = (e.target.value === 'b' || e.target.value === 'e') ? 240 : 120; wallOpts.height = e.target.value === 'low' ? 1000 : getLevel().storeyHeight; syncArchActive(); };
+    $('#dwKind').onchange = e => { activeWallPreset = undefined; wallOpts.kind = e.target.value; wallOpts.thickness = (e.target.value === 'b' || e.target.value === 'e') ? 240 : 120; wallOpts.height = e.target.value === 'low' ? 1000 : getLevel().storeyHeight; syncArchActive(); };
     $('#dwOrtho').onchange = e => { wallOpts.ortho = e.target.checked; };
     bindDone();
     syncArchActive();
@@ -1639,7 +1667,7 @@ function syncDrawOpts(){
     const openSel = openingPresetKey();
     bar.innerHTML = `<b>${tr('门窗','Opening')}</b>
       <select id="doKind">${ARCH_LIB.filter(it => it.opening).map(it =>
-        `<option value="${it.key}" ${openSel === it.key ? 'selected' : ''}>${tr(it.zh,it.en)}</option>`
+        `<option value="${it.key}" ${openSel === it.key ? 'selected' : ''}>${esc(tr(it.zh,it.en))}</option>`
       ).join('')}</select>
       <span>${tr('沿墙拖出位置和宽度','Drag along a wall to set position and width')}</span>
       ${openSel === 'door' ? `<label><input type="checkbox" id="doEntry" ${openingOpts.entry?'checked':''}> ${tr('入户','Entry')}</label>` : ''}${done}`;
@@ -1732,7 +1760,7 @@ function renderFloorBar(){
           if (wall.kind !== 'low' && wall.height === level.storeyHeight) setWallHeight(level.shell,wall.id,height);
         }
         level.storeyHeight = height;
-        if (wallOpts.kind !== 'low') wallOpts.height = height;
+        if (wallOpts.kind !== 'low' && (!activeWallPreset || !architectureCards.has(activeWallPreset) || templateRef(architectureCards.get(activeWallPreset)) === undefined)) wallOpts.height = height;
         recomputeElevations(project); recomputeWorldOrigin(project); setProjectDoc(project); commit(before); renderFloorBar(); renderAll(); toast(tr('层高已更新','Storey height updated'));
       });
     } else if (act === 'del'){
@@ -1869,8 +1897,11 @@ svg.addEventListener('pointerdown', e => {
     const shell = isLegacyShell() ? convertLegacyShell(getLevel().storeyHeight) : shellNow();
     const hit = wallAtPoint(shell,[p.x,p.y],14/view.s);
     if (!hit){ toast(tr('请从墙体上开始拖动','Start the drag on a wall'),'error'); return; }
-    openingDraft = { shell, wall:hit.wall, start:hit.t, end:hit.t, pointer:e.pointerId,
+    const preset = architectureCards.get(openingPresetKey());
+    const presetWidth = preset && templateRef(preset) ? openingOpts.width : undefined;
+    openingDraft = { shell, wall:hit.wall, start:hit.t, end:hit.t, pointer:e.pointerId, presetWidth,
       sx:e.clientX, sy:e.clientY, options:{...openingOpts} };
+    if (presetWidth) renderDrawPreview();
     svg.setPointerCapture(e.pointerId);
     return;
   }
@@ -1975,6 +2006,7 @@ svg.addEventListener('pointermove', e => {
   if (openingDraft){
     if (e.pointerId !== openingDraft.pointer) return;
     openingDraft.end = projectToWall(openingDraft.wall,[p.x,p.y]).t;
+    openingDraft.dragged = Math.hypot(e.clientX-openingDraft.sx,e.clientY-openingDraft.sy) >= TAP;
     renderDrawPreview();
     return;
   }
@@ -2089,8 +2121,11 @@ function onPointerEnd(e){
     clearDrawPreview();
     if (e.type === 'pointercancel') return;
     const p = toMM(e);
-    const span = openingFromDrag(draft.shell,draft.wall,draft.start,projectToWall(draft.wall,[p.x,p.y]).t);
-    if (span.error || Math.hypot(e.clientX-draft.sx,e.clientY-draft.sy) < TAP){
+    const dragged = Math.hypot(e.clientX-draft.sx,e.clientY-draft.sy) >= TAP;
+    const usePresetWidth = draft.presetWidth && !dragged;
+    const span = usePresetWidth ? { t:draft.start, width:draft.presetWidth }
+      : openingFromDrag(draft.shell,draft.wall,draft.start,projectToWall(draft.wall,[p.x,p.y]).t);
+    if (span.error || (!dragged && !usePresetWidth)){
       toast(span.error === 'overlap' ? tr('与已有洞口重叠','Overlaps an existing opening')
         : span.error === 'wall-too-short' ? tr('墙体太短','Wall is too short')
           : tr('沿墙拖出至少 300 mm','Drag at least 300 mm along the wall'),'error');
@@ -2101,6 +2136,8 @@ function onPointerEnd(e){
       openingOpts.entry = false;
       finishTool(true);
       select({kind:'opening',id:res.opening.id});
+    } else if (res?.error) {
+      toast(res.error === 'overlap' ? tr('与已有洞口重叠','Overlaps an existing opening') : tr('墙体无法容纳此洞口','This wall cannot fit the opening'),'error');
     }
     return;
   }
@@ -2260,18 +2297,27 @@ function libraryQuery(){
   return libQueries[libTab].trim().normalize('NFKC').toLowerCase();
 }
 
+function assetCardSvg(item: LibItem) {
+  const [type,,w,d,color] = item;
+  const record = catalogCards.get(item);
+  return furnSVG(iconFor(type,record?.ref),w,d,color);
+}
+
 function renderFurnLib(){
   const query = libraryQuery();
   return CATALOG.map((group, ci) => {
     if (window.desktop && !query && furnitureGroup && group.id !== furnitureGroup) return '';
     const label = window.desktop ? tr(group.zh, group.en) : nm(group.cat);
     const cards = group.items.map((it, ii) => {
-      const [t,n,w,d,col] = it;
-      const aliases = FURNITURE_SEARCH_ALIASES[t] ?? '';
-      if (query && !matchLibrary(query, t, n, nameInEnglish(n), toTraditional(n), aliases, toTraditional(aliases))) return '';
+      const [t,n,w,d] = it;
+      const record = catalogCards.get(it);
+      const entry = record?.item;
+      const aliases = entry?.keywords ?? '';
+      if (query && !matchLibrary(query, t, entry?.id ?? '', n, entry?.en ?? nameInEnglish(n), toTraditional(n),
+        aliases, toTraditional(aliases), entry?.source?.brand ?? '', entry?.source?.sku ?? '')) return '';
       const pad = Math.max(w,d)*.08;
-      return `<div class="item" data-key="${ci}:${ii}"${window.desktop ? ` data-type="${t}"` : ''} title="${tr('点击添加，或拖到平面图中的指定位置', 'Click to add, or drag onto the plan')}">
-        <svg viewBox="${-w/2-pad} ${-d/2-pad} ${w+2*pad} ${d+2*pad}">${furnSVG(t,w,d,col)}</svg><b>${esc(nm(n))}</b><small>${w}×${d}</small></div>`;
+      return `<div class="item" data-key="${ci}:${ii}"${record ? ` data-type="${t}" data-asset-pack="${esc(record.packId)}" tabindex="0" role="button"` : ''} title="${tr('点击添加，或拖到平面图中的指定位置', 'Click to add, or drag onto the plan')}">
+        <svg viewBox="${-w/2-pad} ${-d/2-pad} ${w+2*pad} ${d+2*pad}">${assetCardSvg(it)}</svg><b>${esc(cardName(it))}</b><small>${w}×${d}</small></div>`;
     }).join('');
     return cards ? `<h4>${label}</h4><div class="lib-grid">${cards}</div>` : '';
   }).join('') + (window.desktop ? '' : `<div class="hint">${tr(
@@ -2285,13 +2331,16 @@ function renderArchLib(){
   const starter = empty && !query
     ? `<button class="btn primary arch-starter" id="archGuideRect">${tr('一键生成 8m × 6m 外墙', 'Create an 8m × 6m shell')}</button>`
     : '';
-  return starter + ARCH_GROUPS.map(g => {
-    const cards = ARCH_LIB.filter(it => g.keys.includes(it.key) && matchLibrary(query,it.key,it.zh,it.en,toTraditional(it.zh),g.zh,g.en,toTraditional(g.zh)));
+  return starter + ARCHITECTURE_CATEGORIES.map(([id,zh,en]) => {
+    const cards = ARCH_LIB.filter(it => {
+      const entry = architectureCards.get(it.key)?.item;
+      return entry?.group === id && matchLibrary(query,entry.id,it.zh,it.en,toTraditional(it.zh),zh,en,toTraditional(zh),entry.keywords ?? '');
+    });
     if (!cards.length) return '';
-    return `<h4>${tr(g.zh,g.en)}</h4><div class="lib-grid arch-grid">${cards.map(it =>
-      `<div class="arch-item" id="arch-${it.key}" data-arch="${it.key}">
+    return `<h4>${tr(zh,en)}</h4><div class="lib-grid arch-grid">${cards.map(it =>
+      `<div class="arch-item" id="arch-${it.key}" data-arch="${it.key}" tabindex="0" role="button">
         <svg viewBox="0 0 100 80">${archSVG(it.key)}</svg>
-        <b>${tr(it.zh,it.en)}</b>${it.hintZh ? `<small>${tr(it.hintZh,it.hintEn ?? it.hintZh)}</small>` : ''}</div>`
+        <b>${esc(tr(it.zh,it.en))}</b>${it.hintZh ? `<small>${esc(tr(it.hintZh,it.hintEn ?? it.hintZh))}</small>` : ''}</div>`
     ).join('')}</div>`;
   }).join('');
 }
@@ -2303,14 +2352,23 @@ function buildLib(){
     const searchLabel = libTab === 'arch' ? tr('搜索建筑素材','Search architecture') : tr('搜索家具素材','Search furniture');
     const categoryPicker = libTab === 'furn' ? `<select id="libCategory" aria-label="${tr('家具分类','Furniture category')}">
       <option value="">${tr('全部分类','All categories')}</option>
-      ${FURNITURE_GROUPS.map(group => `<option value="${group.id}">${tr(group.zh, group.en)}</option>`).join('')}
+      ${desktopCategories.map(group => `<option value="${group.id}">${tr(group.zh, group.en)}</option>`).join('')}
       </select>` : '';
     lib.innerHTML = `<div class="lib-toolbar">
       <div class="lib-tabs">${tabs.map(([key,zh,en]) =>
         `<button class="btn lib-tab ${libTab === key ? 'on' : ''}" data-libtab="${key}" aria-pressed="${libTab === key}">${tr(zh,en)}</button>`
       ).join('')}</div>
       <input id="libSearch" type="search" placeholder="${searchLabel}" aria-label="${searchLabel}">
-      ${categoryPicker}</div><div id="libItems"></div>`;
+      ${categoryPicker}${assetToolbar()}</div><div id="libItems"></div>`;
+    bindAssetToolbar(lib, group => {
+      libraryAsset = null; libDrag = null;
+      if (group) {
+        libTab = ARCHITECTURE_CATEGORIES.some(([id]) => id === group) ? 'arch' : 'furn';
+        libQueries[libTab] = '';
+        if (libTab === 'furn') furnitureGroup = group;
+      }
+      buildLib(); renderPanel();
+    }, (message,kind) => toast(message,kind ?? 'asset'));
     const search = $('#libSearch');
     const category = $('#libCategory');
     const refresh = () => {
@@ -2351,6 +2409,25 @@ function renderLibItems(){
     libDrag = {el, id:e.pointerId, sx:e.clientX, sy:e.clientY, it:itemOf(el), ghost:null};
   }));
   if (window.desktop){
+    body.querySelectorAll<HTMLElement>('[data-arch], .item').forEach(card => {
+      const record = card.dataset.arch ? architectureCards.get(card.dataset.arch) : catalogCards.get(itemOf(card));
+      if (!record) return;
+      card.oncontextmenu = event => assetContextMenu(event,record,card,toast);
+      card.onkeydown = event => {
+        if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10'){
+          assetContextMenu(event,record,card,toast);
+          return;
+        }
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (card.dataset.arch) handleArch(card.dataset.arch);
+        else if (toolUse === 'repeat' || is3D()) armLibraryAsset(itemOf(card));
+        else {
+          const p = placementCenter();
+          addItem(itemOf(card),p.x,p.y);
+        }
+      };
+    });
     showLibraryPreviews(body, card => card.dataset.arch
       ? ARCH_LIB.find(it => it.key === card.dataset.arch)
       : itemOf(card));
@@ -2361,6 +2438,7 @@ function renderLibItems(){
 function prepareLibForLevel(){
   if (!window.desktop) return;
   const empty = !isLegacyShell() && shellNow().walls.length === 0;
+  activeWallPreset = activeSpacePreset = activeOpeningPreset = undefined;
   libTab = empty ? 'arch' : 'furn';
   if (empty){
     wallOpts.kind = 'e'; wallOpts.thickness = 240; wallOpts.height = getLevel().storeyHeight;
@@ -2385,7 +2463,7 @@ function placementCenter(){
 function addArchObject(it){
   setTool('select');
   const p = placementCenter();
-  const f = F(it[0], it[1], Math.round(p.x / 10) * 10, Math.round(p.y / 10) * 10, it[2], it[3], 0, it[4]);
+  const f = libraryFurniture(it,p.x,p.y);
   ui.sel = { kind: 'furn', id: f.id };
   mutate(() => state.furniture.push(f));
   if (stairTypes.has(it[0])){
@@ -2403,21 +2481,29 @@ function handleArch(key: string){
   const asset = ARCH_LIB.find(it => it.key === key);
   if (!asset) return;
   const { wall, opening } = asset;
-  const active = (wall && ui.tool === 'wall' && wallOpts.kind === wall.kind)
+  const record = architectureCards.get(key);
+  const kind = record?.item.kind ?? key;
+  const active = (wall && ui.tool === 'wall' && activeWallPreset === key)
     || (opening && ui.tool === 'opening' && openingPresetKey() === key)
-    || ((key === 'room' || key === 'hole') && ui.tool === key);
+    || ((kind === 'room' || kind === 'hole') && ui.tool === kind && activeSpacePreset === key);
   if (active){ setTool('select'); return; }
   if (wall){
-    Object.assign(wallOpts,wall,{ height: wall.kind === 'low' ? wall.height : getLevel().storeyHeight });
+    activeWallPreset = key;
+    Object.assign(wallOpts,wall,{ height: wall.kind === 'low' || (record && templateRef(record)) ? wall.height : getLevel().storeyHeight });
     setTool('wall');
     toast(tr('在画布上按住拖动画墙', 'Press and drag on the canvas to draw'));
   } else if (opening){
     setOpeningPreset(opening,key);
     setTool('opening');
-    toast(tr('按住墙体并沿墙拖动，松开放置','Press and drag along the wall, then release'));
-  } else if (key === 'room'){
+    toast(record && templateRef(record)
+      ? tr(`点击墙体放置 ${opening.width} mm 洞口，也可沿墙拖出自定宽度`,
+        `Click a wall for a ${opening.width} mm opening, or drag for a custom width`)
+      : tr('按住墙体并沿墙拖动，松开放置','Press and drag along the wall, then release'));
+  } else if (kind === 'room'){
+    activeSpacePreset = key;
     setTool('room'); toast(tr('拖拽一个矩形生成四面墙', 'Drag a rectangle to create four walls'));
-  } else if (key === 'hole'){
+  } else if (kind === 'hole'){
+    activeSpacePreset = key;
     setTool('hole'); toast(tr('拖拽一个矩形开楼板洞', 'Drag a rectangle to cut a floor opening'));
   } else {
     const it = architectureObjects.get(key);
@@ -2493,11 +2579,11 @@ function openingPresetKey(){
 function syncArchActive(){
   let key: string | null = null;
   if (ui.tool === 'wall'){
-    key = wallOpts.kind === 'e' ? 'wall-ext' : wallOpts.kind === 'b' ? 'wall-bearing' : wallOpts.kind === 'low' ? 'wall-low' : 'wall-partition';
+    key = activeWallPreset ?? (wallOpts.kind === 'e' ? 'wall-ext' : wallOpts.kind === 'b' ? 'wall-bearing' : wallOpts.kind === 'low' ? 'wall-low' : 'wall-partition');
   } else if (ui.tool === 'opening'){
     key = openingPresetKey();
-  } else if (ui.tool === 'room') key = 'room';
-  else if (ui.tool === 'hole') key = 'hole';
+  } else if (ui.tool === 'room') key = activeSpacePreset ?? 'room';
+  else if (ui.tool === 'hole') key = activeSpacePreset ?? 'hole';
   document.querySelectorAll('.arch-item').forEach(el => el.classList.toggle('on',
     el.dataset.arch === key || (libraryAsset !== null && architectureObjects.get(el.dataset.arch) === libraryAsset)));
   if (window.desktop){
@@ -2568,7 +2654,7 @@ addEventListener('pointermove', e => {
     if (libraryAsset && libraryAsset !== it) setTool('select');
     if (window.desktop) libDrag.furniture = libraryFurniture(it,0,0);
     const g = libDrag.ghost = document.createElement('div'); g.id = 'ghost';
-    g.innerHTML = `<svg viewBox="${-it[2]/2} ${-it[3]/2} ${it[2]} ${it[3]}">${furnSVG(it[0],it[2],it[3],it[4])}</svg>`;
+    g.innerHTML = `<svg viewBox="${-it[2]/2} ${-it[3]/2} ${it[2]} ${it[3]}">${assetCardSvg(it)}</svg>`;
     document.body.appendChild(g); libDrag.el.classList.add('dragging');
   }
   // 幽灵图按落点处的比例显示真实大小（3D 中近大远小）
@@ -2642,9 +2728,8 @@ function exportPNG(){
 /* ======================= 杂项 ======================= */
 let toastT;
 function toast(msg, kind = 'info'){
-  // Desktop keeps the interface quiet: only failures are surfaced; success/info
-  // feedback is conveyed by the UI state itself. Web/parity keeps every message.
-  if (window.desktop && kind !== 'error') return;
+  // Ordinary editing feedback appears in the canvas. Asset operations report their result here.
+  if (window.desktop && kind === 'info') return;
   const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1800);
 }
 

@@ -1,4 +1,7 @@
 // @ts-nocheck -- mechanically ported from reference/index.html (parity is enforced by tests)
+import { onExternalModelLoad, renderExternalModel } from './external-models'
+import { catalogCards, templateRef } from '../core/asset-library'
+import type { Furniture, LibItem } from '../core/types'
 import { DEFAULT_STOREY_HEIGHT } from '../../shared/project'
 import { buildCatalogModel } from './catalog-models'
 import { occlusionSamples, WallOcclusion } from './wall-occlusion'
@@ -444,7 +447,9 @@ const singleSinkBowl = (w,d) => [w*.86,d*.70];
 function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   const desktop = !!window.desktop;
   const g = new THREE.Group(), w = M(f.w), d = M(f.d), c = f.color || '#ddd', bz = -d/2, R = rng(Math.round(f.w*7 + f.d*13 + f.cx + f.cy));
-  switch (f.type){
+  const external = desktop && f.type.startsWith('asset-');
+  if (external) g.add(renderExternalModel(f.assetRef,[f.w,f.d,f.height ?? 800],c) ?? box(w,M(f.height ?? 800),d,c));
+  else switch (f.type){
     case 'bed': case 'headlessbed': {
       const fr = woodM('#8d7258'), fab = fabric(c), fh = .3, mt = .22, top = fh + mt;
       g.add(box(w - .12, .06, d - .14, '#4a3e33', 0, 0, .03), rbox(w, fh - .06, d - .08, fr, 0, .06, .04, .015));        // 内缩踢脚 + 床箱
@@ -1323,7 +1328,7 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
   // model's floor plane to the working surface; other items use their mesh span.
   const mounted = ['surface','wall','ceiling','recess'].includes(pose?.kind);
   const pending = pose?.kind === 'pending';
-  if (desktop && (mounted || pending || f.height !== undefined || f.type === 'ksinksingle')){
+  if (desktop && !external && (mounted || pending || f.height !== undefined || f.type === 'ksinksingle')){
     const bounds = new THREE.Box3().setFromObject(g,true);
     if (!bounds.isEmpty()){
       const ceilingMount = pose?.kind === 'ceiling';
@@ -1350,17 +1355,23 @@ function buildFurniture(f, ceiling = storeyMetres(), pose = null){
 }
 
 /* ======================= 建筑 ======================= */
-export function furniturePreviewModel([type, name, w, d, color]){
+export function furniturePreviewModel(tuple: LibItem){
+  const [type, name, w, d, color] = tuple;
+  const record = catalogCards.get(tuple);
+  const item = record?.item;
+  const assetRef = record && templateRef(record);
+  const height = item?.kind === 'object' && assetRef && (item.model ||
+    item.dimensions[2] !== Math.round(defaultFurnitureHeight({type,w,d} as Furniture))) ? item.dimensions[2] : undefined;
   previewing = true;
   try {
-    const model = buildFurniture({type, name, w, d, color, cx:OX, cy:OY, rot:0}, DEFAULT_STOREY_HEIGHT / 1000);
+    const model = buildFurniture({type, name, w, d, color, height, assetRef, cx:OX, cy:OY, rot:0}, DEFAULT_STOREY_HEIGHT / 1000);
     return model;
   } finally {
     previewing = false;
   }
 }
 
-function clearGroup(g){ g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); g.clear(); }
+function clearGroup(g){ g.traverse(o => { if (o.geometry && !o.userData.sharedAssetGeometry) o.geometry.dispose(); }); g.clear(); }
 function wallBox([x0, y0, x1, y1], yb, yt, m, wallId, cuts = []){
   if (yt - yb <= .001) return;
   const outline = [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
@@ -2440,6 +2451,16 @@ function shot(){
 
 function relang(){ syncWalkTexts(); syncWallOcclusionButton(); if (inited) buildLabels(); }
 
+let assetRefresh = 0;
+onExternalModelLoad(ref => {
+  if (!active || assetRefresh || !(state.furniture.some(item => item.assetRef === ref) ||
+      allFloorsOn && getLevels().some(level => level.plan.furniture.some(item => item.assetRef === ref)))) return;
+  assetRefresh = requestAnimationFrame(() => {
+    assetRefresh = 0;
+    if (active) sync(true);
+  });
+});
+
 window.View3D = {enter, exit, relang, sync:() => sync(), shot, groundAt, placementAt, showPlacementPreview, flyToRoom:id => active && !anim && flyToRoom(id), walking:() => active && opt.mode === 'walk', setAllFloors, allFloors:() => allFloorsOn};
 
 
@@ -2520,12 +2541,15 @@ if (window.desktop && new URLSearchParams(location.search).get('e2e')){
         target.dispose();
       }
     },
-    testFurnitureBounds(id){
+    testFurnitureBounds(id, measureFootprint = false){
       let node;
       for (const root of [furnG,auxG]) root.traverse(o => { if (o.userData.fid === id) node = o; });
       if (!node) return null;
-      const bounds = new THREE.Box3().setFromObject(node);
-      return {bottom:Math.round(bounds.min.y*1000) || 0, top:Math.round(bounds.max.y*1000)};
+      const bounds = new THREE.Box3().setFromObject(node,measureFootprint);
+      const range = {bottom:Math.round(bounds.min.y*1000) || 0, top:Math.round(bounds.max.y*1000)};
+      if (!measureFootprint) return range;
+      const {x,z} = bounds.getSize(new THREE.Vector3());
+      return {...range,width:Math.round(x*1000),depth:Math.round(z*1000)};
     }
   });
 }

@@ -1,4 +1,5 @@
 export const IPC = {
+  assets: 'assets:request',
   openPlan: 'dialog:open-plan',
   saveFile: 'dialog:save-file',
   menuAction: 'menu:action',

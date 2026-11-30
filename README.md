@@ -13,6 +13,8 @@ top and are gated so the untouched Web/parity build stays identical.
 The untouched upstream file lives at [`reference/index.html`](reference/index.html) and is
 used as the automated regression baseline.
 
+桌面素材库支持导入 GLB、分享素材包和独立安装宜家家具。参见[素材包与 GLB](docs/ASSETS.md)。
+
 ## Features
 
 Everything in the original is preserved in the Web/parity build:

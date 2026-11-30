@@ -31,7 +31,7 @@ test('every furniture card and architectural object renders a model in the 3D ed
   try {
     const { page } = ctx
     const cards = FURNITURE_GROUPS.flatMap(group => group.items)
-    await expect(page.locator('.item')).toHaveCount(cards.length)
+    await expect(page.locator('.item[data-asset-pack="lihome.default"]')).toHaveCount(cards.length)
     const assets: Furniture[] = [...cards, ...ARCH_OBJECTS.map(asLibItem)].map(([type,name,w,d,color],i) => ({
       id:`catalog-${i}`,type,name,w,d,color,cx:-4000+2500*(i%16),cy:-4000+3000*Math.floor(i/16),rot:0
     }))
@@ -203,12 +203,12 @@ test('furniture categories give wardrobes one location and search across categor
   const ctx = await launch()
   try {
     await expect(ctx.page.locator('[data-libtab]')).toHaveText(['建筑', '家具'])
-    await expect(ctx.page.locator('.item')).toHaveCount(244)
+    await expect(ctx.page.locator('.item[data-asset-pack="lihome.default"]')).toHaveCount(244)
     await preview(ctx.page,'.item[data-key="0:0"]')
     const category = ctx.page.locator('#libCategory')
     await category.selectOption('wardrobes')
     await expect(ctx.page.locator('#libItems h4')).toHaveText('衣柜与衣架')
-    await expect(ctx.page.locator('.item b')).toHaveText([
+    await expect(ctx.page.locator('.item[data-asset-pack="lihome.default"] b')).toHaveText([
       '衣柜', '小衣柜', '嵌入式衣柜', '移门衣柜', '转角衣柜', '开放式衣帽柜',
       '衣柜挂衣模块', '衣柜叠衣模块', '衣柜抽屉模块', '落地衣架'
     ])
@@ -358,5 +358,44 @@ test('appliances start on the floor and only gain clearance from the inspector',
   } finally {
     await ctx.app.close()
     rmSync(ctx.dir,{recursive:true,force:true})
+  }
+})
+
+test('all 30 IKEA entries have distinct renderable GLBs and exact placed dimensions', async () => {
+  const ctx = await launch()
+  const { page } = ctx
+  try {
+    await page.locator('#libSearch').fill('宜家')
+    const selector = '.item[data-asset-pack="lihome.ikea"]'
+    const cards = page.locator(selector)
+    await expect(cards).toHaveCount(30)
+    const thumbs = new Set<string>()
+    for (const key of await cards.evaluateAll(list => list.map(card => (card as HTMLElement).dataset.key))){
+      thumbs.add(await preview(page,`${selector}[data-key="${key}"]`))
+    }
+    expect(thumbs.size).toBe(30)
+
+    const items = await page.evaluate(async () => {
+      const { active } = await window.desktop!.assets.list()
+      const records = active.filter(record => record.packId === 'lihome.ikea')
+      return records.flatMap(({ref,item},i) => item.kind === 'object' ? [{
+        id:'ikea-'+i, type:'asset-'+ref, assetRef:ref, name:item.zh, w:item.dimensions[0], d:item.dimensions[1],
+        height:item.dimensions[2], color:item.color, cx:-4000+2500*(i%8), cy:-4000+3000*Math.floor(i/8), rot:0
+      }] : [])
+    })
+    await page.evaluate(furniture => {
+      const editor = window.__floorcraft as {state: {furniture: Furniture[]}; renderAll(): void}
+      editor.state.furniture = furniture
+      editor.renderAll()
+    },items)
+    await expect(page.locator('#gFurn .furn')).toHaveCount(30)
+    await page.locator('[data-view="3d"]').click()
+    await page.waitForFunction(() => !document.body.classList.contains('busy') && (window.View3D as any).testAnimationDone())
+    const bounds = await page.evaluate(ids => ids.map(id => (window.View3D as any).testFurnitureBounds(id,true)),items.map(i=>i.id))
+    expect(bounds).toEqual(items.map(item => ({bottom:0,top:item.height,width:item.w,depth:item.d})))
+    expect(ctx.errors).toEqual([])
+  } finally {
+    await ctx.app.close()
+    rmSync(ctx.dir, { recursive: true, force: true })
   }
 })

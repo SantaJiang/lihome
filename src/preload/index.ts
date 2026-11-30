@@ -8,6 +8,7 @@ import type {
   SaveKind,
   WalkGamepadState
 } from '../shared/types'
+import type { AssetsAPI } from '../shared/assets'
 import type { ProjectPayload } from '../shared/project'
 
 const projects: DesktopAPI['projects'] = {
@@ -35,7 +36,21 @@ ipcRenderer.on(IPC.nativeGamepads, (_event, gamepads: WalkGamepadState[]) => {
   for (const listener of gamepadListeners) listener(gamepads)
 })
 
+const assets: AssetsAPI = {
+  list: () => ipcRenderer.invoke(IPC.assets, 'list'),
+  choose: title => ipcRenderer.invoke(IPC.assets, 'choose', title),
+  inspect: input => ipcRenderer.invoke(IPC.assets, 'inspect', input),
+  install: (input, draft) => ipcRenderer.invoke(IPC.assets, 'install', input, draft),
+  remove: id => ipcRenderer.invoke(IPC.assets, 'remove', id),
+  get: ref => ipcRenderer.invoke(IPC.assets, 'get', ref),
+  model: ref => ipcRenderer.invoke(IPC.assets, 'model', ref),
+  export: (ref, title) => ipcRenderer.invoke(IPC.assets, 'export', ref, title),
+  exportPack: (id, title) => ipcRenderer.invoke(IPC.assets, 'exportPack', id, title),
+  exportProject: (file, title) => ipcRenderer.invoke(IPC.assets, 'exportProject', file, title)
+}
+
 const api: DesktopAPI = {
+  assets,
   isDesktop: true,
   saveFile(name: string, bytes: Uint8Array, kind: SaveKind, title?: string) {
     return ipcRenderer.invoke(IPC.saveFile, { name, bytes, kind, title })

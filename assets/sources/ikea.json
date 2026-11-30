@@ -1,0 +1,672 @@
+[
+  {
+    "id": "kallax-2x2",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "KALLAX 卡莱克 2×2 搁架",
+    "en": "KALLAX 2×2 shelving unit",
+    "dimensions": [
+      765,
+      390,
+      765
+    ],
+    "color": "#423c37",
+    "icon": "cubeorganizer",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "503.518.92",
+      "url": "https://www.ikea.cn/cn/zh/p/kallax-qia-lai-ke-ge-jia-dan-yuan-hei-he-se-50351892/"
+    },
+    "shape": "grid",
+    "args": [
+      2,
+      2
+    ]
+  },
+  {
+    "id": "kallax-2x4",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "KALLAX 卡莱克 2×4 搁架",
+    "en": "KALLAX 2×4 shelving unit",
+    "dimensions": [
+      765,
+      390,
+      1465
+    ],
+    "color": "#e8e6de",
+    "icon": "cubeorganizer",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "203.518.84",
+      "url": "https://www.ikea.cn/cn/zh/p/kallax-qia-lai-ke-ge-jia-dan-yuan-bai-se-20351884/"
+    },
+    "shape": "grid",
+    "args": [
+      2,
+      4
+    ]
+  },
+  {
+    "id": "kallax-3x3",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "KALLAX 卡莱克 3×3 搁架",
+    "en": "KALLAX 3×3 shelving unit",
+    "dimensions": [
+      1115,
+      390,
+      1115
+    ],
+    "color": "#c5ae8b",
+    "icon": "cubeorganizer",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "705.225.34",
+      "url": "https://www.ikea.cn/cn/zh/p/kallax-qia-lai-ke-ge-jia-dan-yuan-fang-bai-se-xiang-mu-wen-70522534/"
+    },
+    "shape": "grid",
+    "args": [
+      3,
+      3
+    ]
+  },
+  {
+    "id": "billy-40",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "BILLY 毕利 40 cm 书架",
+    "en": "BILLY 40 cm bookcase",
+    "dimensions": [
+      400,
+      280,
+      2020
+    ],
+    "color": "#edeae2",
+    "icon": "bookshelf",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "305.220.41",
+      "url": "https://www.ikea.cn/cn/zh/p/billy-bi-li-shu-jia-bai-se-30522041/"
+    },
+    "shape": "bookcase",
+    "args": [
+      4
+    ]
+  },
+  {
+    "id": "billy-80",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "BILLY 毕利 80 cm 书架",
+    "en": "BILLY 80 cm bookcase",
+    "dimensions": [
+      800,
+      280,
+      2020
+    ],
+    "color": "#edeae2",
+    "icon": "bookshelf",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "005.220.47",
+      "url": "https://www.ikea.cn/cn/zh/p/00522047/"
+    },
+    "shape": "bookcase",
+    "args": [
+      5
+    ]
+  },
+  {
+    "id": "besta-tv",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "BESTÅ 贝达 电视柜",
+    "en": "BESTÅ TV bench",
+    "dimensions": [
+      1800,
+      400,
+      380
+    ],
+    "color": "#3f3633",
+    "icon": "tvstand",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "202.945.20",
+      "url": "https://www.ikea.cn/cn/zh/p/besta-bei-da-dian-shi-gui-hei-he-se-20294520/"
+    },
+    "shape": "media",
+    "args": []
+  },
+  {
+    "id": "eket-cube",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "EKET 伊克特 单格柜",
+    "en": "EKET cabinet cube",
+    "dimensions": [
+      350,
+      350,
+      350
+    ],
+    "color": "#edeae2",
+    "icon": "cubeorganizer",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "603.346.04",
+      "url": "https://www.ikea.cn/cn/zh/p/eket-cabinet-white-60334604/"
+    },
+    "shape": "grid",
+    "args": [
+      1,
+      1
+    ]
+  },
+  {
+    "id": "trofast-bins",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "TROFAST 舒法特 储物组合",
+    "en": "TROFAST storage combination",
+    "dimensions": [
+      460,
+      300,
+      950
+    ],
+    "color": "#e8e6df",
+    "icon": "toybinrack",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "796.066.90",
+      "url": "https://www.ikea.cn/cn/zh/p/trofast-shu-fa-te-chu-wu-zu-he-dai-he-bai-se-bai-se-s79606690/"
+    },
+    "shape": "bins",
+    "args": []
+  },
+  {
+    "id": "malm-bed-120",
+    "group": "beds",
+    "kind": "object",
+    "zh": "MALM 马尔姆 高床架 120×200",
+    "en": "MALM high bed frame 120×200",
+    "dimensions": [
+      1350,
+      2090,
+      1000
+    ],
+    "color": "#efede4",
+    "icon": "bed",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "202.494.86",
+      "url": "https://www.ikea.cn/cn/zh/p/malm-ma-er-mu-gao-chuang-jia-bai-se-20249486/"
+    },
+    "shape": "bed",
+    "args": []
+  },
+  {
+    "id": "malm-bed-150",
+    "group": "beds",
+    "kind": "object",
+    "zh": "MALM 马尔姆 高床架 150×200",
+    "en": "MALM high bed frame 150×200",
+    "dimensions": [
+      1660,
+      2090,
+      1000
+    ],
+    "color": "#efede4",
+    "icon": "bed",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "990.094.50",
+      "url": "https://www.ikea.cn/cn/zh/p/malm-ma-er-mu-gao-chuang-jia-bai-se-lu-rui-s99009450/"
+    },
+    "shape": "bed",
+    "args": []
+  },
+  {
+    "id": "malm-drawers",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "MALM 马尔姆 三斗柜",
+    "en": "MALM 3-drawer chest",
+    "dimensions": [
+      800,
+      480,
+      780
+    ],
+    "color": "#edeae2",
+    "icon": "chest",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "903.546.43",
+      "url": "https://www.ikea.cn/cn/zh/p/malm-ma-er-mu-san-dou-chou-ti-gui-bai-se-90354643/"
+    },
+    "shape": "drawers",
+    "args": [
+      3,
+      false
+    ]
+  },
+  {
+    "id": "pax-50",
+    "group": "wardrobes",
+    "kind": "object",
+    "zh": "PAX 帕克思 50 cm 衣柜框架",
+    "en": "PAX 50 cm wardrobe frame",
+    "dimensions": [
+      498,
+      580,
+      2364
+    ],
+    "color": "#e9e7df",
+    "icon": "openwardrobe",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "603.551.30",
+      "url": "https://www.ikea.cn/cn/zh/p/pax-pa-ke-si-yi-gui-kuang-jia-bai-se-60355130/"
+    },
+    "shape": "wardrobe",
+    "args": []
+  },
+  {
+    "id": "pax-100",
+    "group": "wardrobes",
+    "kind": "object",
+    "zh": "PAX 帕克思 100 cm 衣柜框架",
+    "en": "PAX 100 cm wardrobe frame",
+    "dimensions": [
+      998,
+      580,
+      2364
+    ],
+    "color": "#e9e7df",
+    "icon": "openwardrobe",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "305.886.59",
+      "url": "https://www.ikea.cn/cn/zh/p/pax-pa-ke-si-yi-gui-kuang-jia-bai-se-30588659/"
+    },
+    "shape": "wardrobe",
+    "args": []
+  },
+  {
+    "id": "brimnes-nightstand",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "BRIMNES 百灵 床头柜",
+    "en": "BRIMNES nightstand",
+    "dimensions": [
+      390,
+      410,
+      530
+    ],
+    "color": "#eeece4",
+    "icon": "floornightstand",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "003.540.63",
+      "url": "https://www.ikea.cn/cn/zh/p/brimnes-bai-ling-chuang-tou-zhuo-bai-se-00354063/"
+    },
+    "shape": "nightstand",
+    "args": []
+  },
+  {
+    "id": "vimle-2",
+    "group": "seating",
+    "kind": "object",
+    "zh": "VIMLE 维姆勒 双人沙发",
+    "en": "VIMLE 2-seat sofa",
+    "dimensions": [
+      1710,
+      980,
+      830
+    ],
+    "color": "#646466",
+    "icon": "sofa",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "696.346.84",
+      "url": "https://www.ikea.cn/cn/zh/p/vimle-wei-mu-le-shuang-ren-sha-fa-you-han-she-fu-shen-hui-se-s69634684/"
+    },
+    "shape": "sofa",
+    "args": [
+      2
+    ]
+  },
+  {
+    "id": "vimle-3",
+    "group": "seating",
+    "kind": "object",
+    "zh": "VIMLE 维姆勒 三人沙发",
+    "en": "VIMLE 3-seat sofa",
+    "dimensions": [
+      2410,
+      980,
+      830
+    ],
+    "color": "#c9b6a3",
+    "icon": "sofa",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "393.990.32",
+      "url": "https://www.ikea.cn/cn/zh/p/vimle-wei-mu-le-san-ren-sha-fa-gang-na-rui-de-mi-huang-se-s39399032/"
+    },
+    "shape": "sofa",
+    "args": [
+      3
+    ]
+  },
+  {
+    "id": "poang-armchair",
+    "group": "seating",
+    "kind": "object",
+    "zh": "POÄNG 波昂 扶手椅",
+    "en": "POÄNG armchair",
+    "dimensions": [
+      680,
+      830,
+      1000
+    ],
+    "color": "#5a5655",
+    "icon": "armchair",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "695.020.56",
+      "url": "https://www.ikea.cn/cn/zh/p/poaeng-bo-ang-dan-ren-sha-fa-fu-shou-yi-hua-mu-tie-mian-gang-na-rui-de-shen-hui-se-s69502056/"
+    },
+    "shape": "poang",
+    "args": []
+  },
+  {
+    "id": "strandmon-wing",
+    "group": "seating",
+    "kind": "object",
+    "zh": "STRANDMON 斯佳蒙 靠背椅",
+    "en": "STRANDMON wing chair",
+    "dimensions": [
+      820,
+      960,
+      1010
+    ],
+    "color": "#ac823f",
+    "icon": "armchair",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "206.131.69",
+      "url": "https://www.ikea.cn/cn/zh/p/strandmon-si-jia-meng-kao-bei-yi-ti-bo-le-bi-huang-se-20613169/"
+    },
+    "shape": "wing",
+    "args": []
+  },
+  {
+    "id": "lack-coffee",
+    "group": "tables",
+    "kind": "object",
+    "zh": "LACK 拉克 茶几 90×55",
+    "en": "LACK coffee table 90×55",
+    "dimensions": [
+      900,
+      550,
+      450
+    ],
+    "color": "#eeeae1",
+    "icon": "coffeetable",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "704.499.06",
+      "url": "https://www.ikea.cn/cn/zh/p/lack-la-ke-cha-ji-bai-se-70449906/"
+    },
+    "shape": "lack",
+    "args": [
+      true
+    ]
+  },
+  {
+    "id": "lack-side",
+    "group": "tables",
+    "kind": "object",
+    "zh": "LACK 拉克 边桌 55×55",
+    "en": "LACK side table 55×55",
+    "dimensions": [
+      550,
+      550,
+      450
+    ],
+    "color": "#3e3733",
+    "icon": "sidetable",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "803.529.27",
+      "url": "https://www.ikea.cn/cn/zh/p/lack-la-ke-bian-zhuo-hei-he-se-80352927/"
+    },
+    "shape": "lack",
+    "args": [
+      false
+    ]
+  },
+  {
+    "id": "micke-73",
+    "group": "tables",
+    "kind": "object",
+    "zh": "MICKE 米克 73 cm 书桌",
+    "en": "MICKE 73 cm desk",
+    "dimensions": [
+      730,
+      500,
+      750
+    ],
+    "color": "#edeae2",
+    "icon": "desk",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "803.542.81",
+      "url": "https://www.ikea.cn/cn/zh/p/micke-mi-ke-shu-zhuo-bai-se-80354281/"
+    },
+    "shape": "micke",
+    "args": [
+      false
+    ]
+  },
+  {
+    "id": "micke-105",
+    "group": "tables",
+    "kind": "object",
+    "zh": "MICKE 米克 105 cm 书桌",
+    "en": "MICKE 105 cm desk",
+    "dimensions": [
+      1050,
+      500,
+      750
+    ],
+    "color": "#edeae2",
+    "icon": "sidecabinetdesk",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "803.542.76",
+      "url": "https://www.ikea.cn/cn/zh/p/micke-mi-ke-shu-zhuo-bai-se-80354276/"
+    },
+    "shape": "micke",
+    "args": [
+      true
+    ]
+  },
+  {
+    "id": "alex-drawers",
+    "group": "shelving",
+    "kind": "object",
+    "zh": "ALEX 阿来斯 五斗抽屉柜",
+    "en": "ALEX 5-drawer unit",
+    "dimensions": [
+      360,
+      580,
+      700
+    ],
+    "color": "#5b5957",
+    "icon": "deskpedestal",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "105.888.96",
+      "url": "https://www.ikea.cn/cn/zh/p/alex-a-lai-si-chou-ti-gui-shen-hui-se-10588896/"
+    },
+    "shape": "drawers",
+    "args": [
+      5,
+      true
+    ]
+  },
+  {
+    "id": "lagkapten-alex",
+    "group": "tables",
+    "kind": "object",
+    "zh": "LAGKAPTEN / ALEX 拉格开普 / 阿来斯 书桌",
+    "en": "LAGKAPTEN / ALEX desk",
+    "dimensions": [
+      1200,
+      600,
+      730
+    ],
+    "color": "#edeae2",
+    "icon": "sidecabinetdesk",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "094.168.20",
+      "url": "https://www.ikea.cn/cn/zh/p/lagkapten-la-ge-kai-pu-alex-a-lai-si-shu-zhuo-bai-se-s09416820/"
+    },
+    "shape": "alexDesk",
+    "args": []
+  },
+  {
+    "id": "linnmon-adils",
+    "group": "tables",
+    "kind": "object",
+    "zh": "LINNMON / ADILS 利蒙 / 阿迪斯 书桌",
+    "en": "LINNMON / ADILS table",
+    "dimensions": [
+      1000,
+      600,
+      740
+    ],
+    "color": "#565554",
+    "icon": "desk",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "994.160.95",
+      "url": "https://www.ikea.cn/cn/zh/p/linnmon-li-meng-adils-a-di-si-shu-zhuo-shen-hui-se-hei-se-s99416095/"
+    },
+    "shape": "linnmon",
+    "args": []
+  },
+  {
+    "id": "norden-drop",
+    "group": "tables",
+    "kind": "object",
+    "zh": "NORDEN 诺顿 折叠餐桌",
+    "en": "NORDEN gateleg table",
+    "dimensions": [
+      890,
+      800,
+      740
+    ],
+    "color": "#c9aa7b",
+    "icon": "dropleaftable",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "804.238.83",
+      "url": "https://www.ikea.cn/cn/zh/p/norden-nuo-dun-zhe-die-shi-can-zhuo-hua-mu-80423883/"
+    },
+    "shape": "norden",
+    "args": []
+  },
+  {
+    "id": "lisabo-table",
+    "group": "tables",
+    "kind": "object",
+    "zh": "LISABO 利萨伯 餐桌",
+    "en": "LISABO dining table",
+    "dimensions": [
+      1400,
+      780,
+      740
+    ],
+    "color": "#cfb186",
+    "icon": "table",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "803.657.17",
+      "url": "https://www.ikea.cn/cn/zh/p/lisabo-li-sa-bo-zhuo-zi-bai-zha-mu-tie-mian-80365717/"
+    },
+    "shape": "lisabo",
+    "args": []
+  },
+  {
+    "id": "lisabo-chair",
+    "group": "seating",
+    "kind": "object",
+    "zh": "LISABO 利萨伯 餐椅",
+    "en": "LISABO chair",
+    "dimensions": [
+      460,
+      510,
+      800
+    ],
+    "color": "#cfb186",
+    "icon": "chair",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "804.572.36",
+      "url": "https://www.ikea.cn/cn/zh/p/lisabo-li-sa-bo-yi-zi-bai-zha-mu-80457236/"
+    },
+    "shape": "chair",
+    "args": [
+      "lisabo"
+    ]
+  },
+  {
+    "id": "ingolf-chair",
+    "group": "seating",
+    "kind": "object",
+    "zh": "INGOLF 英格弗 餐椅",
+    "en": "INGOLF dining chair",
+    "dimensions": [
+      430,
+      520,
+      910
+    ],
+    "color": "#eeece3",
+    "icon": "chair",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "103.624.87",
+      "url": "https://www.ikea.cn/cn/zh/p/10362487/"
+    },
+    "shape": "chair",
+    "args": [
+      "ingolf"
+    ]
+  },
+  {
+    "id": "teodores-chair",
+    "group": "seating",
+    "kind": "object",
+    "zh": "TEODORES 帝奥多斯 餐椅",
+    "en": "TEODORES chair",
+    "dimensions": [
+      460,
+      540,
+      800
+    ],
+    "color": "#f0eee8",
+    "icon": "chair",
+    "source": {
+      "brand": "IKEA 宜家",
+      "sku": "703.509.38",
+      "url": "https://www.ikea.cn/cn/zh/p/teodores-di-ao-duo-si-yi-zi-bai-se-70350938/"
+    },
+    "shape": "chair",
+    "args": [
+      "teodores"
+    ]
+  }
+]

@@ -1,3 +1,4 @@
+import type { AssetsAPI } from './assets'
 import type { ProjectDoc, ProjectMeta, ProjectPayload } from './project'
 
 export type {
@@ -31,7 +32,7 @@ export interface WalkGamepadState {
   dpadX: number
   dpadY: number
 }
-export type SaveKind = 'json' | 'png'
+export type SaveKind = 'json' | 'png' | 'lihome-assets' | 'lihome-project'
 
 export interface ProjectStartup {
   projects: ProjectMeta[]
@@ -133,6 +134,7 @@ export interface DesktopAPI {
   reportError(info: unknown): void
   getAppInfo(): Promise<AppInfo>
   onNativeGamepads(cb: (gamepads: WalkGamepadState[]) => void): () => void
+  assets: AssetsAPI
   projects: ProjectsAPI
   closeWindow(): void
   notifyProjectState(open: boolean): void

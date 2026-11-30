@@ -161,3 +161,23 @@ aside.lib:has(#libItems) #lib3d{flex:0 0 auto;max-height:35%;overflow:auto}
 #fab.wall-actions{width:max-content;flex-wrap:wrap;justify-content:center}
 #fab.wall-actions .btn:disabled{opacity:.45;background:transparent;cursor:default}
 #plan .wall-start{cursor:crosshair}
+
+.asset-actions{display:flex;gap:5px;padding:6px 10px 0}
+.asset-actions .btn{flex:1;min-width:0;padding:5px 4px;font-size:12px}
+.asset-dialog{width:min(510px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 18px 55px #241b1833}
+.asset-dialog::backdrop{background:#29241f64}
+.asset-dialog h2{margin:0 0 14px;font-size:18px}
+.asset-dialog .actions{display:flex;justify-content:flex-end;gap:6px;margin-top:15px}
+.asset-dialog .btn.primary{background:#a6552f;border-color:#a6552f;color:#fff}
+.asset-dialog .btn.primary:hover:not(:disabled){background:#914826;border-color:#914826}
+.asset-dialog .btn:disabled{opacity:.55;cursor:wait}
+.asset-pack-preview,.asset-pack-list{list-style:none;margin:10px 0;padding:0;max-height:330px;overflow:auto}
+.asset-pack-preview li,.asset-pack-list li{padding:8px 0;border-bottom:1px solid var(--line)}
+.asset-pack-list li{display:flex;align-items:center;gap:6px}
+.asset-pack-list li span{flex:1;min-width:0;overflow-wrap:anywhere}
+.asset-pack-list small{display:block;opacity:.7}
+.asset-draft-preview{display:block;width:212px;height:144px;object-fit:contain;margin:0 auto 10px;border-radius:8px;background:#eee8df}
+.asset-error{color:#a23b2f;font-size:13px;overflow-wrap:anywhere}
+.asset-context-menu{position:fixed;z-index:200;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 6px 20px #241b1826}
+.asset-context-menu button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:5px;background:none;padding:7px 11px}
+.asset-context-menu button:hover,.asset-context-menu button:focus-visible{background:#d3bcab55;outline:none}

@@ -4,6 +4,8 @@
  * sides can validate the same project files.
  */
 
+import { ASSET_REF } from './assets'
+
 export type WallKind = 'b' | 'e' | 'n' | 'low'
 export type WallEnd = 'a' | 'b'
 export type Rect = [number, number, number, number]
@@ -35,6 +37,8 @@ export type FurniturePlacement =
 export interface Furniture {
   id: string
   type: string
+  /** Immutable revision from an externally installed asset pack. */
+  assetRef?: string
   name: string
   cx: number
   cy: number
@@ -253,6 +257,8 @@ export function validateProjectPayload(raw: unknown): string | null {
     }
     if (!Array.isArray(l.shell.rooms) || l.shell.rooms.length > MAX_ROOMS) return 'Invalid rooms'
     if (l.plan.furniture.length > MAX_FURNITURE) return 'Too much furniture'
+    if (l.plan.furniture.some(item => item?.assetRef !== undefined &&
+      (typeof item.assetRef !== 'string' || !ASSET_REF.test(item.assetRef)))) return 'Invalid asset reference'
     const b = l.shell.bounds
     if (!b || !isRect([b.x, b.y, b.w, b.h])) return 'Invalid shell bounds'
   }

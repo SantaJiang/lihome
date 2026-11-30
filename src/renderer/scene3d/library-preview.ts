@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { architectureObjects, stairTypes } from '../core/catalog'
+import { stairTypes } from '../core/catalog'
+import { catalogCards, desktopArchitectureObjects } from '../core/asset-library'
+import { loadExternalModel } from './external-models'
 import type { ArchAsset } from '../core/data'
 import type { LibItem } from '../core/types'
 import { furniturePreviewModel } from './index'
@@ -8,7 +10,7 @@ import { furniturePreviewModel } from './index'
 export type PreviewAsset = LibItem | ArchAsset
 
 function architectureModel(asset: ArchAsset) {
-  const object = architectureObjects.get(asset.key)
+  const object = desktopArchitectureObjects.get(asset.key)
   if (object) return furniturePreviewModel(object)
   const group = new THREE.Group()
   const wallColors = { e: '#b7a990', b: '#838d8e', n: '#d1c6b6', low: '#d9caab' }
@@ -74,7 +76,27 @@ for (const [x,y,z,intensity] of [[1,7,5,1.9],[-4,3,-4,.9]]) {
   scene.add(light)
 }
 
-export function renderLibraryPreview(asset: PreviewAsset): string {
+export async function renderLibraryPreview(asset: PreviewAsset): Promise<string> {
+  const object = Array.isArray(asset) ? undefined : desktopArchitectureObjects.get(asset.key)
+  const tuple = Array.isArray(asset) ? asset : object
+  const record = tuple && catalogCards.get(tuple)
+  if (record?.item.kind === 'object' && record.item.model && !await loadExternalModel(record.ref)) {
+    throw new Error('Could not load model preview')
+  }
+  const model = Array.isArray(asset) ? furniturePreviewModel(asset) : architectureModel(asset)
+  const type = tuple?.[0] ?? (asset as ArchAsset).key
+  try {
+    return renderModelPreview(model,type)
+  } finally {
+    model.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return
+      if (!node.userData.sharedAssetGeometry) node.geometry.dispose()
+      if (!tuple) (node.material as THREE.Material).dispose()
+    })
+  }
+}
+
+export function renderModelPreview(model: THREE.Group, type = '', showGround = false): string {
   if (!renderer){
     renderer = new THREE.WebGLRenderer({alpha:true, antialias:true})
     renderer.setSize(WIDTH,HEIGHT,false)
@@ -86,14 +108,21 @@ export function renderLibraryPreview(asset: PreviewAsset): string {
     room.dispose()
     pmrem.dispose()
   }
-  const object = Array.isArray(asset) ? undefined : architectureObjects.get(asset.key)
-  const model = Array.isArray(asset) ? furniturePreviewModel(asset) : architectureModel(asset)
   const bounds = new THREE.Box3().setFromObject(model,true)
+  const grid = showGround ? new THREE.GridHelper(1.22 * Math.max(bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z), 8, 0x9c8877, 0xc1aea0) : null
+  if (grid) {
+    bounds.min.y = Math.min(0,bounds.min.y)
+    bounds.max.y = Math.max(0,bounds.max.y)
+  }
   const center = bounds.getCenter(new THREE.Vector3())
+  const original = model.position.clone()
   model.position.sub(center)
   scene.add(model)
+  if (grid) {
+    grid.position.copy(center).negate()
+    scene.add(grid)
+  }
   try {
-    const type = Array.isArray(asset) ? asset[0] : asset.key
     const stair = stairTypes.has(type) || type === 'entrysteps' || type === 'ramp'
     const cameraY = ['accassette','bathheater'].includes(type) ? -3.8 : type === 'tv' ? 2.4 : 4.2
     camera.position.set(stair ? 5.4 : 4, cameraY, stair ? -6.1 : 6.6).normalize().multiplyScalar(12)
@@ -114,10 +143,7 @@ export function renderLibraryPreview(asset: PreviewAsset): string {
     return renderer.domElement.toDataURL()
   } finally {
     scene.remove(model)
-    model.traverse(node => {
-      if (!(node instanceof THREE.Mesh)) return
-      node.geometry.dispose()
-      if (!Array.isArray(asset) && !object) (node.material as THREE.Material).dispose()
-    })
+    model.position.copy(original)
+    if (grid) { scene.remove(grid); grid.dispose() }
   }
 }

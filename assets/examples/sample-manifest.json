@@ -1,0 +1,38 @@
+{
+  "format": "lihome-assets",
+  "schemaVersion": 1,
+  "id": "example.stool-and-window",
+  "version": 1,
+  "zh": "素材导入示例",
+  "en": "Asset Import Sample",
+  "items": [
+    {
+      "id": "sample-stool",
+      "group": "seating",
+      "kind": "object",
+      "zh": "示例 木凳",
+      "en": "Sample Wooden Stool",
+      "dimensions": [
+        420,
+        350,
+        450
+      ],
+      "color": "#578982",
+      "model": "models/stool.glb",
+      "icon": "barstool"
+    },
+    {
+      "id": "sample-window",
+      "group": "openings",
+      "kind": "opening",
+      "zh": "示例 950 矮窗",
+      "en": "Sample 950 Low Window",
+      "opening": {
+        "kind": "window",
+        "width": 950,
+        "sill": 730,
+        "head": 1830
+      }
+    }
+  ]
+}

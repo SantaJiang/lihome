@@ -8,9 +8,15 @@ importers:
 
   .:
     dependencies:
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       electron-log:
         specifier: 5.4.4
         version: 5.4.4
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
     devDependencies:
       '@playwright/test':
         specifier: 1.65.1
@@ -1108,6 +1114,9 @@ packages:
 
   fflate@0.6.11:
     resolution: {integrity: sha512-3JyEFWGjFn7zHmoa9+zG1BmW7X2okcmAB+0Cnu9UFbVs/jCBnl2A8o065ZlXiw145K3eBM3uLuzrYXC0RK7eDg==}
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   file-entry-cache@11.1.5:
     resolution: {integrity: sha512-+PFTHITI08JIGhnNpGNI8T8inUpgZfk3GNEqfT9R2zZV2iFXg3CvqzSl/uEhs7TSGujYRELEANyDvS8Fj7+S7Q==}
@@ -3266,6 +3275,8 @@ snapshots:
       picomatch: 4.0.7
 
   fflate@0.6.11: {}
+
+  fflate@0.8.3: {}
 
   file-entry-cache@11.1.5:
     dependencies:

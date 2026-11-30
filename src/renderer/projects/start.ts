@@ -1,4 +1,5 @@
-import type { Lang, MenuAction, OpenResult, ProjectDoc, ProjectStartup } from '../../shared/types'
+import { loadProjectAssetRecords, refreshAssetLibrary } from '../core/asset-library'
+import type { Lang, MenuAction, OpenResult, ProjectDoc } from '../../shared/types'
 import { setBootProject } from '../core/boot-state'
 import { LANG, setLangCode, tr } from '../core/i18n'
 import { setToolUse } from '../core/tool-use'
@@ -36,6 +37,7 @@ function currentApp(): AppModule | null { return session?.getApp() ?? null }
 
 async function openDoc(doc: ProjectDoc){
   if (session?.hasProject()) await session.flush()
+  await loadProjectAssetRecords(doc)
   refreshSavedRoomOutlines(doc)
   if (session){
     await session.openDocument(doc)
@@ -62,10 +64,10 @@ async function importFile(scope: 'all' | 'floor' = 'all'){
   const res: OpenResult = await desktop().openPlanFile(title)
   if (res.canceled) return
   if (res.error || typeof res.text !== 'string'){
-    toast(tr('文件格式不正确', 'Invalid file format'))
+    toast(res.error || tr('文件格式不正确', 'Invalid file format'))
     return
   }
-  const rawName = (res.path ?? '').split(/[\\/]/).pop()?.replace(/\.json$/i, '') || tr('导入的方案', 'Imported plan')
+  const rawName = (res.path ?? '').split(/[\\/]/).pop()?.replace(/\.(?:json|lihome-project)$/i, '') || tr('导入的方案', 'Imported plan')
   const { doc, error } = docFromImport(res.text, rawName)
   if (!doc || error){
     toast(tr('文件格式不正确', 'Invalid file format'))
@@ -193,7 +195,7 @@ function bindMenu(){
 
 export async function startDesktop(){
   if (!desktop()) return
-  const startup: ProjectStartup = await desktop().projects.startup()
+  const [startup] = await Promise.all([desktop().projects.startup(), refreshAssetLibrary()])
   setToolUse(startup.toolUse)
   Object.assign(gamepadSettings, startup.gamepad)
   if (startup.language && startup.language !== LANG) setLangCode(startup.language)

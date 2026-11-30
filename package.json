@@ -1,6 +1,6 @@
 {
   "name": "lihome",
-  "version": "1.1.3",
+  "version": "1.2.1",
   "private": true,
   "description": "立家 Lihome — a 1:1 desktop port of the floorplan-3d HTML app",
   "productName": "Lihome",
@@ -17,6 +17,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "assets:validate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/validate-assets.mjs",
+    "assets:build-ikea": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tools/build-ikea-assets.mjs",
     "test:watch": "vitest",
     "test:parity": "pnpm build:web && playwright test -c playwright.parity.config.ts",
     "test:electron": "pnpm build && playwright test -c playwright.electron.config.ts",
@@ -29,7 +31,9 @@
     "check": "pnpm check:reference && pnpm check:parity-map && pnpm check:licenses && pnpm typecheck && pnpm test"
   },
   "dependencies": {
-    "electron-log": "5.4.4"
+    "ajv": "8.20.0",
+    "electron-log": "5.4.4",
+    "fflate": "0.8.3"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",

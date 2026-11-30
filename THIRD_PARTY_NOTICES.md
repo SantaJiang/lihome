@@ -82,6 +82,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - Upstream: <https://github.com/megahertz/electron-log>
 - License: MIT — see [the MIT License text](#mit-license) below.
 
+## Asset pack dependencies
+
+- Ajv: Copyright (c) 2015–2021 Evgeny Poberezkin, MIT.
+- fflate: Copyright (c) 2020 Arjun Barrett, MIT.
+- glTF model loading uses the three.js `GLTFLoader` addon.
+- IKEA is a trademark of Inter IKEA Systems B.V. Product references are used
+  to identify original simplified geometry for floor planning.
+
 ## MIT License
 
 The copyright notices for the MIT-licensed components are listed in the

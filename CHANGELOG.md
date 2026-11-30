@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — 2026-11-30
+
+- Load desktop furniture and building presets from independently installable asset packs.
+- Add GLB preview and scale calibration, asset export, and portable projects with their models.
+- Include 30 simplified IKEA furniture models and publish the asset format, validator, and sample.
+
 ## 1.1.3 — 2026-11-29
 
 - Show the actual 3D shape of furniture awaiting a wall, surface, or ceiling mount in the editor.

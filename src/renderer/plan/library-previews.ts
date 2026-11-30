@@ -1,16 +1,19 @@
+import { catalogCards, architectureCards } from '../core/asset-library'
 import type { PreviewAsset } from '../scene3d/library-preview'
 
 const cache = new Map<string, string>()
 let observer: IntersectionObserver | undefined
 let frame = 0
 let generation = 0
-let unavailable = false
 let engine: Promise<typeof import('../scene3d/library-preview')> | undefined
+
+function previewKey(asset: PreviewAsset) {
+  return (Array.isArray(asset) ? catalogCards.get(asset) : architectureCards.get(asset.key))?.ref ?? JSON.stringify(asset)
+}
 
 export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTMLElement) => PreviewAsset | undefined) {
   observer?.disconnect()
   cancelAnimationFrame(frame)
-  if (unavailable) return
   const queue = new Set<HTMLElement>()
   const version = ++generation
 
@@ -37,18 +40,15 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
       if (card.isConnected && asset){
         const { renderLibraryPreview } = await (engine ??= import('../scene3d/library-preview'))
         if (card.isConnected){
-          const key = JSON.stringify(asset)
-          const url = cache.get(key) ?? renderLibraryPreview(asset)
+          const key = previewKey(asset)
+          const url = cache.get(key) ?? await renderLibraryPreview(asset)
           cache.set(key,url)
           paint(card,url)
-          observer?.unobserve(card)
+          if (version === generation) observer?.unobserve(card)
         }
       }
     } catch {
-      if (version !== generation) return
-      unavailable = true
-      observer?.disconnect()
-      return
+      if (version === generation) observer?.unobserve(card)
     }
     if (version === generation) frame = queue.size ? requestAnimationFrame(draw) : 0
   }
@@ -66,7 +66,7 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
   for (const card of container.querySelectorAll<HTMLElement>('.item, .arch-item')){
     const asset = assetFor(card)
     if (!asset) continue
-    const url = cache.get(JSON.stringify(asset))
+    const url = cache.get(previewKey(asset))
     if (url) paint(card,url)
     else observer.observe(card)
   }

@@ -319,10 +319,8 @@ export class Gallery {
       const doc = await window.desktop!.projects.read(id)
       if (!doc) return toast(tr('读取项目失败', 'Could not read project'))
       const file = projectFileOf(doc, scope)
-      const bytes = new TextEncoder().encode(JSON.stringify(file, null, 2))
-      const name = `${file.name || 'floor-plan'}.json`
       const title = scope === 'floor' ? tr('导出户型', 'Export Floor Plan') : tr('导出全部', 'Export All')
-      const res = await window.desktop!.saveFile(name, bytes, 'json', title)
+      const res = await window.desktop!.assets.exportProject(file, title)
       if (!res.saved && res.error) toast(tr('导出失败', 'Export failed'))
     } catch {
       toast(tr('导出失败', 'Export failed'))

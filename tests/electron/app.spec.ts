@@ -1,14 +1,16 @@
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { unzipSync, zipSync } from 'fflate'
 
 const root = process.cwd()
 
-async function launch(): Promise<{ app: ElectronApplication; page: Page; dir: string; errors: string[] }> {
-  const dir = mkdtempSync(join(tmpdir(), 'floorcraft-electron-'))
+async function launch(dir = mkdtempSync(join(tmpdir(), 'floorcraft-electron-'))): Promise<{ app: ElectronApplication; page: Page; dir: string; errors: string[] }> {
+  const executablePath = process.env.LIHOME_PACKAGED_EXECUTABLE
   const app = await electron.launch({
-    args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'],
+    executablePath,
+    args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ...(executablePath ? [] : ['.'])],
     cwd: root,
     env: { ...process.env, FLOORCRAFT_USER_DATA: dir, FLOORCRAFT_E2E: 'editor' }
   })
@@ -68,14 +70,15 @@ test('app boots offline, loads the exact default plan, and runs 3D', async () =>
       url: location.href,
       rooms: document.querySelectorAll('#gRooms .room').length,
       furn: document.querySelectorAll('#gFurn .furn').length,
-      lib: document.querySelectorAll('.item').length,
+      lib: document.querySelectorAll('.item[data-asset-pack="lihome.default"]').length,
+      ikea: document.querySelectorAll('.item[data-asset-pack="lihome.ikea"]').length,
       node: typeof (window as any).require,
       process: typeof (window as any).process,
       desktop: !!window.desktop,
       view3d: !!window.View3D,
       lang: document.documentElement.lang
     }))
-    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 244, desktop: true, view3d: true, lang: 'zh-CN' })
+    expect(info).toMatchObject({ rooms: 13, furn: 46, lib: 244, ikea: 30, desktop: true, view3d: true, lang: 'zh-CN' })
     expect(info.node).toBe('undefined')
     expect(info.process).toBe('undefined')
 
@@ -360,6 +363,145 @@ test('native export saves the active custom floor or the whole project and impor
     await expect(target.page.locator('.floor-tab')).toHaveCount(1)
     await expect(target.page.locator('#pjName')).toHaveValue(floor.name)
     await expect(target.page.locator('#gOpen [data-opening]').first()).toBeVisible()
+    expect(source.errors).toEqual([])
+    expect(target.errors).toEqual([])
+  } finally {
+    if (target) await close(target)
+    await close(source)
+  }
+})
+
+test('asset packs install live, export through a card, and travel with placed furniture', async () => {
+  let source = await launch()
+  let target: Awaited<ReturnType<typeof launch>> | undefined
+  const samplePath = join(root,'assets','examples','sample.lihome-assets')
+  const glbPath = join(root,'assets','examples','stool.glb')
+  const itemPath = join(source.dir,'stool.lihome-assets')
+  const updatePath = join(source.dir,'update.lihome-assets')
+  const floorPath = join(source.dir,'floor.lihome-project')
+  const allPath = join(source.dir,'all.lihome-project')
+  const files = unzipSync(readFileSync(samplePath))
+  const manifest = JSON.parse(Buffer.from(files['manifest.json']).toString('utf8'))
+  manifest.version = 2
+  manifest.items[0].dimensions[0] = 460
+  files['manifest.json'] = Buffer.from(JSON.stringify(manifest))
+  writeFileSync(updatePath,zipSync(files))
+  const search = async (page: Page, tab: 'arch' | 'furn', value: string) => {
+    await page.locator(`[data-libtab="${tab}"]`).click()
+    await page.locator('#libSearch').fill(value)
+  }
+  const openImport = async (ctx: typeof source, path: string) => {
+    await patchOpen(ctx.app,path)
+    await ctx.page.locator('[data-import-asset]').click()
+    return ctx.page.locator('.asset-dialog')
+  }
+  const records = (page: Page) => page.evaluate(() => (window as any).__floorcraft.state.furniture
+    .filter((f: {assetRef?: string}) => f.assetRef))
+  try {
+    const { page,app } = source
+    await menuItem(app,['文件','新建项目'])
+    await page.locator('#pjConfirm').click()
+    await page.locator('#archGuideRect').click()
+    await (await openImport(source,samplePath)).getByRole('button',{name:'导入',exact:true}).click()
+    await search(page,'arch','950')
+    const windowCard = page.locator('[data-arch]').filter({hasText:'示例 950 矮窗'})
+    await expect(windowCard).toBeVisible()
+    await windowCard.click()
+    const coords = (x: number,y: number) => page.evaluate(([x,y]) =>
+      (window.__floorcraft as any).toScreen(x,y) as {x:number;y:number},[x,y])
+    const at = await coords(0,-3000)
+    await page.mouse.click(at.x,at.y)
+    await expect(page.locator('#gOpen [data-opening]').first()).toBeVisible()
+    const opening = await page.evaluate(() => (window.__floorcraft as any).getShell().openings[0])
+    expect(opening).toMatchObject({kind:'window',sill:730,head:1830})
+    expect(opening.width).toBeCloseTo(950)
+
+    await search(page,'furn','木凳')
+    const card = page.locator('.item').filter({hasText:'示例 木凳'})
+    await expect(card.locator('img')).toBeVisible()
+    await card.click()
+    const [old] = await records(page)
+    expect(old).toMatchObject({name:'示例 木凳',w:420,d:350,height:450})
+    await patchSave(app,itemPath)
+    await card.click({button:'right'})
+    await page.getByRole('button',{name:'导出此素材…'}).click()
+    await waitFile(itemPath)
+
+    await (await openImport(source,samplePath)).getByRole('button',{name:'导入',exact:true}).click()
+    await expect(page.locator('#toast')).toContainText('此版本已安装')
+    await expect(card).toHaveCount(1)
+    await (await openImport(source,updatePath)).getByRole('button',{name:'导入',exact:true}).click()
+    await expect(card).toContainText('460×350')
+    await page.locator('#floorAdd').click()
+    await search(page,'arch','')
+    await page.locator('#archGuideRect').click()
+    await search(page,'furn','木凳')
+    await card.click()
+    const [updated] = await records(page)
+    expect(updated.w).toBe(460)
+    expect(updated.assetRef).not.toBe(old.assetRef)
+
+    const dialog = await openImport(source,glbPath)
+    await expect(dialog.locator('img')).toHaveAttribute('src',/^data:image\/png/)
+    await dialog.locator('[name="name"]').fill('实测木凳')
+    await dialog.locator('[name="yaw"]').selectOption('90')
+    await expect(dialog.locator('[name="w"]')).toHaveValue('350')
+    await dialog.locator('[name="h"]').fill('480')
+    await dialog.locator('[name="lift"]').fill('40')
+    await dialog.getByRole('button',{name:'导入',exact:true}).click()
+    await search(page,'furn','实测木凳')
+    await page.locator('.item').filter({hasText:'实测木凳'}).click()
+    const [,calibrated] = await records(page)
+    expect(calibrated).toMatchObject({w:350,d:420,height:480})
+    const stored = await page.evaluate(ref => window.desktop!.assets.get(ref),calibrated.assetRef)
+    expect(stored?.item).toMatchObject({yaw:90,lift:40})
+    await page.keyboard.press('t')
+    await expect(page.locator('body')).toHaveClass(/\bm3d\b/)
+    await page.waitForFunction(() => !document.body.classList.contains('busy') && (window.View3D as any).testAnimationDone())
+    await expect.poll(() => page.evaluate(id => (window.View3D as any).testFurnitureBounds(id),calibrated.id))
+      .toEqual({bottom:40,top:520})
+    await page.keyboard.press('t')
+    await expect(page.locator('body')).not.toHaveClass(/\bm3d\b/)
+    await page.waitForFunction(() => !document.body.classList.contains('busy'))
+
+    await page.locator('[data-manage-assets]').click()
+    page.once('dialog',native => native.accept())
+    await page.locator('[data-pack="example.stool-and-window"] [data-remove]').click()
+    await expect(page.locator('[data-pack="example.stool-and-window"]')).toHaveCount(0)
+    await page.locator('.asset-dialog [data-close]').click()
+    await search(page,'furn','示例 木凳')
+    await expect(card).toHaveCount(0)
+    await patchSave(app,floorPath)
+    await menuItem(app,['文件','导出户型'])
+    await waitFile(floorPath)
+    await patchSave(app,allPath)
+    await menuItem(app,['文件','导出全部'])
+    await waitFile(allPath)
+    const floorEntries = unzipSync(readFileSync(floorPath))
+    const allEntries = unzipSync(readFileSync(allPath))
+    expect(Object.keys(floorEntries)).toHaveLength(5)
+    expect(Object.keys(allEntries)).toHaveLength(7)
+    expect(allEntries[`items/${old.assetRef}.glb`]).toBeDefined()
+    expect(floorEntries[`items/${old.assetRef}.glb`]).toBeUndefined()
+    await source.app.close()
+    source = await launch(source.dir)
+    expect((await records(source.page)).map((item: {assetRef:string}) => item.assetRef)).toEqual([updated.assetRef,calibrated.assetRef])
+    await expect(source.page.locator('#gFurn .furn')).toHaveCount(2)
+
+    target = await launch()
+    await (await openImport(target,itemPath)).getByRole('button',{name:'导入',exact:true}).click()
+    await search(target.page,'furn','示例 木凳')
+    await expect(target.page.locator('.item').filter({hasText:'示例 木凳'})).toBeVisible()
+    await patchOpen(target.app,allPath)
+    await menuItem(target.app,['文件','导入全部'])
+    await expect(target.page.locator('.floor-tab')).toHaveCount(2)
+    expect((await records(target.page)).map((item: {assetRef:string}) => item.assetRef)).toEqual([updated.assetRef,calibrated.assetRef])
+    await target.page.locator('.floor-tab').first().click()
+    expect((await records(target.page))[0].assetRef).toBe(old.assetRef)
+    await patchOpen(target.app,floorPath)
+    await menuItem(target.app,['文件','导入户型'])
+    await expect(target.page.locator('.floor-tab')).toHaveCount(1)
+    expect((await records(target.page)).map((item: {assetRef:string}) => item.assetRef)).toEqual([updated.assetRef,calibrated.assetRef])
     expect(source.errors).toEqual([])
     expect(target.errors).toEqual([])
   } finally {

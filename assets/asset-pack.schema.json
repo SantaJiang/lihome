@@ -1,0 +1,404 @@
+{
+  "type": "object",
+  "required": [
+    "format",
+    "schemaVersion",
+    "id",
+    "version",
+    "zh",
+    "en",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "lihome-assets"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "zh": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "en": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://lihome.app/schema/assets-v1.json",
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "group",
+        "zh",
+        "en",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "group": {
+          "enum": [
+            "beds",
+            "seating",
+            "tables",
+            "wardrobes",
+            "entryway",
+            "shelving",
+            "containers",
+            "kitchen",
+            "bathroom",
+            "appliances",
+            "decor",
+            "leisure",
+            "outdoor",
+            "walls",
+            "openings",
+            "spaces",
+            "levels",
+            "structures"
+          ]
+        },
+        "zh": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "kind": {
+          "enum": [
+            "object",
+            "wall",
+            "opening",
+            "room",
+            "hole"
+          ]
+        },
+        "keywords": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "hintZh": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "hintEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 30000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^#[a-fA-F0-9]{6}$"
+        },
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^models/[a-z0-9][a-z0-9._-]*\\.glb$",
+          "maxLength": 140
+        },
+        "yaw": {
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "lift": {
+          "type": "number",
+          "minimum": -30000,
+          "maximum": 30000
+        },
+        "wall": {
+          "type": "object",
+          "required": [
+            "kind",
+            "thickness",
+            "height"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "e",
+                "b",
+                "n",
+                "low"
+              ]
+            },
+            "thickness": {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 5000
+            },
+            "height": {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 30000
+            }
+          }
+        },
+        "opening": {
+          "type": "object",
+          "required": [
+            "kind",
+            "width"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "door",
+                "window",
+                "slide",
+                "passage"
+              ]
+            },
+            "width": {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 30000
+            },
+            "sill": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30000
+            },
+            "head": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 30000
+            },
+            "leaf": {
+              "type": "boolean"
+            },
+            "fullHeight": {
+              "type": "boolean"
+            }
+          }
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "url"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "brand": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "sku": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "^https://[^\\s]+$"
+            }
+          }
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "object"
+            },
+            "group": {
+              "enum": [
+                "beds",
+                "seating",
+                "tables",
+                "wardrobes",
+                "entryway",
+                "shelving",
+                "containers",
+                "kitchen",
+                "bathroom",
+                "appliances",
+                "decor",
+                "leisure",
+                "outdoor",
+                "levels",
+                "structures"
+              ]
+            },
+            "wall": false,
+            "opening": false
+          },
+          "required": [
+            "dimensions",
+            "color"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "template"
+              ],
+              "properties": {
+                "model": false,
+                "yaw": false,
+                "lift": false,
+                "icon": false
+              }
+            },
+            {
+              "required": [
+                "model"
+              ],
+              "properties": {
+                "template": false
+              }
+            }
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "wall"
+            },
+            "group": {
+              "const": "walls"
+            },
+            "dimensions": false,
+            "color": false,
+            "template": false,
+            "model": false,
+            "yaw": false,
+            "lift": false,
+            "opening": false,
+            "icon": false
+          },
+          "required": [
+            "wall"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "opening"
+            },
+            "group": {
+              "const": "openings"
+            },
+            "dimensions": false,
+            "color": false,
+            "template": false,
+            "model": false,
+            "yaw": false,
+            "lift": false,
+            "wall": false,
+            "icon": false
+          },
+          "required": [
+            "opening"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "room"
+            },
+            "group": {
+              "const": "spaces"
+            },
+            "dimensions": false,
+            "color": false,
+            "template": false,
+            "model": false,
+            "yaw": false,
+            "lift": false,
+            "wall": false,
+            "opening": false,
+            "icon": false
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "hole"
+            },
+            "group": {
+              "const": "spaces"
+            },
+            "dimensions": false,
+            "color": false,
+            "template": false,
+            "model": false,
+            "yaw": false,
+            "lift": false,
+            "wall": false,
+            "opening": false,
+            "icon": false
+          }
+        }
+      ]
+    }
+  },
+  "title": "Lihome asset pack manifest"
+}

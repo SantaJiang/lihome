@@ -10,6 +10,9 @@ files:
   - out/**/*
   - '!out/native/**'
   - package.json
+extraResources:
+  - from: assets/packs
+    to: asset-packs
 asar: true
 compression: normal
 publish: null

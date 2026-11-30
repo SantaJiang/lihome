@@ -1,0 +1,3797 @@
+{
+  "format": "lihome-assets",
+  "schemaVersion": 1,
+  "id": "lihome.default",
+  "version": 1,
+  "zh": "立家默认素材",
+  "en": "Lihome Default Assets",
+  "items": [
+    {
+      "id": "beds-0",
+      "group": "beds",
+      "kind": "object",
+      "zh": "双人床 1.8m",
+      "en": "Double Bed 1.8m",
+      "dimensions": [
+        1800,
+        2000,
+        1080
+      ],
+      "color": "#c9d6df",
+      "template": "bed"
+    },
+    {
+      "id": "beds-1",
+      "group": "beds",
+      "kind": "object",
+      "zh": "双人床 1.5m",
+      "en": "Double Bed 1.5m",
+      "dimensions": [
+        1500,
+        2000,
+        1080
+      ],
+      "color": "#d8c7dc",
+      "template": "bed"
+    },
+    {
+      "id": "beds-2",
+      "group": "beds",
+      "kind": "object",
+      "zh": "单人床",
+      "en": "Single Bed",
+      "dimensions": [
+        1200,
+        2000,
+        1080
+      ],
+      "color": "#e8d5b5",
+      "template": "bed"
+    },
+    {
+      "id": "beds-3",
+      "group": "beds",
+      "kind": "object",
+      "zh": "无床头双人床",
+      "en": "Headboard-free Double Bed",
+      "dimensions": [
+        1800,
+        2000,
+        820
+      ],
+      "color": "#c9d6df",
+      "template": "headlessbed",
+      "keywords": "无床头板 不带床头 平台床 platform bed"
+    },
+    {
+      "id": "beds-4",
+      "group": "beds",
+      "kind": "object",
+      "zh": "独立软包床头板",
+      "en": "Freestanding Upholstered Headboard",
+      "dimensions": [
+        1800,
+        85,
+        1080
+      ],
+      "color": "#bca38b",
+      "template": "headboard",
+      "keywords": "单独床头 床靠背"
+    },
+    {
+      "id": "beds-5",
+      "group": "beds",
+      "kind": "object",
+      "zh": "落地软包床头板",
+      "en": "Floor-standing Upholstered Headboard",
+      "dimensions": [
+        1800,
+        105,
+        1100
+      ],
+      "color": "#bca38b",
+      "template": "floorheadboard",
+      "keywords": "落地床头 单独床头 床靠背"
+    },
+    {
+      "id": "beds-6",
+      "group": "beds",
+      "kind": "object",
+      "zh": "婴儿床",
+      "en": "Crib",
+      "dimensions": [
+        1250,
+        700,
+        1000
+      ],
+      "color": "#efe3d0",
+      "template": "crib"
+    },
+    {
+      "id": "beds-7",
+      "group": "beds",
+      "kind": "object",
+      "zh": "上下铺",
+      "en": "Bunk Bed",
+      "dimensions": [
+        1000,
+        2000,
+        1800
+      ],
+      "color": "#e8d5b5",
+      "template": "bunkbed"
+    },
+    {
+      "id": "beds-8",
+      "group": "beds",
+      "kind": "object",
+      "zh": "沙发床",
+      "en": "Sofa Bed",
+      "dimensions": [
+        1900,
+        900,
+        780
+      ],
+      "color": "#c3cbd6",
+      "template": "sofabed"
+    },
+    {
+      "id": "beds-9",
+      "group": "beds",
+      "kind": "object",
+      "zh": "榻榻米",
+      "en": "Tatami",
+      "dimensions": [
+        2000,
+        1500,
+        440
+      ],
+      "color": "#e7dccd",
+      "template": "tatami"
+    },
+    {
+      "id": "beds-10",
+      "group": "beds",
+      "kind": "object",
+      "zh": "高架床带书桌",
+      "en": "Loft Bed with Desk",
+      "dimensions": [
+        1050,
+        2050,
+        1850
+      ],
+      "color": "#acb8a9",
+      "template": "loftbed"
+    },
+    {
+      "id": "beds-11",
+      "group": "beds",
+      "kind": "object",
+      "zh": "壁床",
+      "en": "Wall Bed",
+      "dimensions": [
+        1580,
+        460,
+        2200
+      ],
+      "color": "#baa48b",
+      "template": "murphybed"
+    },
+    {
+      "id": "beds-12",
+      "group": "beds",
+      "kind": "object",
+      "zh": "三面围边床",
+      "en": "Daybed",
+      "dimensions": [
+        930,
+        2040,
+        850
+      ],
+      "color": "#beaaa2",
+      "template": "daybed"
+    },
+    {
+      "id": "beds-13",
+      "group": "beds",
+      "kind": "object",
+      "zh": "四柱架子床",
+      "en": "Four-poster Bed",
+      "dimensions": [
+        1680,
+        2120,
+        2140
+      ],
+      "color": "#ad927c",
+      "template": "canopybed"
+    },
+    {
+      "id": "seating-0",
+      "group": "seating",
+      "kind": "object",
+      "zh": "三人沙发",
+      "en": "3-Seat Sofa",
+      "dimensions": [
+        2400,
+        900,
+        850
+      ],
+      "color": "#b7c4b0",
+      "template": "sofa"
+    },
+    {
+      "id": "seating-1",
+      "group": "seating",
+      "kind": "object",
+      "zh": "双人沙发",
+      "en": "Loveseat",
+      "dimensions": [
+        1700,
+        880,
+        850
+      ],
+      "color": "#c3cbd6",
+      "template": "sofa"
+    },
+    {
+      "id": "seating-2",
+      "group": "seating",
+      "kind": "object",
+      "zh": "转角沙发",
+      "en": "Corner Sofa",
+      "dimensions": [
+        2800,
+        1700,
+        820
+      ],
+      "color": "#b7c4b0",
+      "template": "cornersofa"
+    },
+    {
+      "id": "seating-3",
+      "group": "seating",
+      "kind": "object",
+      "zh": "单人沙发",
+      "en": "Armchair",
+      "dimensions": [
+        850,
+        850,
+        850
+      ],
+      "color": "#d6b99a",
+      "template": "armchair"
+    },
+    {
+      "id": "seating-4",
+      "group": "seating",
+      "kind": "object",
+      "zh": "阅读椅",
+      "en": "Reading Chair",
+      "dimensions": [
+        750,
+        800,
+        850
+      ],
+      "color": "#c9a98a",
+      "template": "armchair"
+    },
+    {
+      "id": "seating-5",
+      "group": "seating",
+      "kind": "object",
+      "zh": "贵妃榻",
+      "en": "Chaise Lounge",
+      "dimensions": [
+        1600,
+        700,
+        650
+      ],
+      "color": "#c9a98a",
+      "template": "chaise"
+    },
+    {
+      "id": "seating-6",
+      "group": "seating",
+      "kind": "object",
+      "zh": "懒人沙发",
+      "en": "Beanbag",
+      "dimensions": [
+        800,
+        800,
+        720
+      ],
+      "color": "#e0b98f",
+      "template": "beanbag"
+    },
+    {
+      "id": "seating-7",
+      "group": "seating",
+      "kind": "object",
+      "zh": "坐墩",
+      "en": "Pouf",
+      "dimensions": [
+        500,
+        500,
+        420
+      ],
+      "color": "#e0b98f",
+      "template": "pouf"
+    },
+    {
+      "id": "seating-8",
+      "group": "seating",
+      "kind": "object",
+      "zh": "椅子",
+      "en": "Chair",
+      "dimensions": [
+        450,
+        480,
+        860
+      ],
+      "color": "#cfc6b8",
+      "template": "chair"
+    },
+    {
+      "id": "seating-9",
+      "group": "seating",
+      "kind": "object",
+      "zh": "餐椅",
+      "en": "Dining Chair",
+      "dimensions": [
+        450,
+        480,
+        860
+      ],
+      "color": "#cfc6b8",
+      "template": "chair"
+    },
+    {
+      "id": "seating-10",
+      "group": "seating",
+      "kind": "object",
+      "zh": "办公椅",
+      "en": "Office Chair",
+      "dimensions": [
+        620,
+        620,
+        1320
+      ],
+      "color": "#4a4f55",
+      "template": "officechair"
+    },
+    {
+      "id": "seating-11",
+      "group": "seating",
+      "kind": "object",
+      "zh": "电竞椅",
+      "en": "Gaming Chair",
+      "dimensions": [
+        700,
+        700,
+        1350
+      ],
+      "color": "#4a4f55",
+      "template": "gamingchair"
+    },
+    {
+      "id": "seating-12",
+      "group": "seating",
+      "kind": "object",
+      "zh": "吧椅",
+      "en": "Bar Stool",
+      "dimensions": [
+        420,
+        420,
+        780
+      ],
+      "color": "#6b5d4c",
+      "template": "barstool"
+    },
+    {
+      "id": "seating-13",
+      "group": "seating",
+      "kind": "object",
+      "zh": "卡座",
+      "en": "Banquette",
+      "dimensions": [
+        1600,
+        600,
+        970
+      ],
+      "color": "#c9a98a",
+      "template": "banquette"
+    },
+    {
+      "id": "seating-14",
+      "group": "seating",
+      "kind": "object",
+      "zh": "儿童餐椅",
+      "en": "High Chair",
+      "dimensions": [
+        550,
+        550,
+        710
+      ],
+      "color": "#efe3d0",
+      "template": "highchair"
+    },
+    {
+      "id": "seating-15",
+      "group": "seating",
+      "kind": "object",
+      "zh": "床尾凳",
+      "en": "Bed Bench",
+      "dimensions": [
+        1200,
+        450,
+        500
+      ],
+      "color": "#e2cfb4",
+      "template": "bedbench"
+    },
+    {
+      "id": "seating-16",
+      "group": "seating",
+      "kind": "object",
+      "zh": "摇椅",
+      "en": "Rocking Chair",
+      "dimensions": [
+        680,
+        870,
+        970
+      ],
+      "color": "#ab8868",
+      "template": "rocker"
+    },
+    {
+      "id": "seating-17",
+      "group": "seating",
+      "kind": "object",
+      "zh": "可躺单椅",
+      "en": "Recliner",
+      "dimensions": [
+        950,
+        1040,
+        1070
+      ],
+      "color": "#ab9184",
+      "template": "recliner"
+    },
+    {
+      "id": "seating-18",
+      "group": "seating",
+      "kind": "object",
+      "zh": "户外躺椅",
+      "en": "Outdoor Lounger",
+      "dimensions": [
+        640,
+        1810,
+        820
+      ],
+      "color": "#a59379",
+      "template": "balconychair"
+    },
+    {
+      "id": "seating-19",
+      "group": "seating",
+      "kind": "object",
+      "zh": "双人秋千椅",
+      "en": "Porch Swing",
+      "dimensions": [
+        1730,
+        1200,
+        1680
+      ],
+      "color": "#a48f77",
+      "template": "porchswing"
+    },
+    {
+      "id": "tables-0",
+      "group": "tables",
+      "kind": "object",
+      "zh": "餐桌",
+      "en": "Dining Table",
+      "dimensions": [
+        1400,
+        800,
+        750
+      ],
+      "color": "#e2cfb4",
+      "template": "table"
+    },
+    {
+      "id": "tables-1",
+      "group": "tables",
+      "kind": "object",
+      "zh": "六人餐桌",
+      "en": "6-Seat Dining Table",
+      "dimensions": [
+        1800,
+        900,
+        750
+      ],
+      "color": "#d8c2a2",
+      "template": "table"
+    },
+    {
+      "id": "tables-2",
+      "group": "tables",
+      "kind": "object",
+      "zh": "圆桌",
+      "en": "Round Table",
+      "dimensions": [
+        1000,
+        1000,
+        750
+      ],
+      "color": "#e2cfb4",
+      "template": "roundtable"
+    },
+    {
+      "id": "tables-3",
+      "group": "tables",
+      "kind": "object",
+      "zh": "折翼餐桌",
+      "en": "Drop-leaf Table",
+      "dimensions": [
+        1200,
+        800,
+        750
+      ],
+      "color": "#bc9a79",
+      "template": "dropleaftable"
+    },
+    {
+      "id": "tables-4",
+      "group": "tables",
+      "kind": "object",
+      "zh": "茶几",
+      "en": "Coffee Table",
+      "dimensions": [
+        1300,
+        650,
+        400
+      ],
+      "color": "#e8dccb",
+      "template": "coffeetable"
+    },
+    {
+      "id": "tables-5",
+      "group": "tables",
+      "kind": "object",
+      "zh": "套叠茶几",
+      "en": "Nesting Tables",
+      "dimensions": [
+        1130,
+        670,
+        485
+      ],
+      "color": "#af987f",
+      "template": "nesttables"
+    },
+    {
+      "id": "tables-6",
+      "group": "tables",
+      "kind": "object",
+      "zh": "边几",
+      "en": "Side Table",
+      "dimensions": [
+        500,
+        500,
+        545
+      ],
+      "color": "#d9c3a3",
+      "template": "sidetable"
+    },
+    {
+      "id": "tables-7",
+      "group": "tables",
+      "kind": "object",
+      "zh": "书桌",
+      "en": "Desk",
+      "dimensions": [
+        1200,
+        600,
+        745
+      ],
+      "color": "#e2cfb4",
+      "template": "desk",
+      "keywords": "写字台 办公桌"
+    },
+    {
+      "id": "tables-8",
+      "group": "tables",
+      "kind": "object",
+      "zh": "长书桌",
+      "en": "Long Desk",
+      "dimensions": [
+        1600,
+        700,
+        745
+      ],
+      "color": "#d8c2a2",
+      "template": "desk",
+      "keywords": "写字台 办公桌"
+    },
+    {
+      "id": "tables-9",
+      "group": "tables",
+      "kind": "object",
+      "zh": "双抽侧柜书桌",
+      "en": "Desk with Two-drawer Side Cabinet",
+      "dimensions": [
+        1450,
+        650,
+        750
+      ],
+      "color": "#c3a582",
+      "template": "sidecabinetdesk",
+      "keywords": "带侧边柜书桌 写字台 办公桌 开放格"
+    },
+    {
+      "id": "tables-10",
+      "group": "tables",
+      "kind": "object",
+      "zh": "电动升降桌",
+      "en": "Standing Desk",
+      "dimensions": [
+        1400,
+        700,
+        1120
+      ],
+      "color": "#bc9f80",
+      "template": "standingdesk"
+    },
+    {
+      "id": "tables-11",
+      "group": "tables",
+      "kind": "object",
+      "zh": "转角工作台",
+      "en": "L-shaped Workstation",
+      "dimensions": [
+        1600,
+        1400,
+        750
+      ],
+      "color": "#b69472",
+      "template": "cornerdesk"
+    },
+    {
+      "id": "tables-12",
+      "group": "tables",
+      "kind": "object",
+      "zh": "台钳工作台",
+      "en": "Workbench with Vise",
+      "dimensions": [
+        1400,
+        650,
+        940
+      ],
+      "color": "#b99a74",
+      "template": "workbench"
+    },
+    {
+      "id": "tables-13",
+      "group": "tables",
+      "kind": "object",
+      "zh": "梳妆台",
+      "en": "Dresser",
+      "dimensions": [
+        1000,
+        450,
+        750
+      ],
+      "color": "#efe6d8",
+      "template": "dresser"
+    },
+    {
+      "id": "tables-14",
+      "group": "tables",
+      "kind": "object",
+      "zh": "婴儿护理台",
+      "en": "Changing Table",
+      "dimensions": [
+        900,
+        600,
+        980
+      ],
+      "color": "#efe3d0",
+      "template": "changingtable"
+    },
+    {
+      "id": "tables-15",
+      "group": "tables",
+      "kind": "object",
+      "zh": "折翼缝纫收纳桌",
+      "en": "Drop-leaf Sewing Cabinet",
+      "dimensions": [
+        1100,
+        450,
+        760
+      ],
+      "color": "#b4957a",
+      "template": "sewingcab"
+    },
+    {
+      "id": "wardrobes-0",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "衣柜",
+      "en": "Wardrobe",
+      "dimensions": [
+        2000,
+        600,
+        2200
+      ],
+      "color": "#efe6d8",
+      "template": "wardrobe",
+      "keywords": "衣橱 closet"
+    },
+    {
+      "id": "wardrobes-1",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "小衣柜",
+      "en": "Small Wardrobe",
+      "dimensions": [
+        1200,
+        550,
+        2200
+      ],
+      "color": "#efe6d8",
+      "template": "wardrobe",
+      "keywords": "衣橱 closet"
+    },
+    {
+      "id": "wardrobes-2",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "嵌入式衣柜",
+      "en": "Built-in Wardrobe",
+      "dimensions": [
+        1800,
+        590,
+        2240
+      ],
+      "color": "#bbac9b",
+      "template": "builtinwardrobe",
+      "keywords": "入墙衣柜 暗装衣橱"
+    },
+    {
+      "id": "wardrobes-3",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "移门衣柜",
+      "en": "Sliding Wardrobe",
+      "dimensions": [
+        1800,
+        630,
+        2200
+      ],
+      "color": "#b7a68f",
+      "template": "slidewardrobe",
+      "keywords": "推拉门衣柜 sliding door closet"
+    },
+    {
+      "id": "wardrobes-4",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "转角衣柜",
+      "en": "Corner Wardrobe",
+      "dimensions": [
+        1600,
+        1200,
+        2200
+      ],
+      "color": "#b79b7e",
+      "template": "cornerwardrobe"
+    },
+    {
+      "id": "wardrobes-5",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "开放式衣帽柜",
+      "en": "Open Wardrobe",
+      "dimensions": [
+        1200,
+        550,
+        2050
+      ],
+      "color": "#c1a789",
+      "template": "openwardrobe",
+      "keywords": "开放式衣柜 closet"
+    },
+    {
+      "id": "wardrobes-6",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "衣柜挂衣模块",
+      "en": "Wardrobe Hanging Module",
+      "dimensions": [
+        600,
+        580,
+        2200
+      ],
+      "color": "#b99c7f",
+      "template": "wardroberail"
+    },
+    {
+      "id": "wardrobes-7",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "衣柜叠衣模块",
+      "en": "Wardrobe Shelf Module",
+      "dimensions": [
+        600,
+        580,
+        2200
+      ],
+      "color": "#b99c7f",
+      "template": "wardrobeshelves"
+    },
+    {
+      "id": "wardrobes-8",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "衣柜抽屉模块",
+      "en": "Wardrobe Drawer Module",
+      "dimensions": [
+        600,
+        580,
+        2200
+      ],
+      "color": "#b99c7f",
+      "template": "wardrobedrawers"
+    },
+    {
+      "id": "wardrobes-9",
+      "group": "wardrobes",
+      "kind": "object",
+      "zh": "落地衣架",
+      "en": "Clothing Rack",
+      "dimensions": [
+        1000,
+        450,
+        1550
+      ],
+      "color": "#b9b3a8",
+      "template": "clothesrack"
+    },
+    {
+      "id": "entryway-0",
+      "group": "entryway",
+      "kind": "object",
+      "zh": "鞋柜",
+      "en": "Shoe Cabinet",
+      "dimensions": [
+        1000,
+        350,
+        1025
+      ],
+      "color": "#efe6d8",
+      "template": "shoecab"
+    },
+    {
+      "id": "entryway-1",
+      "group": "entryway",
+      "kind": "object",
+      "zh": "玄关柜",
+      "en": "Entry Cabinet",
+      "dimensions": [
+        1400,
+        380,
+        1025
+      ],
+      "color": "#e6dccc",
+      "template": "shoecab"
+    },
+    {
+      "id": "entryway-2",
+      "group": "entryway",
+      "kind": "object",
+      "zh": "翻斗鞋柜",
+      "en": "Tilt-out Shoe Cabinet",
+      "dimensions": [
+        1050,
+        220,
+        1010
+      ],
+      "color": "#bdc8c1",
+      "template": "flipshoe"
+    },
+    {
+      "id": "entryway-3",
+      "group": "entryway",
+      "kind": "object",
+      "zh": "多层鞋架",
+      "en": "Open Shoe Rack",
+      "dimensions": [
+        780,
+        330,
+        640
+      ],
+      "color": "#b38e66",
+      "template": "shoerack"
+    },
+    {
+      "id": "entryway-4",
+      "group": "entryway",
+      "kind": "object",
+      "zh": "挂衣换鞋柜",
+      "en": "Hall Tree",
+      "dimensions": [
+        1100,
+        420,
+        1900
+      ],
+      "color": "#b8936d",
+      "template": "entrylocker"
+    },
+    {
+      "id": "entryway-5",
+      "group": "entryway",
+      "kind": "object",
+      "zh": "玄关挂钩搁板",
+      "en": "Entry Hook Shelf",
+      "dimensions": [
+        820,
+        220,
+        280
+      ],
+      "color": "#ad8d6e",
+      "template": "entryhooks"
+    },
+    {
+      "id": "entryway-6",
+      "group": "entryway",
+      "kind": "object",
+      "zh": "伞桶",
+      "en": "Umbrella Stand",
+      "dimensions": [
+        320,
+        320,
+        570
+      ],
+      "color": "#668087",
+      "template": "umbrellaorganizer"
+    },
+    {
+      "id": "shelving-0",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "餐边柜",
+      "en": "Sideboard",
+      "dimensions": [
+        1600,
+        400,
+        850
+      ],
+      "color": "#efe6d8",
+      "template": "cabinet"
+    },
+    {
+      "id": "shelving-1",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "储物柜",
+      "en": "Storage Cabinet",
+      "dimensions": [
+        1000,
+        400,
+        850
+      ],
+      "color": "#efe6d8",
+      "template": "cabinet"
+    },
+    {
+      "id": "shelving-2",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "床头柜",
+      "en": "Nightstand",
+      "dimensions": [
+        450,
+        400,
+        500
+      ],
+      "color": "#e8dccb",
+      "template": "nightstand"
+    },
+    {
+      "id": "shelving-3",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "落地床头柜",
+      "en": "Floor-standing Bedside Cabinet",
+      "dimensions": [
+        480,
+        420,
+        540
+      ],
+      "color": "#ad8e6d",
+      "template": "floornightstand",
+      "keywords": "窗头柜 窗边矮柜 独立床头柜 双抽床头柜 nightstand"
+    },
+    {
+      "id": "shelving-4",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "电视柜",
+      "en": "TV Stand",
+      "dimensions": [
+        2400,
+        400,
+        500
+      ],
+      "color": "#e2cfb4",
+      "template": "tvstand"
+    },
+    {
+      "id": "shelving-5",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "五斗柜",
+      "en": "5-Drawer Chest",
+      "dimensions": [
+        800,
+        450,
+        1200
+      ],
+      "color": "#efe6d8",
+      "template": "chest"
+    },
+    {
+      "id": "shelving-6",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "悬挂斗柜",
+      "en": "Floating Drawer Cabinet",
+      "dimensions": [
+        1150,
+        370,
+        460
+      ],
+      "color": "#ac8f70",
+      "template": "floatingcab"
+    },
+    {
+      "id": "shelving-7",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "文件柜",
+      "en": "File Cabinet",
+      "dimensions": [
+        900,
+        450,
+        1750
+      ],
+      "color": "#c9ced3",
+      "template": "filecab"
+    },
+    {
+      "id": "shelving-8",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "卷帘文件柜",
+      "en": "Tambour Cabinet",
+      "dimensions": [
+        1000,
+        450,
+        1150
+      ],
+      "color": "#819da0",
+      "template": "rolltopcab"
+    },
+    {
+      "id": "shelving-9",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "桌下活动柜",
+      "en": "Mobile Pedestal",
+      "dimensions": [
+        420,
+        520,
+        590
+      ],
+      "color": "#8d9da0",
+      "template": "deskpedestal"
+    },
+    {
+      "id": "shelving-10",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "书架",
+      "en": "Bookshelf",
+      "dimensions": [
+        800,
+        300,
+        1800
+      ],
+      "color": "#e2cfb4",
+      "template": "bookshelf"
+    },
+    {
+      "id": "shelving-11",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "大书架",
+      "en": "Large Bookshelf",
+      "dimensions": [
+        1600,
+        350,
+        1800
+      ],
+      "color": "#e2cfb4",
+      "template": "bookshelf"
+    },
+    {
+      "id": "shelving-12",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "梯形置物架",
+      "en": "Ladder Shelf",
+      "dimensions": [
+        800,
+        350,
+        1780
+      ],
+      "color": "#e2cfb4",
+      "template": "laddershelf"
+    },
+    {
+      "id": "shelving-13",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "杂志架",
+      "en": "Magazine Rack",
+      "dimensions": [
+        400,
+        300,
+        900
+      ],
+      "color": "#d9c3a3",
+      "template": "magazinerack"
+    },
+    {
+      "id": "shelving-14",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "多门储物柜",
+      "en": "Compartment Locker",
+      "dimensions": [
+        900,
+        450,
+        1800
+      ],
+      "color": "#839997",
+      "template": "locker"
+    },
+    {
+      "id": "shelving-15",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "玻璃展示柜",
+      "en": "Glass Display Cabinet",
+      "dimensions": [
+        850,
+        390,
+        1750
+      ],
+      "color": "#7e796c",
+      "template": "glassdisplay"
+    },
+    {
+      "id": "shelving-16",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "清洁工具高柜",
+      "en": "Utility Broom Cabinet",
+      "dimensions": [
+        650,
+        510,
+        1900
+      ],
+      "color": "#b8c0ae",
+      "template": "broomcloset"
+    },
+    {
+      "id": "shelving-17",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "工具抽屉柜",
+      "en": "Rolling Tool Chest",
+      "dimensions": [
+        760,
+        480,
+        920
+      ],
+      "color": "#aa6050",
+      "template": "workshopcab"
+    },
+    {
+      "id": "shelving-18",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "户外双门工具柜",
+      "en": "Outdoor Utility Cabinet",
+      "dimensions": [
+        780,
+        490,
+        1730
+      ],
+      "color": "#83877c",
+      "template": "gardenlocker"
+    },
+    {
+      "id": "shelving-19",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "黑胶唱片柜",
+      "en": "Vinyl Record Cabinet",
+      "dimensions": [
+        880,
+        430,
+        800
+      ],
+      "color": "#a57c5b",
+      "template": "recordcab"
+    },
+    {
+      "id": "shelving-20",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "保险柜",
+      "en": "Safe",
+      "dimensions": [
+        460,
+        430,
+        630
+      ],
+      "color": "#676c70",
+      "template": "safe"
+    },
+    {
+      "id": "shelving-21",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "方格组合柜",
+      "en": "Cube Organizer",
+      "dimensions": [
+        1470,
+        390,
+        1470
+      ],
+      "color": "#bf9a77",
+      "template": "cubeorganizer"
+    },
+    {
+      "id": "shelving-22",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "阶梯格架",
+      "en": "Stepped Cubby Shelf",
+      "dimensions": [
+        1200,
+        380,
+        1200
+      ],
+      "color": "#b88663",
+      "template": "stepshelf"
+    },
+    {
+      "id": "shelving-23",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "转角层架",
+      "en": "Corner Shelving",
+      "dimensions": [
+        520,
+        520,
+        1580
+      ],
+      "color": "#ae9576",
+      "template": "cornershelf"
+    },
+    {
+      "id": "shelving-24",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "重型仓储架",
+      "en": "Heavy-duty Shelving",
+      "dimensions": [
+        1200,
+        550,
+        1900
+      ],
+      "color": "#647985",
+      "template": "garagerack"
+    },
+    {
+      "id": "shelving-25",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "白色五层货架",
+      "en": "White 5-Tier Metal Shelving",
+      "dimensions": [
+        1500,
+        500,
+        2500
+      ],
+      "color": "#e3e9e6",
+      "template": "metalrack5",
+      "keywords": "白色货架 五层货架 仓储货架 置物架 steel shelving rack"
+    },
+    {
+      "id": "shelving-26",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "壁轨置物系统",
+      "en": "Wall-track Shelving",
+      "dimensions": [
+        1050,
+        360,
+        1350
+      ],
+      "color": "#a79379",
+      "template": "wallrails"
+    },
+    {
+      "id": "shelving-27",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "洞洞板收纳",
+      "en": "Pegboard Organizer",
+      "dimensions": [
+        760,
+        135,
+        570
+      ],
+      "color": "#c09d75",
+      "template": "pegboard"
+    },
+    {
+      "id": "shelving-28",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "壁挂一字搁板",
+      "en": "Floating Shelf",
+      "dimensions": [
+        900,
+        240,
+        50
+      ],
+      "color": "#af8966",
+      "template": "floatingshelf"
+    },
+    {
+      "id": "shelving-29",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "抽拉网篮架",
+      "en": "Wire Basket Drawers",
+      "dimensions": [
+        500,
+        520,
+        1040
+      ],
+      "color": "#8f9895",
+      "template": "wirebasketunit"
+    },
+    {
+      "id": "shelving-30",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "斜口玩具收纳架",
+      "en": "Angled Toy Bin Rack",
+      "dimensions": [
+        880,
+        390,
+        880
+      ],
+      "color": "#c8a886",
+      "template": "toybinrack"
+    },
+    {
+      "id": "shelving-31",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "三层窄缝推车",
+      "en": "Slim Utility Trolley",
+      "dimensions": [
+        250,
+        440,
+        850
+      ],
+      "color": "#829e98",
+      "template": "utilitytrolley"
+    },
+    {
+      "id": "shelving-32",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "零件抽屉柜",
+      "en": "Parts Organizer",
+      "dimensions": [
+        520,
+        220,
+        450
+      ],
+      "color": "#74828a",
+      "template": "partsbins"
+    },
+    {
+      "id": "shelving-33",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "叠层文件托盘",
+      "en": "Stacked Document Trays",
+      "dimensions": [
+        280,
+        350,
+        220
+      ],
+      "color": "#7d8c91",
+      "template": "lettertray"
+    },
+    {
+      "id": "shelving-34",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "斜口零件盒架",
+      "en": "Open-front Bin Rack",
+      "dimensions": [
+        760,
+        320,
+        1330
+      ],
+      "color": "#809a9d",
+      "template": "modularbincab"
+    },
+    {
+      "id": "shelving-35",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "球具收纳架",
+      "en": "Sports Gear Rack",
+      "dimensions": [
+        950,
+        420,
+        1200
+      ],
+      "color": "#7c8886",
+      "template": "sportorganizer"
+    },
+    {
+      "id": "shelving-36",
+      "group": "shelving",
+      "kind": "object",
+      "zh": "自行车落地支架",
+      "en": "Bike Floor Stand",
+      "dimensions": [
+        420,
+        640,
+        550
+      ],
+      "color": "#647479",
+      "template": "bikestand"
+    },
+    {
+      "id": "containers-0",
+      "group": "containers",
+      "kind": "object",
+      "zh": "翻盖储物长箱",
+      "en": "Lift-top Blanket Chest",
+      "dimensions": [
+        1050,
+        450,
+        490
+      ],
+      "color": "#ae835c",
+      "template": "blanketchest"
+    },
+    {
+      "id": "containers-1",
+      "group": "containers",
+      "kind": "object",
+      "zh": "软包储物坐凳",
+      "en": "Storage Ottoman",
+      "dimensions": [
+        560,
+        480,
+        420
+      ],
+      "color": "#9caba5",
+      "template": "ottomanstorage"
+    },
+    {
+      "id": "containers-2",
+      "group": "containers",
+      "kind": "object",
+      "zh": "床底带轮收纳盒",
+      "en": "Wheeled Under-bed Box",
+      "dimensions": [
+        800,
+        600,
+        170
+      ],
+      "color": "#8c9da0",
+      "template": "underbedbox"
+    },
+    {
+      "id": "containers-3",
+      "group": "containers",
+      "kind": "object",
+      "zh": "透明扣盖收纳箱",
+      "en": "Clear Latching Tote",
+      "dimensions": [
+        570,
+        390,
+        280
+      ],
+      "color": "#afc4c7",
+      "template": "clearbox"
+    },
+    {
+      "id": "containers-4",
+      "group": "containers",
+      "kind": "object",
+      "zh": "敞口周转筐",
+      "en": "Stackable Open Crate",
+      "dimensions": [
+        600,
+        400,
+        320
+      ],
+      "color": "#77918a",
+      "template": "stackcrate"
+    },
+    {
+      "id": "containers-5",
+      "group": "containers",
+      "kind": "object",
+      "zh": "藤编提手篮",
+      "en": "Woven Carry Basket",
+      "dimensions": [
+        460,
+        330,
+        310
+      ],
+      "color": "#bb986e",
+      "template": "wovenbasket"
+    },
+    {
+      "id": "containers-6",
+      "group": "containers",
+      "kind": "object",
+      "zh": "布艺折叠收纳盒",
+      "en": "Folding Fabric Cube",
+      "dimensions": [
+        330,
+        380,
+        330
+      ],
+      "color": "#948991",
+      "template": "fabriccube"
+    },
+    {
+      "id": "containers-7",
+      "group": "containers",
+      "kind": "object",
+      "zh": "三格脏衣分拣篮",
+      "en": "Laundry Sorter",
+      "dimensions": [
+        740,
+        370,
+        780
+      ],
+      "color": "#a59a88",
+      "template": "laundrysorter"
+    },
+    {
+      "id": "containers-8",
+      "group": "containers",
+      "kind": "object",
+      "zh": "弧盖旅行箱",
+      "en": "Domed Storage Trunk",
+      "dimensions": [
+        780,
+        440,
+        490
+      ],
+      "color": "#946a54",
+      "template": "dometrunk"
+    },
+    {
+      "id": "containers-9",
+      "group": "containers",
+      "kind": "object",
+      "zh": "户外防雨收纳箱",
+      "en": "Outdoor Deck Box",
+      "dimensions": [
+        1300,
+        620,
+        650
+      ],
+      "color": "#80867c",
+      "template": "deckbox"
+    },
+    {
+      "id": "kitchen-0",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "橱柜台面",
+      "en": "Kitchen Counter",
+      "dimensions": [
+        1600,
+        600,
+        860
+      ],
+      "color": "#e9e5de",
+      "template": "counter"
+    },
+    {
+      "id": "kitchen-1",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "岛台",
+      "en": "Kitchen Island",
+      "dimensions": [
+        1800,
+        900,
+        890
+      ],
+      "color": "#e9e5de",
+      "template": "island"
+    },
+    {
+      "id": "kitchen-2",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "壁挂早餐台",
+      "en": "Wall-mounted Breakfast Bar",
+      "dimensions": [
+        1250,
+        470,
+        970
+      ],
+      "color": "#b59679",
+      "template": "breakfastbar"
+    },
+    {
+      "id": "kitchen-3",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "吊柜",
+      "en": "Wall Cabinet",
+      "dimensions": [
+        1000,
+        350,
+        700
+      ],
+      "color": "#e9e5de",
+      "template": "wallcab",
+      "keywords": "橱柜 厨房吊柜"
+    },
+    {
+      "id": "kitchen-4",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "转角橱柜",
+      "en": "Corner Base Cabinet",
+      "dimensions": [
+        1000,
+        1000,
+        900
+      ],
+      "color": "#aeb9ac",
+      "template": "cornerbasecab"
+    },
+    {
+      "id": "kitchen-5",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "高柜抽拉篮",
+      "en": "Pull-out Pantry",
+      "dimensions": [
+        450,
+        600,
+        2050
+      ],
+      "color": "#b5ad9c",
+      "template": "pantrypullout"
+    },
+    {
+      "id": "kitchen-6",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "蒸烤箱高柜",
+      "en": "Oven Tower",
+      "dimensions": [
+        600,
+        600,
+        2100
+      ],
+      "color": "#efe6d8",
+      "template": "ovencol"
+    },
+    {
+      "id": "kitchen-7",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "嵌入式烤箱柜位",
+      "en": "Built-in Oven Cabinet Bay",
+      "dimensions": [
+        620,
+        610,
+        920
+      ],
+      "color": "#acb9ac",
+      "template": "ovencavity",
+      "keywords": "嵌装烤箱空间 烤箱预留"
+    },
+    {
+      "id": "kitchen-8",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "嵌入式家电柜位",
+      "en": "Built-in Appliance Niche",
+      "dimensions": [
+        830,
+        590,
+        660
+      ],
+      "color": "#b4b4a6",
+      "template": "applianceniche",
+      "keywords": "壁龛 橱柜预留 家电空间"
+    },
+    {
+      "id": "kitchen-9",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "水槽地柜",
+      "en": "Sink Base Cabinet",
+      "dimensions": [
+        800,
+        600,
+        888
+      ],
+      "color": "#acb9ac",
+      "template": "sinkbase",
+      "keywords": "橱柜 水槽柜"
+    },
+    {
+      "id": "kitchen-10",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "灶具地柜",
+      "en": "Cooktop Base Cabinet",
+      "dimensions": [
+        800,
+        600,
+        900
+      ],
+      "color": "#acb9ac",
+      "template": "hobbase",
+      "keywords": "橱柜 灶台柜"
+    },
+    {
+      "id": "kitchen-11",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "三抽地柜",
+      "en": "Three-drawer Base Cabinet",
+      "dimensions": [
+        600,
+        600,
+        900
+      ],
+      "color": "#acb9ac",
+      "template": "drawerbase",
+      "keywords": "橱柜 厨房抽屉柜"
+    },
+    {
+      "id": "kitchen-12",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "嵌入式洗碗机柜位",
+      "en": "Built-in Dishwasher Bay",
+      "dimensions": [
+        640,
+        600,
+        900
+      ],
+      "color": "#acb9ac",
+      "template": "dishwasherbay",
+      "keywords": "橱柜"
+    },
+    {
+      "id": "kitchen-13",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "冰箱高柜柜位",
+      "en": "Tall Refrigerator Housing",
+      "dimensions": [
+        980,
+        720,
+        2250
+      ],
+      "color": "#acb9ac",
+      "template": "fridgehousing",
+      "keywords": "橱柜"
+    },
+    {
+      "id": "kitchen-14",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "地柜窄拉篮",
+      "en": "Narrow Base Pull-out",
+      "dimensions": [
+        200,
+        600,
+        900
+      ],
+      "color": "#acb9ac",
+      "template": "narrowbase",
+      "keywords": "橱柜"
+    },
+    {
+      "id": "kitchen-15",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "橱柜收口板",
+      "en": "Cabinet Filler",
+      "dimensions": [
+        80,
+        600,
+        900
+      ],
+      "color": "#acb9ac",
+      "template": "cabinetfiller"
+    },
+    {
+      "id": "kitchen-16",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "水槽",
+      "en": "Sink",
+      "dimensions": [
+        800,
+        450,
+        320
+      ],
+      "color": "#e1e6ea",
+      "template": "ksink",
+      "keywords": "洗菜盆 双槽水槽 kitchen sink"
+    },
+    {
+      "id": "kitchen-17",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "单槽水槽",
+      "en": "Single-bowl Kitchen Sink",
+      "dimensions": [
+        620,
+        470,
+        467
+      ],
+      "color": "#c7ccd1",
+      "template": "ksinksingle",
+      "keywords": "单口水槽 单盆 洗菜盆 厨房水槽 kitchen sink"
+    },
+    {
+      "id": "kitchen-18",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "备餐车",
+      "en": "Kitchen Cart",
+      "dimensions": [
+        800,
+        450,
+        820
+      ],
+      "color": "#e2cfb4",
+      "template": "cart"
+    },
+    {
+      "id": "kitchen-19",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "厨房置物架",
+      "en": "Kitchen Shelf",
+      "dimensions": [
+        800,
+        300,
+        1550
+      ],
+      "color": "#d9c3a3",
+      "template": "kitchenshelf"
+    },
+    {
+      "id": "kitchen-20",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "锅具挂架",
+      "en": "Pot Rack",
+      "dimensions": [
+        1000,
+        400,
+        310
+      ],
+      "color": "#3a3a3c",
+      "template": "potrack"
+    },
+    {
+      "id": "kitchen-21",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "上架式餐具柜",
+      "en": "Plate-rack Hutch",
+      "dimensions": [
+        1200,
+        460,
+        1900
+      ],
+      "color": "#bb9e7d",
+      "template": "platehutch"
+    },
+    {
+      "id": "kitchen-22",
+      "group": "kitchen",
+      "kind": "object",
+      "zh": "酒柜",
+      "en": "Wine Cabinet",
+      "dimensions": [
+        1000,
+        400,
+        1800
+      ],
+      "color": "#efe6d8",
+      "template": "winecab"
+    },
+    {
+      "id": "bathroom-0",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "马桶",
+      "en": "Toilet",
+      "dimensions": [
+        400,
+        700,
+        796
+      ],
+      "color": "#ffffff",
+      "template": "toilet"
+    },
+    {
+      "id": "bathroom-1",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "蹲便器",
+      "en": "Squat Toilet",
+      "dimensions": [
+        600,
+        500,
+        250
+      ],
+      "color": "#ffffff",
+      "template": "squattoilet"
+    },
+    {
+      "id": "bathroom-2",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "小便器",
+      "en": "Urinal",
+      "dimensions": [
+        350,
+        400,
+        550
+      ],
+      "color": "#fbfbf9",
+      "template": "urinal"
+    },
+    {
+      "id": "bathroom-3",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "浴室柜",
+      "en": "Vanity",
+      "dimensions": [
+        800,
+        500,
+        1960
+      ],
+      "color": "#eef1f3",
+      "template": "vanity",
+      "keywords": "卫浴柜 洗手台 洗脸盆"
+    },
+    {
+      "id": "bathroom-4",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "双盆浴室柜",
+      "en": "Double Vanity",
+      "dimensions": [
+        1200,
+        500,
+        1960
+      ],
+      "color": "#eef1f3",
+      "template": "vanity",
+      "keywords": "卫浴柜 洗手台 洗脸盆"
+    },
+    {
+      "id": "bathroom-5",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "柱盆",
+      "en": "Pedestal Sink",
+      "dimensions": [
+        570,
+        480,
+        850
+      ],
+      "color": "#e3e9e8",
+      "template": "pedestalsink",
+      "keywords": "洗手盆 洗脸盆"
+    },
+    {
+      "id": "bathroom-6",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "淋浴房",
+      "en": "Shower",
+      "dimensions": [
+        900,
+        900,
+        2030
+      ],
+      "color": "#e4edf2",
+      "template": "shower"
+    },
+    {
+      "id": "bathroom-7",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "一字玻璃淋浴隔断",
+      "en": "Walk-in Shower Screen",
+      "dimensions": [
+        1100,
+        60,
+        2050
+      ],
+      "color": "#a8c3ca",
+      "template": "walkinshower"
+    },
+    {
+      "id": "bathroom-8",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "浴缸",
+      "en": "Bathtub",
+      "dimensions": [
+        1600,
+        750,
+        560
+      ],
+      "color": "#eef3f6",
+      "template": "bathtub"
+    },
+    {
+      "id": "bathroom-9",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "转角浴缸",
+      "en": "Corner Bathtub",
+      "dimensions": [
+        1350,
+        1350,
+        560
+      ],
+      "color": "#d9e4e7",
+      "template": "cornerbath"
+    },
+    {
+      "id": "bathroom-10",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "镜柜",
+      "en": "Medicine Cabinet",
+      "dimensions": [
+        800,
+        150,
+        700
+      ],
+      "color": "#eef1f3",
+      "template": "mirrorcab"
+    },
+    {
+      "id": "bathroom-11",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "卫浴毛巾高柜",
+      "en": "Linen Tower",
+      "dimensions": [
+        420,
+        330,
+        1700
+      ],
+      "color": "#aebcbb",
+      "template": "linentower"
+    },
+    {
+      "id": "bathroom-12",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "毛巾架",
+      "en": "Towel Bar",
+      "dimensions": [
+        600,
+        120,
+        450
+      ],
+      "color": "#dfe4e8",
+      "template": "towelrack"
+    },
+    {
+      "id": "bathroom-13",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "浴室凳",
+      "en": "Shower Bench",
+      "dimensions": [
+        500,
+        350,
+        460
+      ],
+      "color": "#e7dccd",
+      "template": "showerbench"
+    },
+    {
+      "id": "bathroom-14",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "浴室置物架",
+      "en": "Bathroom Shelf",
+      "dimensions": [
+        400,
+        150,
+        190
+      ],
+      "color": "#eef1f3",
+      "template": "bathshelf"
+    },
+    {
+      "id": "bathroom-15",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "拖把池",
+      "en": "Mop Sink",
+      "dimensions": [
+        500,
+        450,
+        850
+      ],
+      "color": "#e1e6ea",
+      "template": "mopsink"
+    },
+    {
+      "id": "bathroom-16",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "墙式水龙头",
+      "en": "Wall-mounted Faucet",
+      "dimensions": [
+        160,
+        220,
+        180
+      ],
+      "color": "#e4e7ea",
+      "template": "wallfaucet",
+      "keywords": "水龙头 面盆龙头 入墙龙头 wall faucet"
+    },
+    {
+      "id": "bathroom-17",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "壁挂花洒",
+      "en": "Wall Shower Head",
+      "dimensions": [
+        240,
+        420,
+        200
+      ],
+      "color": "#e4e7ea",
+      "template": "showerhead",
+      "keywords": "花洒 淋浴头 shower head"
+    },
+    {
+      "id": "bathroom-18",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "壁挂水嘴",
+      "en": "Wall Bibcock",
+      "dimensions": [
+        80,
+        150,
+        140
+      ],
+      "color": "#e4e7ea",
+      "template": "bibcock",
+      "keywords": "水嘴 洗衣机龙头 拖把池龙头 bibcock"
+    },
+    {
+      "id": "bathroom-19",
+      "group": "bathroom",
+      "kind": "object",
+      "zh": "淋浴混水阀",
+      "en": "Shower Mixer",
+      "dimensions": [
+        180,
+        90,
+        240
+      ],
+      "color": "#d5d8dc",
+      "template": "showermixer",
+      "keywords": "混水阀 淋浴阀 shower mixer"
+    },
+    {
+      "id": "appliances-0",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "台下小冰箱",
+      "en": "Under-counter Fridge",
+      "dimensions": [
+        530,
+        560,
+        820
+      ],
+      "color": "#94a7ad",
+      "template": "minifridge"
+    },
+    {
+      "id": "appliances-1",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "卧式冷柜",
+      "en": "Chest Freezer",
+      "dimensions": [
+        950,
+        620,
+        850
+      ],
+      "color": "#bcc9ca",
+      "template": "chestfreezer"
+    },
+    {
+      "id": "appliances-2",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "标准滚筒洗衣机",
+      "en": "Standard Front-load Washer",
+      "dimensions": [
+        600,
+        600,
+        850
+      ],
+      "color": "#e6ebee",
+      "template": "washer"
+    },
+    {
+      "id": "appliances-3",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "烘干机",
+      "en": "Dryer",
+      "dimensions": [
+        600,
+        600,
+        850
+      ],
+      "color": "#e6ebee",
+      "template": "dryer"
+    },
+    {
+      "id": "appliances-4",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "洗烘叠放组合",
+      "en": "Stacked Laundry Pair",
+      "dimensions": [
+        650,
+        690,
+        1730
+      ],
+      "color": "#b1bfc2",
+      "template": "stacklaundry"
+    },
+    {
+      "id": "appliances-5",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "燃气灶",
+      "en": "Gas Stove",
+      "dimensions": [
+        750,
+        450,
+        40
+      ],
+      "color": "#dcdcdc",
+      "template": "stove"
+    },
+    {
+      "id": "appliances-6",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "咖啡机",
+      "en": "Coffee Machine",
+      "dimensions": [
+        350,
+        450,
+        400
+      ],
+      "color": "#c9ced3",
+      "template": "coffeemachine"
+    },
+    {
+      "id": "appliances-7",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "微波炉",
+      "en": "Microwave",
+      "dimensions": [
+        500,
+        400,
+        300
+      ],
+      "color": "#c9ced3",
+      "template": "microwave"
+    },
+    {
+      "id": "appliances-8",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "嵌入式烤箱",
+      "en": "Built-in Oven",
+      "dimensions": [
+        600,
+        600,
+        600
+      ],
+      "color": "#2f2f2f",
+      "template": "oven"
+    },
+    {
+      "id": "appliances-9",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "抽油烟机",
+      "en": "Range Hood",
+      "dimensions": [
+        900,
+        500,
+        650
+      ],
+      "color": "#cfd2d4",
+      "template": "hood",
+      "keywords": "油烟机"
+    },
+    {
+      "id": "appliances-10",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "电饭煲",
+      "en": "Rice Cooker",
+      "dimensions": [
+        350,
+        300,
+        280
+      ],
+      "color": "#f4f4f2",
+      "template": "ricecooker"
+    },
+    {
+      "id": "appliances-11",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "洗碗机",
+      "en": "Dishwasher",
+      "dimensions": [
+        600,
+        600,
+        840
+      ],
+      "color": "#c9ced3",
+      "template": "dishwasher"
+    },
+    {
+      "id": "appliances-12",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "饮水机",
+      "en": "Water Dispenser",
+      "dimensions": [
+        350,
+        350,
+        1160
+      ],
+      "color": "#e6ebee",
+      "template": "waterdispenser"
+    },
+    {
+      "id": "appliances-13",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "柜机空调",
+      "en": "Floor AC",
+      "dimensions": [
+        500,
+        380,
+        1800
+      ],
+      "color": "#f6f7f8",
+      "template": "aircon"
+    },
+    {
+      "id": "appliances-14",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "挂机空调",
+      "en": "Wall AC",
+      "dimensions": [
+        900,
+        250,
+        320
+      ],
+      "color": "#f6f7f8",
+      "template": "acwall"
+    },
+    {
+      "id": "appliances-15",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "空气净化器",
+      "en": "Air Purifier",
+      "dimensions": [
+        400,
+        300,
+        720
+      ],
+      "color": "#f4f4f2",
+      "template": "purifier"
+    },
+    {
+      "id": "appliances-16",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "除湿机",
+      "en": "Dehumidifier",
+      "dimensions": [
+        350,
+        300,
+        660
+      ],
+      "color": "#f4f4f2",
+      "template": "dehumidifier"
+    },
+    {
+      "id": "appliances-17",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "落地扇",
+      "en": "Pedestal Fan",
+      "dimensions": [
+        450,
+        450,
+        1200
+      ],
+      "color": "#e6ebee",
+      "template": "fan"
+    },
+    {
+      "id": "appliances-18",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "电热水器",
+      "en": "Water Heater",
+      "dimensions": [
+        800,
+        450,
+        875
+      ],
+      "color": "#f4f4f2",
+      "template": "waterheater"
+    },
+    {
+      "id": "appliances-19",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "浴霸",
+      "en": "Bath Heater",
+      "dimensions": [
+        300,
+        300,
+        150
+      ],
+      "color": "#f6f7f8",
+      "template": "bathheater"
+    },
+    {
+      "id": "appliances-20",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "扫地机器人",
+      "en": "Robot Vacuum",
+      "dimensions": [
+        350,
+        350,
+        100
+      ],
+      "color": "#3a3a3c",
+      "template": "robotvacuum"
+    },
+    {
+      "id": "appliances-21",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "65 寸电视",
+      "en": "65\" TV",
+      "dimensions": [
+        1450,
+        80,
+        886
+      ],
+      "color": "#1d1d1f",
+      "template": "tv"
+    },
+    {
+      "id": "appliances-22",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "55 寸电视",
+      "en": "55\" TV",
+      "dimensions": [
+        1230,
+        80,
+        762
+      ],
+      "color": "#1d1d1f",
+      "template": "tv"
+    },
+    {
+      "id": "appliances-23",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "吊装投影仪",
+      "en": "Ceiling-mounted Projector",
+      "dimensions": [
+        365,
+        300,
+        240
+      ],
+      "color": "#b8bfc1",
+      "template": "projector"
+    },
+    {
+      "id": "appliances-24",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "打印机",
+      "en": "Printer",
+      "dimensions": [
+        500,
+        450,
+        340
+      ],
+      "color": "#e6ebee",
+      "template": "printer"
+    },
+    {
+      "id": "appliances-25",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "高身单开门冰箱",
+      "en": "Tall Single-door Refrigerator",
+      "dimensions": [
+        595,
+        650,
+        1850
+      ],
+      "color": "#bec6c8",
+      "template": "fridgesingle"
+    },
+    {
+      "id": "appliances-26",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "上冷冻双门冰箱",
+      "en": "Top-freezer Refrigerator",
+      "dimensions": [
+        580,
+        640,
+        1610
+      ],
+      "color": "#c9cecb",
+      "template": "fridgetop"
+    },
+    {
+      "id": "appliances-27",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "上下三门冰箱",
+      "en": "Three-door Refrigerator",
+      "dimensions": [
+        600,
+        650,
+        1800
+      ],
+      "color": "#b4bcbc",
+      "template": "fridgetriple"
+    },
+    {
+      "id": "appliances-28",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "十字四门冰箱",
+      "en": "Cross-door Refrigerator",
+      "dimensions": [
+        830,
+        650,
+        1910
+      ],
+      "color": "#88999e",
+      "template": "fridgecross"
+    },
+    {
+      "id": "appliances-29",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "法式四门冰箱",
+      "en": "French-door Refrigerator",
+      "dimensions": [
+        905,
+        700,
+        1900
+      ],
+      "color": "#a6adae",
+      "template": "fridgefrench"
+    },
+    {
+      "id": "appliances-30",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "立式抽屉冷柜",
+      "en": "Upright Drawer Freezer",
+      "dimensions": [
+        600,
+        680,
+        1700
+      ],
+      "color": "#cad3d2",
+      "template": "freezerupright"
+    },
+    {
+      "id": "appliances-31",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "玻璃门酒柜冰箱",
+      "en": "Wine Cooler",
+      "dimensions": [
+        595,
+        580,
+        850
+      ],
+      "color": "#646e72",
+      "template": "winecooler"
+    },
+    {
+      "id": "appliances-32",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "上开盖波轮洗衣机",
+      "en": "Top-load Washer",
+      "dimensions": [
+        550,
+        585,
+        950
+      ],
+      "color": "#c8d0d0",
+      "template": "washertop"
+    },
+    {
+      "id": "appliances-33",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "双桶洗衣机",
+      "en": "Twin-tub Washer",
+      "dimensions": [
+        780,
+        465,
+        905
+      ],
+      "color": "#c7cdca",
+      "template": "washertwin"
+    },
+    {
+      "id": "appliances-34",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "超薄滚筒洗衣机",
+      "en": "Slim Front-load Washer",
+      "dimensions": [
+        600,
+        460,
+        850
+      ],
+      "color": "#c4c9c8",
+      "template": "washerslim"
+    },
+    {
+      "id": "appliances-35",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "洗烘一体机",
+      "en": "Washer Dryer Combo",
+      "dimensions": [
+        600,
+        660,
+        850
+      ],
+      "color": "#9aa6aa",
+      "template": "washercombo"
+    },
+    {
+      "id": "appliances-36",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "壁挂迷你洗衣机",
+      "en": "Wall-mounted Mini Washer",
+      "dimensions": [
+        550,
+        350,
+        600
+      ],
+      "color": "#c7d2d2",
+      "template": "washerwall"
+    },
+    {
+      "id": "appliances-37",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "洗鞋机",
+      "en": "Shoe Washer",
+      "dimensions": [
+        430,
+        460,
+        690
+      ],
+      "color": "#bac6c3",
+      "template": "shoewasher"
+    },
+    {
+      "id": "appliances-38",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "嵌入式四区电磁炉",
+      "en": "Four-zone Induction Cooktop",
+      "dimensions": [
+        590,
+        520,
+        60
+      ],
+      "color": "#414b50",
+      "template": "inductionbuilt"
+    },
+    {
+      "id": "appliances-39",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "便携单区电磁炉",
+      "en": "Portable Induction Hob",
+      "dimensions": [
+        300,
+        365,
+        68
+      ],
+      "color": "#566164",
+      "template": "inductionportable"
+    },
+    {
+      "id": "appliances-40",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "独立式灶烤一体机",
+      "en": "Freestanding Range",
+      "dimensions": [
+        600,
+        630,
+        900
+      ],
+      "color": "#aab0ad",
+      "template": "freestandingrange"
+    },
+    {
+      "id": "appliances-41",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "嵌入式蒸烤一体机",
+      "en": "Built-in Steam Oven",
+      "dimensions": [
+        595,
+        550,
+        455
+      ],
+      "color": "#636e72",
+      "template": "steamoven"
+    },
+    {
+      "id": "appliances-42",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "台式烤箱",
+      "en": "Countertop Oven",
+      "dimensions": [
+        490,
+        420,
+        340
+      ],
+      "color": "#929e9e",
+      "template": "counteroven"
+    },
+    {
+      "id": "appliances-43",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "抽篮式空气炸锅",
+      "en": "Basket Air Fryer",
+      "dimensions": [
+        330,
+        390,
+        340
+      ],
+      "color": "#758586",
+      "template": "airfryer"
+    },
+    {
+      "id": "appliances-44",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "侧吸式油烟机",
+      "en": "Angled Range Hood",
+      "dimensions": [
+        900,
+        410,
+        525
+      ],
+      "color": "#68777b",
+      "template": "sidehood"
+    },
+    {
+      "id": "appliances-45",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "岛台吊装油烟机",
+      "en": "Island Range Hood",
+      "dimensions": [
+        900,
+        640,
+        750
+      ],
+      "color": "#a9b4b3",
+      "template": "islandhood"
+    },
+    {
+      "id": "appliances-46",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "抽屉式洗碗机",
+      "en": "DishDrawer Dishwasher",
+      "dimensions": [
+        600,
+        570,
+        410
+      ],
+      "color": "#aab7b9",
+      "template": "dishwasherdrawer"
+    },
+    {
+      "id": "appliances-47",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "台式洗碗机",
+      "en": "Countertop Dishwasher",
+      "dimensions": [
+        550,
+        500,
+        450
+      ],
+      "color": "#cbd1ce",
+      "template": "dishwashercounter"
+    },
+    {
+      "id": "appliances-48",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "厨下净水器",
+      "en": "Under-sink Water Purifier",
+      "dimensions": [
+        165,
+        420,
+        415
+      ],
+      "color": "#c2cdcd",
+      "template": "purifierunder"
+    },
+    {
+      "id": "appliances-49",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "天花嵌入式空调",
+      "en": "Ceiling Cassette AC",
+      "dimensions": [
+        840,
+        840,
+        240
+      ],
+      "color": "#d1d7d1",
+      "template": "accassette"
+    },
+    {
+      "id": "appliances-50",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "空调外机",
+      "en": "Outdoor AC Condenser",
+      "dimensions": [
+        850,
+        355,
+        660
+      ],
+      "color": "#b8c4c5",
+      "template": "acoutdoor"
+    },
+    {
+      "id": "appliances-51",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "塔扇",
+      "en": "Tower Fan",
+      "dimensions": [
+        295,
+        295,
+        1040
+      ],
+      "color": "#879798",
+      "template": "towerfan"
+    },
+    {
+      "id": "appliances-52",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "油汀取暖器",
+      "en": "Oil-filled Radiator",
+      "dimensions": [
+        530,
+        260,
+        650
+      ],
+      "color": "#c3c9c3",
+      "template": "oilheater"
+    },
+    {
+      "id": "appliances-53",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "加湿器",
+      "en": "Humidifier",
+      "dimensions": [
+        240,
+        240,
+        340
+      ],
+      "color": "#a5bdc0",
+      "template": "humidifier"
+    },
+    {
+      "id": "appliances-54",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "燃气热水器",
+      "en": "Tankless Gas Water Heater",
+      "dimensions": [
+        355,
+        175,
+        590
+      ],
+      "color": "#bec9ca",
+      "template": "waterheatergas"
+    },
+    {
+      "id": "appliances-55",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "立式储水热水器",
+      "en": "Floor-standing Water Heater",
+      "dimensions": [
+        550,
+        550,
+        1550
+      ],
+      "color": "#c2ccca",
+      "template": "waterheaterfloor"
+    },
+    {
+      "id": "appliances-56",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "扫拖机器人带基站",
+      "en": "Robot Vacuum with Dock",
+      "dimensions": [
+        460,
+        640,
+        550
+      ],
+      "color": "#96a8aa",
+      "template": "vacuumdock"
+    },
+    {
+      "id": "appliances-57",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "立式无线吸尘器",
+      "en": "Cordless Stick Vacuum",
+      "dimensions": [
+        270,
+        320,
+        1200
+      ],
+      "color": "#86979a",
+      "template": "stickvacuum"
+    },
+    {
+      "id": "appliances-58",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "桌面显示器",
+      "en": "Desktop Monitor",
+      "dimensions": [
+        615,
+        220,
+        460
+      ],
+      "color": "#687678",
+      "template": "monitor"
+    },
+    {
+      "id": "appliances-59",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "条形音响",
+      "en": "Soundbar",
+      "dimensions": [
+        900,
+        115,
+        75
+      ],
+      "color": "#596769",
+      "template": "soundbar"
+    },
+    {
+      "id": "appliances-60",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "下冷冻双门冰箱",
+      "en": "Bottom-freezer Refrigerator",
+      "dimensions": [
+        700,
+        700,
+        1800
+      ],
+      "color": "#dfe4e8",
+      "template": "fridgebottom"
+    },
+    {
+      "id": "appliances-61",
+      "group": "appliances",
+      "kind": "object",
+      "zh": "左右对开门冰箱",
+      "en": "Side-by-side Refrigerator",
+      "dimensions": [
+        910,
+        700,
+        1800
+      ],
+      "color": "#c9ced3",
+      "template": "fridgeside"
+    },
+    {
+      "id": "decor-0",
+      "group": "decor",
+      "kind": "object",
+      "zh": "落地灯",
+      "en": "Floor Lamp",
+      "dimensions": [
+        450,
+        450,
+        1580
+      ],
+      "color": "#3d3a34",
+      "template": "floorlamp"
+    },
+    {
+      "id": "decor-1",
+      "group": "decor",
+      "kind": "object",
+      "zh": "台灯",
+      "en": "Table Lamp",
+      "dimensions": [
+        260,
+        260,
+        440
+      ],
+      "color": "#e8dccb",
+      "template": "tablelamp"
+    },
+    {
+      "id": "decor-2",
+      "group": "decor",
+      "kind": "object",
+      "zh": "餐吊灯",
+      "en": "Pendant Light",
+      "dimensions": [
+        400,
+        400,
+        520
+      ],
+      "color": "#c18f61",
+      "template": "ceilingpendant"
+    },
+    {
+      "id": "decor-3",
+      "group": "decor",
+      "kind": "object",
+      "zh": "地毯",
+      "en": "Rug",
+      "dimensions": [
+        2400,
+        1700,
+        14
+      ],
+      "color": "#d9cbb8",
+      "template": "rug"
+    },
+    {
+      "id": "decor-4",
+      "group": "decor",
+      "kind": "object",
+      "zh": "飘窗垫",
+      "en": "Bay Cushion",
+      "dimensions": [
+        520,
+        1800,
+        700
+      ],
+      "color": "#e7dccd",
+      "template": "baycushion"
+    },
+    {
+      "id": "decor-5",
+      "group": "decor",
+      "kind": "object",
+      "zh": "穿衣镜",
+      "en": "Floor Mirror",
+      "dimensions": [
+        500,
+        350,
+        1660
+      ],
+      "color": "#e6ebee",
+      "template": "mirror"
+    },
+    {
+      "id": "decor-6",
+      "group": "decor",
+      "kind": "object",
+      "zh": "绿植",
+      "en": "Plant",
+      "dimensions": [
+        500,
+        500,
+        1300
+      ],
+      "color": "#a9c39b",
+      "template": "plant"
+    },
+    {
+      "id": "decor-7",
+      "group": "decor",
+      "kind": "object",
+      "zh": "大绿植",
+      "en": "Large Plant",
+      "dimensions": [
+        700,
+        700,
+        1460
+      ],
+      "color": "#9dbb8c",
+      "template": "plant"
+    },
+    {
+      "id": "decor-8",
+      "group": "decor",
+      "kind": "object",
+      "zh": "屏风",
+      "en": "Folding Screen",
+      "dimensions": [
+        1600,
+        400,
+        1750
+      ],
+      "color": "#d8c2a2",
+      "template": "screen"
+    },
+    {
+      "id": "decor-9",
+      "group": "decor",
+      "kind": "object",
+      "zh": "壁炉",
+      "en": "Fireplace",
+      "dimensions": [
+        1200,
+        400,
+        1060
+      ],
+      "color": "#cfc6b8",
+      "template": "fireplace"
+    },
+    {
+      "id": "decor-10",
+      "group": "decor",
+      "kind": "object",
+      "zh": "鱼缸",
+      "en": "Aquarium",
+      "dimensions": [
+        1200,
+        450,
+        1240
+      ],
+      "color": "#cfe3ea",
+      "template": "aquarium"
+    },
+    {
+      "id": "decor-11",
+      "group": "decor",
+      "kind": "object",
+      "zh": "落地钟",
+      "en": "Grandfather Clock",
+      "dimensions": [
+        500,
+        350,
+        2000
+      ],
+      "color": "#6b5d4c",
+      "template": "grandfatherclock"
+    },
+    {
+      "id": "leisure-0",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "立式钢琴",
+      "en": "Upright Piano",
+      "dimensions": [
+        1500,
+        600,
+        1280
+      ],
+      "color": "#1f1d1b",
+      "template": "piano"
+    },
+    {
+      "id": "leisure-1",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "数码钢琴",
+      "en": "Digital Piano",
+      "dimensions": [
+        1300,
+        400,
+        740
+      ],
+      "color": "#1f1d1b",
+      "template": "digitalpiano"
+    },
+    {
+      "id": "leisure-2",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "画架",
+      "en": "Easel",
+      "dimensions": [
+        600,
+        500,
+        1600
+      ],
+      "color": "#d9c3a3",
+      "template": "easel"
+    },
+    {
+      "id": "leisure-3",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "跑步机",
+      "en": "Treadmill",
+      "dimensions": [
+        800,
+        1800,
+        1300
+      ],
+      "color": "#3a3a3c",
+      "template": "treadmill"
+    },
+    {
+      "id": "leisure-4",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "动感单车",
+      "en": "Exercise Bike",
+      "dimensions": [
+        550,
+        1150,
+        1200
+      ],
+      "color": "#6b777a",
+      "template": "exercisebike"
+    },
+    {
+      "id": "leisure-5",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "瑜伽垫",
+      "en": "Yoga Mat",
+      "dimensions": [
+        1800,
+        600,
+        114
+      ],
+      "color": "#c9a98a",
+      "template": "yogamat"
+    },
+    {
+      "id": "leisure-6",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "哑铃架",
+      "en": "Dumbbell Rack",
+      "dimensions": [
+        1000,
+        500,
+        800
+      ],
+      "color": "#3a3a3c",
+      "template": "dumbbellrack"
+    },
+    {
+      "id": "leisure-7",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "台球桌",
+      "en": "Pool Table",
+      "dimensions": [
+        2400,
+        1300,
+        840
+      ],
+      "color": "#2f5d62",
+      "template": "pooltable"
+    },
+    {
+      "id": "leisure-8",
+      "group": "leisure",
+      "kind": "object",
+      "zh": "乒乓球桌",
+      "en": "Table Tennis Table",
+      "dimensions": [
+        1525,
+        2740,
+        760
+      ],
+      "color": "#618285",
+      "template": "pingpong"
+    },
+    {
+      "id": "outdoor-0",
+      "group": "outdoor",
+      "kind": "object",
+      "zh": "户外遮阳伞",
+      "en": "Patio Umbrella",
+      "dimensions": [
+        2400,
+        2400,
+        2400
+      ],
+      "color": "#c19775",
+      "template": "patioumbrella"
+    },
+    {
+      "id": "outdoor-1",
+      "group": "outdoor",
+      "kind": "object",
+      "zh": "长槽种植箱",
+      "en": "Raised Planter",
+      "dimensions": [
+        1100,
+        420,
+        610
+      ],
+      "color": "#a88666",
+      "template": "planterbox"
+    },
+    {
+      "id": "outdoor-2",
+      "group": "outdoor",
+      "kind": "object",
+      "zh": "球形烤炉",
+      "en": "Kettle Grill",
+      "dimensions": [
+        620,
+        630,
+        970
+      ],
+      "color": "#6a7173",
+      "template": "charcoalgrill"
+    },
+    {
+      "id": "outdoor-3",
+      "group": "outdoor",
+      "kind": "object",
+      "zh": "折叠晾衣翼架",
+      "en": "Folding Drying Rack",
+      "dimensions": [
+        1500,
+        580,
+        1100
+      ],
+      "color": "#92a8a7",
+      "template": "dryingrack"
+    },
+    {
+      "id": "wall-ext",
+      "zh": "外墙",
+      "en": "Exterior Wall",
+      "group": "walls",
+      "kind": "wall",
+      "wall": {
+        "kind": "e",
+        "thickness": 240,
+        "height": 3000
+      },
+      "hintZh": "240 mm"
+    },
+    {
+      "id": "wall-bearing",
+      "zh": "承重墙",
+      "en": "Load-bearing Wall",
+      "group": "walls",
+      "kind": "wall",
+      "wall": {
+        "kind": "b",
+        "thickness": 240,
+        "height": 3000
+      },
+      "hintZh": "240 mm"
+    },
+    {
+      "id": "wall-partition",
+      "zh": "隔墙",
+      "en": "Partition",
+      "group": "walls",
+      "kind": "wall",
+      "wall": {
+        "kind": "n",
+        "thickness": 120,
+        "height": 3000
+      },
+      "hintZh": "120 mm"
+    },
+    {
+      "id": "wall-low",
+      "zh": "矮墙",
+      "en": "Half Wall",
+      "group": "walls",
+      "kind": "wall",
+      "wall": {
+        "kind": "low",
+        "thickness": 120,
+        "height": 1000
+      },
+      "hintZh": "高 1000 mm",
+      "hintEn": "1000 mm high"
+    },
+    {
+      "id": "room",
+      "zh": "房间",
+      "en": "Room",
+      "group": "spaces",
+      "kind": "room",
+      "hintZh": "拖矩形",
+      "hintEn": "Drag a rectangle"
+    },
+    {
+      "id": "hole",
+      "zh": "楼板洞",
+      "en": "Floor Opening",
+      "group": "spaces",
+      "kind": "hole",
+      "hintZh": "拖矩形",
+      "hintEn": "Drag a rectangle"
+    },
+    {
+      "id": "door",
+      "zh": "门",
+      "en": "Swing Door",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "door",
+        "width": 880
+      }
+    },
+    {
+      "id": "doorway",
+      "zh": "门洞",
+      "en": "Doorway",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "door",
+        "width": 1000,
+        "leaf": false
+      }
+    },
+    {
+      "id": "window",
+      "zh": "窗户",
+      "en": "Window",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "window",
+        "width": 1200,
+        "sill": 900,
+        "head": 2400
+      }
+    },
+    {
+      "id": "frenchwindow",
+      "zh": "落地窗",
+      "en": "Full-height Window",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "window",
+        "width": 1800,
+        "sill": 100,
+        "head": 2600
+      }
+    },
+    {
+      "id": "clerestory",
+      "zh": "高侧窗",
+      "en": "Clerestory Window",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "window",
+        "width": 1600,
+        "sill": 1900,
+        "head": 2550
+      }
+    },
+    {
+      "id": "ribbonwindow",
+      "zh": "厨房横窗",
+      "en": "Kitchen Ribbon Window",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "window",
+        "width": 1800,
+        "sill": 1100,
+        "head": 1750
+      }
+    },
+    {
+      "id": "slide",
+      "zh": "推拉门",
+      "en": "Sliding Door",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "slide",
+        "width": 1600
+      }
+    },
+    {
+      "id": "arch",
+      "zh": "通高连通口",
+      "en": "Full-height Passage",
+      "group": "openings",
+      "kind": "opening",
+      "opening": {
+        "kind": "passage",
+        "width": 1400,
+        "fullHeight": true
+      },
+      "hintZh": "地面到墙顶",
+      "hintEn": "Floor to wall top"
+    },
+    {
+      "id": "stairs",
+      "group": "levels",
+      "kind": "object",
+      "zh": "楼梯",
+      "en": "Staircase",
+      "dimensions": [
+        1000,
+        3000,
+        3000
+      ],
+      "color": "#d9c3a3",
+      "template": "stairs"
+    },
+    {
+      "id": "switchbackstairs",
+      "group": "levels",
+      "kind": "object",
+      "zh": "双跑折返楼梯",
+      "en": "Switchback Staircase",
+      "dimensions": [
+        1950,
+        2950,
+        3000
+      ],
+      "color": "#bda384",
+      "template": "switchbackstairs"
+    },
+    {
+      "id": "spiralstairs",
+      "group": "levels",
+      "kind": "object",
+      "zh": "螺旋楼梯",
+      "en": "Spiral Staircase",
+      "dimensions": [
+        1600,
+        1600,
+        3000
+      ],
+      "color": "#a89075",
+      "template": "spiralstairs"
+    },
+    {
+      "id": "entrysteps",
+      "group": "levels",
+      "kind": "object",
+      "zh": "入户台阶",
+      "en": "Entry Steps",
+      "dimensions": [
+        1450,
+        880,
+        450
+      ],
+      "color": "#a5a8a3",
+      "template": "entrysteps"
+    },
+    {
+      "id": "ramp",
+      "group": "levels",
+      "kind": "object",
+      "zh": "坡道",
+      "en": "Ramp",
+      "dimensions": [
+        1150,
+        2600,
+        300
+      ],
+      "color": "#a8aba6",
+      "template": "ramp"
+    },
+    {
+      "id": "column",
+      "group": "structures",
+      "kind": "object",
+      "zh": "柱子",
+      "en": "Column",
+      "dimensions": [
+        300,
+        300,
+        3000
+      ],
+      "color": "#d9c3a3",
+      "template": "column"
+    },
+    {
+      "id": "roundcolumn",
+      "group": "structures",
+      "kind": "object",
+      "zh": "圆柱",
+      "en": "Round Column",
+      "dimensions": [
+        400,
+        400,
+        3000
+      ],
+      "color": "#b9afa1",
+      "template": "roundcolumn"
+    },
+    {
+      "id": "ceilingbeam",
+      "group": "structures",
+      "kind": "object",
+      "zh": "顶梁",
+      "en": "Ceiling Beam",
+      "dimensions": [
+        2800,
+        240,
+        320
+      ],
+      "color": "#b3a899",
+      "template": "ceilingbeam"
+    },
+    {
+      "id": "slatpartition",
+      "group": "structures",
+      "kind": "object",
+      "zh": "木格栅隔断",
+      "en": "Slatted Partition",
+      "dimensions": [
+        1500,
+        120,
+        2800
+      ],
+      "color": "#b5916e",
+      "template": "slatpartition"
+    },
+    {
+      "id": "balustrade",
+      "group": "structures",
+      "kind": "object",
+      "zh": "竖杆栏杆",
+      "en": "Picket Railing",
+      "dimensions": [
+        1600,
+        120,
+        1050
+      ],
+      "color": "#718183",
+      "template": "balustrade"
+    },
+    {
+      "id": "glassrail",
+      "group": "structures",
+      "kind": "object",
+      "zh": "玻璃栏板",
+      "en": "Glass Balustrade",
+      "dimensions": [
+        1600,
+        120,
+        1050
+      ],
+      "color": "#92b4bd",
+      "template": "glassrail"
+    },
+    {
+      "id": "raiseddeck",
+      "group": "levels",
+      "kind": "object",
+      "zh": "抬高地台",
+      "en": "Raised Platform",
+      "dimensions": [
+        1500,
+        1200,
+        240
+      ],
+      "color": "#b99977",
+      "template": "raiseddeck"
+    }
+  ]
+}
