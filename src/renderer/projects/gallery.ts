@@ -50,6 +50,7 @@ export class Gallery {
   private modal: ModalState = null
   private blobUrls = new Set<string>()
   private renderToken = 0
+  private thumbObserver?: IntersectionObserver
 
   constructor(cb: GalleryCallbacks){
     this.cb = cb
@@ -103,6 +104,7 @@ export class Gallery {
   }
 
   private revokeThumbs(){
+    this.thumbObserver?.disconnect()
     for (const u of this.blobUrls) URL.revokeObjectURL(u)
     this.blobUrls.clear()
   }
@@ -121,8 +123,7 @@ export class Gallery {
     if (!this.root) return
     document.title = tr('立家', 'Lihome')
     this.revokeThumbs()
-    const token = ++this.renderToken
-    const list = this.filtered()
+    this.renderToken++
     this.root.innerHTML = `
       <div class="pj-head">
         <div class="pj-brand"><span class="pj-mark"></span><span>${esc(tr('立家', 'Lihome'))}</span></div>
@@ -140,11 +141,11 @@ export class Gallery {
         <button class="btn primary" id="pjNewBtn">＋ ${esc(tr('新建项目', 'New project'))}</button>
       </div>
       <div class="pj-main">
-        ${this.projects.length === 0 ? this.hero() : this.grid(list)}
+        ${this.projects.length === 0 ? this.hero() : this.grid(this.filtered())}
       </div>
       <div class="pj-modal ${this.modal ? 'show' : ''}" id="pjModal">${this.modalHTML()}</div>`
     this.bind()
-    void this.hydrateThumbs(token)
+    this.observeThumbs()
   }
 
   private hero(){
@@ -231,13 +232,11 @@ export class Gallery {
     const root = this.root!
     root.querySelector<HTMLInputElement>('#pjSearch')?.addEventListener('input', (e) => {
       this.q = (e.target as HTMLInputElement).value
-      this.render()
-      const s = this.root?.querySelector<HTMLInputElement>('#pjSearch')
-      if (s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length) }
+      if (this.projects.length) this.renderGrid()
     })
     root.querySelector<HTMLSelectElement>('#pjSort')?.addEventListener('change', (e) => {
       this.sort = (e.target as HTMLSelectElement).value as typeof this.sort
-      this.render()
+      if (this.projects.length) this.renderGrid()
     })
     root.querySelector('#pjNewBtn')?.addEventListener('click', () => this.showNew('blank'))
     root.querySelectorAll<HTMLElement>('[data-import]').forEach((el) => {
@@ -254,6 +253,24 @@ export class Gallery {
     root.querySelectorAll<HTMLElement>('[data-lang]').forEach((el) => {
       el.addEventListener('click', () => this.setLang(el.dataset.lang as Lang))
     })
+    root.querySelector('#pjCancel')?.addEventListener('click', () => { this.modal = null; this.render() })
+    root.querySelector('#pjConfirm')?.addEventListener('click', () => void this.confirm())
+    root.querySelector('#pjModal')?.addEventListener('click', (e) => {
+      if (e.target === root.querySelector('#pjModal')) { this.modal = null; this.render() }
+    })
+    this.bindGrid()
+  }
+
+  private renderGrid(){
+    this.revokeThumbs()
+    this.renderToken++
+    this.root!.querySelector('.pj-main')!.innerHTML = this.grid(this.filtered())
+    this.bindGrid()
+    this.observeThumbs()
+  }
+
+  private bindGrid(){
+    const root = this.root!
     root.querySelectorAll<HTMLElement>('[data-open]').forEach((el) => {
       el.addEventListener('click', (e) => {
         if ((e.target as HTMLElement).closest('[data-act]')) return
@@ -277,11 +294,7 @@ export class Gallery {
         if (this.modal) this.render()
       })
     })
-    root.querySelector('#pjCancel')?.addEventListener('click', () => { this.modal = null; this.render() })
-    root.querySelector('#pjConfirm')?.addEventListener('click', () => void this.confirm())
-    root.querySelector('#pjModal')?.addEventListener('click', (e) => {
-      if (e.target === root.querySelector('#pjModal')) { this.modal = null; this.render() }
-    })
+
   }
 
   private async confirm(){
@@ -335,31 +348,42 @@ export class Gallery {
     this.render()
   }
 
-  private async hydrateThumbs(token: number){
-    const root = this.root
-    if (!root) return
-    const cards = [...root.querySelectorAll<HTMLElement>('[data-thumb]')]
-    for (const el of cards){
-      if (token !== this.renderToken || !el.isConnected) return
-      const id = el.dataset.thumb!
-      const meta = this.projects.find((p) => p.id === id)
-      try {
-        if (meta?.thumbUpdatedAt){
-          const bytes = await window.desktop!.projects.thumbnail(id)
-          if (bytes && token === this.renderToken && el.isConnected){
-            const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
-            const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' }))
-            this.blobUrls.add(url)
-            el.innerHTML = `<img src="${url}" alt="">`
-            continue
-          }
+  private observeThumbs(){
+    const root = this.root!
+    const token = this.renderToken
+    const metadata = new Map(this.projects.map(project => [project.id, project]))
+    const observer = new IntersectionObserver(entries => {
+      if (token !== this.renderToken || this.thumbObserver !== observer) return
+      for (const { target, isIntersecting } of entries){
+        if (!isIntersecting || !(target instanceof HTMLElement)) continue
+        observer.unobserve(target)
+        const meta = metadata.get(target.dataset.thumb ?? '')
+        if (meta) void this.hydrateThumb(target, meta, token)
+      }
+    }, {root, rootMargin:'200px 0px'})
+    this.thumbObserver = observer
+    root.querySelectorAll('[data-thumb]').forEach(el => observer.observe(el))
+  }
+
+  private async hydrateThumb(el: HTMLElement, meta: ProjectMeta, token: number){
+    const current = () => token === this.renderToken && el.isConnected
+    try {
+      if (meta.thumbUpdatedAt){
+        const bytes = await window.desktop!.projects.thumbnail(meta.id)
+        if (!current()) return
+        if (bytes){
+          const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+          const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' }))
+          this.blobUrls.add(url)
+          el.innerHTML = `<img src="${url}" alt="">`
+          return
         }
-        const doc = await window.desktop!.projects.read(id)
-        if (doc && token === this.renderToken && el.isConnected){
-          const level = doc.levels.find((l) => l.id === doc.activeLevelId) ?? doc.levels[0]
-          el.innerHTML = shellPreviewSVG(level.shell)
-        }
-      } catch {}
-    }
+      }
+      const doc = await window.desktop!.projects.read(meta.id)
+      if (doc && current()){
+        const level = doc.levels.find(l => l.id === doc.activeLevelId) ?? doc.levels[0]
+        el.innerHTML = shellPreviewSVG(level.shell)
+      }
+    } catch {}
   }
 }

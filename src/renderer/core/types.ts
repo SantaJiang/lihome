@@ -86,6 +86,7 @@ export interface GroundPoint {
 export interface View3DAPI {
   enter(): Promise<void>
   exit(): Promise<void>
+  releaseScene(): void
   relang(): void
   sync(force?: boolean): void
   shot(): void

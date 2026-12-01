@@ -15,6 +15,7 @@ export type MoveFurnitureDrag = FurnitureStart & {
   oy: number
   targetMode?: PlacementTarget | null
   allowFreePlacement: boolean
+  independent: boolean
   copy: boolean
   copyItem?: Furniture
   candidate?: Furniture | null

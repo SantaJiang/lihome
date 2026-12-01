@@ -64,6 +64,9 @@ export class WallOcclusion {
   private aspect = 0
   private nextScan = 0
   private fading = false
+  private shadowsChanged = 0
+
+  get shadowRevision(){ return this.shadowsChanged }
 
   setModel(groups: { root: Object3D; levelId: string; samples: Sample[] }[]) {
     this.clear()
@@ -165,14 +168,20 @@ export class WallOcclusion {
       })
       eachMaterial(part.faded,m => { m.opacity = opacity })
       part.mesh.material = part.faded
-      part.mesh.castShadow = false
+      if (part.mesh.castShadow){
+        part.mesh.castShadow = false
+        this.shadowsChanged++
+      }
     }
     return touched.size > 0
   }
 
   private restorePart(part: Part){
     part.mesh.material = part.original
-    part.mesh.castShadow = part.shadows
+    if (part.mesh.castShadow !== part.shadows){
+      part.mesh.castShadow = part.shadows
+      this.shadowsChanged++
+    }
   }
 
   restore(){

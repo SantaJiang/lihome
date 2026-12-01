@@ -74,8 +74,10 @@ if (!gotLock) {
     installSecurity()
     installIpc()
     const packs = app.isPackaged ? join(process.resourcesPath, 'asset-packs') : join(app.getAppPath(), 'assets/packs')
-    await assets.init(join(packs, 'default.json'), join(packs, 'ikea.lihome-assets'))
-    await initProjectStore()
+    await Promise.all([
+      assets.init(join(packs, 'default.json'), join(packs, 'ikea.lihome-assets')),
+      initProjectStore()
+    ])
     installProjectIpc(trusted)
 
     createWindow()

@@ -63,7 +63,7 @@ async function waitFile(path: string, timeout = 15_000){
   throw new Error(`file not written: ${path}`)
 }
 
-test('app boots offline, loads the exact default plan, and runs 3D', async () => {
+test('app boots offline, loads the exact default plan, and runs 3D', { tag: '@smoke' }, async () => {
   const ctx = await launch()
   try {
     const info = await ctx.page.evaluate(() => ({
@@ -85,9 +85,7 @@ test('app boots offline, loads the exact default plan, and runs 3D', async () =>
     const requests: string[] = []
     ctx.page.on('request', (r) => requests.push(r.url()))
     await ctx.page.keyboard.press('t')
-    await ctx.page.waitForFunction(() => document.querySelector('#stage')?.classList.contains('is3d'), null, { timeout: 15_000 })
-    await ctx.page.waitForTimeout(2500)
-    expect(await ctx.page.evaluate(() => document.body.classList.contains('m3d'))).toBe(true)
+    await expect(ctx.page.locator('body.m3d:not(.busy) #stage.is3d canvas').first()).toBeVisible()
     expect(requests.every((u) => u.startsWith('app://lihome/') || u.startsWith('data:') || u.startsWith('blob:'))).toBe(true)
     expect(ctx.errors).toEqual([])
   } finally {
@@ -188,22 +186,20 @@ test('text inputs keep native undo instead of undoing furniture', async () => {
   }
 })
 
-test('plan and language persist across restarts', async () => {
+test('plan and language persist across restarts', { tag: '@smoke' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'floorcraft-persist-'))
   const launchIn = async () => {
     const app = await electron.launch({ args: process.platform === 'linux' ? ['--no-sandbox', '.'] : ['.'], cwd: root, env: { ...process.env, FLOORCRAFT_USER_DATA: dir, FLOORCRAFT_E2E: 'editor' } })
     const page = await app.firstWindow()
     await page.waitForSelector('#gRooms .room')
-    await page.waitForTimeout(400)
     return { app, page }
   }
   let ctx = await launchIn()
   try {
     await ctx.page.locator('.item[data-key="1:4"]').click()
-    await ctx.page.waitForTimeout(250)
+    await expect(ctx.page.locator('#gFurn .furn')).toHaveCount(47)
     await menuItem(ctx.app, ['语言', 'English'])
-    await ctx.page.waitForTimeout(400)
-    expect(await ctx.page.evaluate(() => document.documentElement.lang)).toBe('en')
+    await expect(ctx.page.locator('html')).toHaveAttribute('lang', 'en')
   } finally {
     await ctx.app.close()
   }

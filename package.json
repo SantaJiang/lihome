@@ -1,6 +1,6 @@
 {
   "name": "lihome",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "private": true,
   "description": "立家 Lihome — a 1:1 desktop port of the floorplan-3d HTML app",
   "productName": "Lihome",
@@ -22,6 +22,8 @@
     "test:watch": "vitest",
     "test:parity": "pnpm build:web && playwright test -c playwright.parity.config.ts",
     "test:electron": "pnpm build && playwright test -c playwright.electron.config.ts",
+    "test:parity:smoke": "pnpm test:parity --grep @smoke",
+    "test:electron:smoke": "pnpm test:electron --grep @smoke",
     "check:reference": "node scripts/check-reference.mjs",
     "check:parity-map": "node scripts/check-parity-map.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",

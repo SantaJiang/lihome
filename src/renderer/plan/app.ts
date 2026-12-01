@@ -46,6 +46,7 @@ import { DEFAULT_STOREY_HEIGHT, type Furniture, type Level, type MeasurePoint, t
 import type { GroundPoint, LayerKey, LibItem, Selection, Tool, View3DAPI } from '../core/types'
 import { $, svg } from './dom'
 import { PlanPinch } from './pointer-view'
+import { PointerFrame } from '../core/pointer-frame'
 import { updateFurnitureDrag, type CanvasDrag, type MoveFurnitureDrag, type PlacementTarget } from './furniture-drag'
 import { WallDrag, wallDragKind } from './wall-drag'
 import { customOpeningsSVG, customWallsSVG, legacyDimensionsSVG, legacyOpeningsSVG, legacyWallsSVG, ptsAttr } from './structure-svg'
@@ -136,7 +137,7 @@ function renderRooms(){
     const sill = ([a,b,c,d]: Rect) => `<rect x="${a}" y="${b}" width="${c-a}" height="${d-b}" fill="#e2dacb" stroke="#b9b0a0" stroke-width="1" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
     DOORS.forEach(d => s += sill(d.rect)); SLIDES.forEach(d => s += sill(d.rect));
   }
-  $('#gRooms').innerHTML = s;
+  updateLayer($('#gRooms'),s);
 }
 
 let showClearance = false;
@@ -152,6 +153,32 @@ function planFurniture(f: Furniture, ctx: PlacementContext | null){
 
 let furnitureLayer: FurnitureLayer, embeddedLayer: FurnitureLayer;
 
+type PlanFurniture = Furniture & Partial<ReturnType<typeof resolvedPlacement>>;
+const furnitureShapes = new WeakMap<Furniture, {key: string; icon: string}>();
+
+function furnitureDrawing(f: PlanFurniture, source: Furniture = f): FurnitureDrawing {
+  const size = Math.min(f.w,f.d);
+  const label = size >= 380 && !NOLABEL.includes(f.type)
+    ? `<text transform="rotate(${-f.rot})" font-size="${Math.max(80,Math.min(170,size*.2))}" text-anchor="middle" dominant-baseline="central" fill="#4a443c" opacity=".8" pointer-events="none">${esc(activeObjectName(f))}</text>` : '';
+  const type = iconFor(f.type,f.assetRef), pending = f.kind === 'pending';
+  const key = `${type}|${f.w}|${f.d}|${f.color}|${f.mirrored}|${pending}`;
+  let shape = furnitureShapes.get(source);
+  if (shape?.key !== key){
+    const icon = pending ? `<rect x="${-f.w/2}" y="${-f.d/2}" width="${f.w}" height="${f.d}" fill="#b5653a" fill-opacity=".15" stroke="#b5653a" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`
+      : furnSVG(type,f.w,f.d,f.color);
+    shape = {key,icon:f.mirrored ? `<g transform="scale(-1 1)">${icon}</g>` : icon};
+    furnitureShapes.set(source,shape);
+  }
+  return {id:f.id,placement:f.kind,transform:`translate(${f.cx} ${f.cy}) rotate(${f.rot})`,content:shape.icon+label};
+}
+
+const layerMarkup = new WeakMap<Element,string>();
+function updateLayer(layer: Element, markup: string){
+  if (layerMarkup.get(layer) === markup) return;
+  layer.innerHTML = markup;
+  layerMarkup.set(layer,markup);
+}
+
 function renderFurn(){
   const g = $<SVGGElement>('#gFurn');
   furnitureLayer ??= new FurnitureLayer(g);
@@ -165,23 +192,14 @@ function renderFurn(){
   g.setAttribute('display', ui.layers.furn ? 'inline' : 'none');
   const ctx = window.desktop ? currentPlacements() : null;
   const list = drag?.kind === 'move' && drag.copyItem && !drag.targetMode ? [...state.furniture,drag.copyItem] : state.furniture;
-  const items: (Furniture & Partial<ReturnType<typeof resolvedPlacement>>)[] = ctx ? list.map(f => planFurniture(f,ctx)).sort((a,b) => a.base-b.base) : list;
+  const items = list.map(source => ({source, item:planFurniture(source,ctx)}));
+  if (ctx) items.sort((a,b) => a.item.base!-b.item.base!);
   if (ctx){
     const layer = $('#gClearance');
-    if (layer) layer.innerHTML = showClearance && ui.layers.furn ? items.filter(f => f.kind === 'floor').map(clearanceSVG).join('') : '';
+    if (layer) updateLayer(layer,showClearance && ui.layers.furn ? items.map(({item}) => item.kind === 'floor' ? clearanceSVG(item) : '').join('') : '');
   }
-  const drawingFor = (f: Furniture & Partial<ReturnType<typeof resolvedPlacement>>): FurnitureDrawing => {
-    const fs = Math.max(80, Math.min(170, Math.min(f.w,f.d)*.2));
-    const label = Math.min(f.w,f.d) >= 380 && !NOLABEL.includes(f.type)
-      ? `<text transform="rotate(${-f.rot})" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#4a443c" opacity=".8" pointer-events="none">${esc(activeObjectName(f))}</text>` : '';
-    const pending = f.kind === 'pending';
-    const icon = pending ? `<rect x="${-f.w/2}" y="${-f.d/2}" width="${f.w}" height="${f.d}" fill="#b5653a" fill-opacity=".15" stroke="#b5653a" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>`
-      : furnSVG(iconFor(f.type,f.assetRef),f.w,f.d,f.color);
-    const shape = f.mirrored ? `<g transform="scale(-1 1)">${icon}</g>` : icon;
-    return {id:f.id, placement:ctx ? f.kind : undefined, transform:`translate(${f.cx} ${f.cy}) rotate(${f.rot})`, content:shape+label};
-  };
   const regular: FurnitureDrawing[] = [], recessed: FurnitureDrawing[] = [];
-  for (const f of items) (f.kind === 'recess' ? recessed : regular).push(drawingFor(f));
+  for (const {item,source} of items) (item.kind === 'recess' ? recessed : regular).push(furnitureDrawing(item,source));
   if (ctx && planPlacementPreview){
     const f = planFurniture(planPlacementPreview,ctx);
     (f.kind === 'recess' ? recessed : regular).push({
@@ -304,7 +322,7 @@ function renderMeasure(){
   let s = state.measures.map((m,i) => one(m.a,m.b,false,i)).join('');
   if (ui.mA && ui.mCur) s += one(ui.mA, ui.mCur, true);
   if (ui.mA) s += `<circle cx="${ui.mA.x}" cy="${ui.mA.y}" r="${3*k}" fill="#2f5d62"/>`;
-  $('#gMeasure').innerHTML = s;
+  updateLayer($('#gMeasure'),s);
 }
 
 function renderSel(){
@@ -315,9 +333,8 @@ function renderSel(){
     const move = drag?.kind === 'move' ? drag : null;
     const selected = (drag?.kind === 'move' && drag.copyItem) || getF(ui.sel.id);
     const moving = drag?.kind === 'move' && drag.moved && (drag.copyItem?.id ?? drag.id) === selected?.id && drag.wallOutlines;
-    const ctx = window.desktop ? currentPlacements() : null;
-    const f: (Furniture & Partial<ReturnType<typeof resolvedPlacement>>) | undefined = selected && (moving && move?.guide && !move.candidate
-      ? move.guide : planFurniture(moving && move?.candidate ? move.candidate : selected,ctx));
+    const f: PlanFurniture | undefined = selected && (moving && move?.guide && !move.candidate
+      ? move.guide : planFurniture(moving && move?.candidate ? move.candidate : selected,window.desktop ? currentPlacements() : null));
     if (f){
       const fixedAngle = ['wall','recess'].includes(f.kind ?? '') || (f.kind === 'surface' && ['tv','dryer'].includes(f.type));
       // 触屏上手柄更大、离家具更远，并各带一圈透明的大热区
@@ -386,7 +403,7 @@ function renderSel(){
   }
   if (architecture) s += wallDistancesSVG(architecture.distances,k);
   if (window.desktop && ui.tool === 'wall') s += wallStartsSVG(drawingWalls(),k,COARSE);
-  $('#gSel').innerHTML = s;
+  updateLayer($('#gSel'),s);
 }
 
 function renderAll(){
@@ -1089,9 +1106,10 @@ function syncModeHint(){
 }
 
 /* ======================= 视图 ======================= */
-function applyView(){
+function applyView(panOnly = false){
   const W = svg.clientWidth, H = svg.clientHeight;
   svg.setAttribute('viewBox', `${view.x0} ${view.y0} ${W/view.s} ${H/view.s}`);
+  if (panOnly) return;
   const ratio = 1/(view.s*PX_MM);
   $('#ratio').textContent = '1:' + Math.round(ratio);
   const nice = [100,200,500,1000,2000,5000].find(v => v*view.s >= 60) || 5000;
@@ -1115,8 +1133,7 @@ const zoomCenter = (k: number) => zoomAt(view.s*k, svg.clientWidth/2, svg.client
 const setRatio = (r: number) => zoomAt(1/(r*PX_MM), svg.clientWidth/2, svg.clientHeight/2);
 
 function toMM(e: Pick<MouseEvent, 'clientX' | 'clientY'>){
-  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-  return pt.matrixTransform(svg.getScreenCTM()!.inverse());
+  return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
 }
 
 /* ======================= 指针交互 ======================= */
@@ -1124,6 +1141,7 @@ let drag: CanvasDrag | null = null;
 const planPinch = new PlanPinch(svg,view);
 // 结束当前拖动：移动过的家具记入撤销栈
 function endDrag(cancel: boolean){
+  furnitureMoves.flush();
   const d = drag; drag = null; svg.classList.remove('panning');
   if (!d) return;
   if (d.kind === 'measure'){
@@ -1811,7 +1829,9 @@ svg.addEventListener('pointerdown', e => {
       usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null) : null;
     const allowFreePlacement = targetMode === 'surface' && !requiresPlacement(f.type) && f.placement?.kind !== 'surface';
     drag = {kind:'move', id:f.id, sx:e.clientX, sy:e.clientY, ox:p.x-f.cx, oy:p.y-f.cy, before:snap(),
-      initial:{...f}, moved:false, targetMode, allowFreePlacement, copy:!!window.desktop && (e.metaKey || e.ctrlKey)};
+      initial:{...f}, moved:false, targetMode, allowFreePlacement, copy:!!window.desktop && (e.metaKey || e.ctrlKey),
+      independent:!window.desktop || (!f.placement && !usesCeiling(f.type) && !requiresPlacement(f.type) &&
+        !state.furniture.some(item => item.placement?.kind === 'surface' && item.placement.hostId === f.id))};
   } else {
     const room = t.closest<HTMLElement>('[data-room]');
     drag = {kind:'pan', sx:e.clientX, sy:e.clientY, x0:view.x0, y0:view.y0, room:room?.dataset.room, moved:false};
@@ -1819,7 +1839,7 @@ svg.addEventListener('pointerdown', e => {
   svg.setPointerCapture(e.pointerId);
 });
 
-svg.addEventListener('pointermove', e => {
+function movePointer(e: PointerEvent){
   const pinching = planPinch.move(e);
   if (planPinch.active){
     if (pinching) applyView();
@@ -1868,7 +1888,7 @@ svg.addEventListener('pointermove', e => {
   if (!drag){
     const room = closestData(e.target,'[data-room]');
     const hovered = room && ROOMS.find(r => r.id === room.dataset.room);
-    $('#hover').innerHTML = hovered ? `<b>${esc(state.rooms[hovered.id].name)}</b> ${fmt(area(hovered.poly))} m²` : '';
+    updateLayer($('#hover'),hovered ? `<b>${esc(state.rooms[hovered.id].name)}</b> ${fmt(area(hovered.poly))} m²` : '');
     if (ui.tool === 'measure' && ui.mA){ ui.mCur = snapPoint(p, e.shiftKey); renderMeasure(); }
     return;
   }
@@ -1880,7 +1900,7 @@ svg.addEventListener('pointermove', e => {
   if (drag.kind === 'pan'){
     if (!drag.moved && !far) return;
     drag.moved = true; svg.classList.add('panning');
-    view.x0 = drag.x0 - (e.clientX-drag.sx)/view.s; view.y0 = drag.y0 - (e.clientY-drag.sy)/view.s; applyView(); return;
+    view.x0 = drag.x0 - (e.clientX-drag.sx)/view.s; view.y0 = drag.y0 - (e.clientY-drag.sy)/view.s; applyView(true); return;
   }
   const original = getF(drag.id);
   if (!original || (!drag.moved && !far)) return;
@@ -1891,10 +1911,21 @@ svg.addEventListener('pointermove', e => {
       ? furnitureDragTarget(item,point,move) : {furniture:null,error:'target'}
   });
   if (drag.kind === 'move' && drag.targetMode) planPlacementPreview = candidate ?? null;
-  renderFurn(); renderSel();
+  const movedIndependently = drag.kind === 'move' && drag.independent && !drag.copy &&
+    !drag.targetMode && !showClearance && furnitureLayer.update(furnitureDrawing(window.desktop
+      ? {...original,kind:'floor'} : original,original));
+  if (!movedIndependently) renderFurn();
+  renderSel();
+}
+
+const furnitureMoves = new PointerFrame(movePointer);
+svg.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' && drag?.kind === 'move') furnitureMoves.queue(e);
+  else movePointer(e);
 });
 
 function onPointerEnd(e: PointerEvent){
+  furnitureMoves.flush(e.pointerId);
   if (planPinch.end(e)) return;
   if (openingDraft){
     const draft = openingDraft;
@@ -2071,10 +2102,10 @@ document.addEventListener('keydown', e => {
 });
 
 /* ======================= 家具库 ======================= */
-function matchLibrary(query: string, ...terms: string[]){
-  const haystack = terms.join(' ').normalize('NFKC').toLowerCase();
-  return query.split(/\s+/).every(word => haystack.includes(word));
-}
+const searchText = (terms: string[]) => terms.join(' ').normalize('NFKC').toLowerCase();
+const furnitureSearchText = new WeakMap<LibItem,string>();
+const furnitureCardSVGs = new WeakMap<LibItem,string>();
+const architectureSearchText = new WeakMap<ArchAsset,string>();
 
 function libraryQuery(){
   return libQueries[libTab].trim().normalize('NFKC').toLowerCase();
@@ -2083,11 +2114,16 @@ function libraryQuery(){
 function assetCardSvg(item: LibItem) {
   const [type,,w,d,color] = item;
   const record = catalogCards.get(item);
-  return furnSVG(iconFor(type,record?.ref),w,d,color);
+  let markup = furnitureCardSVGs.get(item);
+  if (markup === undefined){
+    markup = furnSVG(iconFor(type,record?.ref),w,d,color);
+    furnitureCardSVGs.set(item,markup);
+  }
+  return markup;
 }
 
 function renderFurnLib(){
-  const query = libraryQuery();
+  const query = libraryQuery(), words = query ? query.split(/\s+/) : [];
   return CATALOG.map((group, ci) => {
     if (window.desktop && !query && furnitureGroup && 'id' in group && group.id !== furnitureGroup) return '';
     const label = 'id' in group ? tr(group.zh,group.en) : nm(group.cat);
@@ -2095,9 +2131,16 @@ function renderFurnLib(){
       const [t,n,w,d] = it;
       const record = catalogCards.get(it);
       const entry = record?.item;
-      const aliases = entry?.keywords ?? '';
-      if (query && !matchLibrary(query, t, entry?.id ?? '', n, entry?.en ?? nameInEnglish(n), toTraditional(n),
-        aliases, toTraditional(aliases), entry?.source?.brand ?? '', entry?.source?.sku ?? '')) return '';
+      if (words.length){
+        let text = furnitureSearchText.get(it);
+        if (text === undefined){
+          const aliases = entry?.keywords ?? '';
+          text = searchText([t, entry?.id ?? '', n, entry?.en ?? nameInEnglish(n), toTraditional(n),
+            aliases, toTraditional(aliases), entry?.source?.brand ?? '', entry?.source?.sku ?? '']);
+          furnitureSearchText.set(it,text);
+        }
+        if (!words.every(word => text.includes(word))) return '';
+      }
       const pad = Math.max(w,d)*.08;
       return `<div class="item" data-key="${ci}:${ii}"${record ? ` data-type="${t}" data-asset-pack="${esc(record.packId)}" tabindex="0" role="button"` : ''} title="${tr('点击添加，或拖到平面图中的指定位置', 'Click to add, or drag onto the plan')}">
         <svg viewBox="${-w/2-pad} ${-d/2-pad} ${w+2*pad} ${d+2*pad}">${assetCardSvg(it)}</svg><b>${esc(cardName(it))}</b><small>${w}×${d}</small></div>`;
@@ -2110,14 +2153,21 @@ function renderFurnLib(){
 
 function renderArchLib(){
   const empty = !isLegacyShell() && shellNow().walls.length === 0;
-  const query = libraryQuery();
+  const query = libraryQuery(), words = query ? query.split(/\s+/) : [];
   const starter = empty && !query
     ? `<button class="btn primary arch-starter" id="archGuideRect">${tr('一键生成 8m × 6m 外墙', 'Create an 8m × 6m shell')}</button>`
     : '';
   return starter + ARCHITECTURE_CATEGORIES.map(([id,zh,en]) => {
     const cards = ARCH_LIB.filter(it => {
       const entry = architectureCards.get(it.key)?.item;
-      return entry?.group === id && matchLibrary(query,entry.id,it.zh,it.en,toTraditional(it.zh),zh,en,toTraditional(zh),entry.keywords ?? '');
+      if (!entry || entry.group !== id) return false;
+      if (!words.length) return true;
+      let text = architectureSearchText.get(it);
+      if (text === undefined){
+        text = searchText([entry.id,it.zh,it.en,toTraditional(it.zh),zh,en,toTraditional(zh),entry.keywords ?? '']);
+        architectureSearchText.set(it,text);
+      }
+      return words.every(word => text.includes(word));
     });
     if (!cards.length) return '';
     return `<h4>${tr(zh,en)}</h4><div class="lib-grid arch-grid">${cards.map(it =>
@@ -2155,8 +2205,8 @@ function buildLib(){
     const search = $<HTMLInputElement>('#libSearch');
     const category = $<HTMLSelectElement>('#libCategory');
     const refresh = () => {
-      renderLibItems();
       $('#libItems').scrollTop = 0;
+      renderLibItems();
     };
     search.value = libQueries[libTab];
     search.oninput = () => {
@@ -2185,32 +2235,45 @@ function renderLibItems(){
   const body = window.desktop ? $('#libItems') : lib;
   body.innerHTML = (libTab === 'arch' ? renderArchLib() : renderFurnLib())
     || `<div class="hint">${tr('没有匹配的素材','No matching assets')}</div>`;
-  body.querySelectorAll<HTMLElement>('[data-arch]').forEach(el => el.onclick = () => handleArch(el.dataset.arch ?? ''));
-  if ($('#archGuideRect')) $('#archGuideRect').onclick = () => generateStarterShell();
-  body.querySelectorAll<HTMLElement>('.item').forEach(el => el.addEventListener('pointerdown', e => {
-    if (e.button) return;
+  body.onclick = e => {
+    if (closestData(e.target,'#archGuideRect')) generateStarterShell();
+    else {
+      const card = closestData(e.target,'[data-arch]');
+      if (card) handleArch(card.dataset.arch ?? '');
+    }
+  };
+  body.onpointerdown = e => {
+    const el = closestData(e.target,'.item');
+    if (!el || e.button) return;
     libDrag = {el, id:e.pointerId, sx:e.clientX, sy:e.clientY, it:itemOf(el), ghost:null};
-  }));
+  };
   if (window.desktop){
-    body.querySelectorAll<HTMLElement>('[data-arch], .item').forEach(card => {
-      const record = card.dataset.arch ? architectureCards.get(card.dataset.arch) : catalogCards.get(itemOf(card));
-      if (!record) return;
-      card.oncontextmenu = event => assetContextMenu(event,record,card,toast);
-      card.onkeydown = event => {
-        if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10'){
-          assetContextMenu(event,record,card,toast);
-          return;
-        }
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        if (card.dataset.arch) handleArch(card.dataset.arch);
-        else if (toolUse === 'repeat' || is3D()) armLibraryAsset(itemOf(card));
-        else {
-          const p = placementCenter();
-          addItem(itemOf(card),p.x,p.y);
-        }
-      };
-    });
+    const assetCard = (target: EventTarget | null) => {
+      const card = closestData(target,'[data-arch], .item');
+      const record = card && (card.dataset.arch ? architectureCards.get(card.dataset.arch) : catalogCards.get(itemOf(card)));
+      return card && record ? {card,record} : null;
+    };
+    body.oncontextmenu = event => {
+      const asset = assetCard(event.target);
+      if (asset) assetContextMenu(event,asset.record,asset.card,toast);
+    };
+    body.onkeydown = event => {
+      const asset = assetCard(event.target);
+      if (!asset) return;
+      const {card,record} = asset;
+      if (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10'){
+        assetContextMenu(event,record,card,toast);
+        return;
+      }
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      if (card.dataset.arch) handleArch(card.dataset.arch);
+      else if (toolUse === 'repeat' || is3D()) armLibraryAsset(itemOf(card));
+      else {
+        const p = placementCenter();
+        addItem(itemOf(card),p.x,p.y);
+      }
+    };
     showLibraryPreviews(body, card => card.dataset.arch
       ? ARCH_LIB.find(it => it.key === card.dataset.arch)
       : itemOf(card));
@@ -2529,17 +2592,32 @@ const TIPS = () => COARSE
      '3d':tr('3D 场景与平面方案实时同步 · 右侧面板修改会立即生效 · T 返回 2D', '3D stays in sync with the plan · panel edits apply instantly · T for 2D')};
 async function setView(m: ViewMode){
   if (m === viewMode || switching) return;
-  if (!window.View3D) return toast(tr('3D 引擎仍在加载或加载失败（需要联网加载 three.js）', '3D engine is still loading or failed to load (three.js needs a network connection)'), 'error');
-  cancelPlacementTarget();
-  if (wallDetach || wallSelection.size > 1){ wallDetach = null; wallSelection.clear(); renderSel(); renderFab(); }
   switching = true; document.body.classList.add('busy');
-  viewMode = m;
-  closeEditorDisplay();
-  if (m === '3d'){ if (ui.tool !== 'select') setTool('select'); ui.mA = null; document.body.classList.add('m3d'); await window.View3D.enter(); }
-  else { window.View3D.setAllFloors(false); document.body.classList.remove('m3d'); await window.View3D.exit(); applyView(); }
-  $('#tip').textContent = window.desktop ? '' : TIPS()[m];
-  syncAllFloorsBtn(); syncSnap3dBtn();
-  switching = false; document.body.classList.remove('busy');
+  try {
+    const engine = window.View3D ?? (await import('../scene3d/index')).view3D;
+    cancelPlacementTarget();
+    if (wallDetach || wallSelection.size > 1){ wallDetach = null; wallSelection.clear(); renderSel(); renderFab(); }
+    viewMode = m;
+    closeEditorDisplay();
+    if (m === '3d'){
+      if (ui.tool !== 'select') setTool('select');
+      ui.mA = null; document.body.classList.add('m3d');
+      await engine.enter();
+    } else {
+      engine.setAllFloors(false);
+      document.body.classList.remove('m3d');
+      await engine.exit(); applyView();
+    }
+    $('#tip').textContent = window.desktop ? '' : TIPS()[m];
+    syncAllFloorsBtn(); syncSnap3dBtn();
+  } catch (error){
+    viewMode = '2d'; document.body.classList.remove('m3d');
+    $('#stage').classList.remove('is3d','animating');
+    window.desktop?.reportError({message:'3D view failed',error:String(error)});
+    toast(tr('无法切换 3D 视图', 'Could not switch the 3D view'),'error');
+  } finally {
+    switching = false; document.body.classList.remove('busy');
+  }
 }
 
 document.querySelectorAll<HTMLElement>('.menu-pop .btn').forEach(b => b.addEventListener('click', () => b.closest('details')?.removeAttribute('open')));

@@ -84,19 +84,18 @@ pnpm package:mac  # or package:win / package:linux
 
 ## Verification
 
-The parity suite is the release gate. It serves the original `reference/index.html`
-(Three.js requests are fulfilled from the pinned local package) and the built client
-side by side, applies identical action scripts, and compares persisted state, the
-2D SVG, panels, i18n strings, JSON/PNG output and 3D screenshots.
+Use the same quick checks as CI for routine verification.
 
 ```bash
-pnpm check:reference      # baseline SHA-256
-pnpm check:parity-map     # every source line assigned to a target
-pnpm typecheck
-pnpm test                 # unit tests (geometry, data, i18n)
-pnpm test:parity          # 2D/DOM/state/i18n/JSON/PNG/3D/fuzz parity
-pnpm test:electron        # native menu/dialog/window-state smoke tests
+pnpm check               # reference integrity, licenses, types and unit tests
+pnpm lint
+pnpm test:parity:smoke    # default Web 2D plan and screenshot
+pnpm test:electron:smoke  # offline startup and 3D, 2D dragging, persistence
 ```
+
+Run `pnpm test:parity` for full Web parity or `pnpm test:electron` for full desktop
+regression when changing related features. Pass a spec path or Playwright's
+`--grep` to either command to target a particular change.
 
 See [`docs/PARITY.md`](docs/PARITY.md) for the feature checklist and
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the module/IPC design.

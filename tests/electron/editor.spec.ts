@@ -53,7 +53,7 @@ async function drawWall(page: Page, map: ReturnType<typeof mapper>, a: [number, 
   await dragPlan(page,map,a,b)
 }
 
-test('moving a bed shows live distances to the room’s inner wall faces', async () => {
+test('moving a bed shows live distances to the room’s inner wall faces', { tag: '@smoke' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lihome-wall-distances-'))
   const ctx = await launch(dir)
   try {
@@ -84,6 +84,19 @@ test('moving a bed shows live distances to the room’s inner wall faces', async
     await page.locator('[data-wall-distance="right"]').blur()
     await expect(page.locator('#fX')).toHaveValue('980')
     await expect(page.locator('[data-wall-distance="left"]')).toHaveValue('3960')
+
+    // A pointer-up in the same task as the final move must commit that move.
+    const rapidStart = await toScreen(980,400), rapidEnd = await toScreen(1200,400)
+    await page.mouse.move(rapidStart.x,rapidStart.y)
+    await page.mouse.down()
+    await page.locator('#plan').evaluate((plan, point) => {
+      const input = {pointerId:1, pointerType:'mouse', clientX:point.x, clientY:point.y}
+      plan.dispatchEvent(new PointerEvent('pointermove', input))
+      plan.dispatchEvent(new PointerEvent('pointerup', input))
+    },rapidEnd)
+    await page.mouse.up()
+    await expect(page.locator('#fX')).toHaveValue('1200')
+
 
     await page.locator('#libSearch').fill('书桌')
     await page.locator('.item[data-type="desk"]').first().click()

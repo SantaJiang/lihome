@@ -37,7 +37,6 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
   observer?.disconnect()
   cancelAnimationFrame(frame)
   const queue = new Set<HTMLElement>()
-  const visible = new Set<HTMLElement>()
   const cards = new Map<HTMLElement, { asset: PreviewAsset; fallback: SVGSVGElement; image?: HTMLImageElement }>()
   const version = ++generation
 
@@ -49,7 +48,7 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
     image.alt = ''
     image.draggable = false
     image.onload = () => {
-      if (version === generation && visible.has(card) && state.image === image) state.fallback.replaceWith(image)
+      if (version === generation && cards.get(card) === state && state.image === image) state.fallback.replaceWith(image)
     }
     image.onerror = () => {
       if (state.image === image) state.image = undefined
@@ -64,18 +63,18 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
       return
     }
     queue.delete(card)
-    const state = cards.get(card)!
+    const state = cards.get(card)
     try {
-      if (visible.has(card) && !state.image){
+      if (state && !state.image){
         const key = previewKey(state.asset)
         const cached = previewFromCache(key)
         if (cached) paint(card,cached)
         else {
           const { renderLibraryPreview } = await (engine ??= import('../scene3d/library-preview'))
-          if (version === generation && visible.has(card)){
+          if (version === generation && cards.get(card) === state){
             const url = await renderLibraryPreview(state.asset)
             cachePreview(key,url)
-            if (version === generation && visible.has(card)) paint(card,url)
+            if (version === generation && cards.get(card) === state) paint(card,url)
           }
         }
       }
@@ -91,24 +90,26 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
     for (const entry of entries){
       const card = entry.target as HTMLElement
       if (entry.isIntersecting) {
-        visible.add(card)
+        if (cards.has(card)) continue
+        const asset = assetFor(card)
+        const fallback = card.querySelector('svg')
+        if (!asset || !fallback) continue
+        cards.set(card,{asset,fallback})
         queue.add(card)
       } else {
-        visible.delete(card)
         queue.delete(card)
-        const state = cards.get(card)!
-        state.image?.replaceWith(state.fallback)
-        state.image = undefined
+        const state = cards.get(card)
+        state?.image?.replaceWith(state.fallback)
+        cards.delete(card)
       }
     }
     if (queue.size && !frame) frame = requestAnimationFrame(draw)
   }, { root:container, rootMargin:'120px 0px' })
 
-  for (const card of container.querySelectorAll<HTMLElement>('.item, .arch-item')){
-    const asset = assetFor(card)
-    const fallback = card.querySelector('svg')
-    if (!asset || !fallback) continue
-    cards.set(card,{asset,fallback})
-    observer.observe(card)
-  }
+  // Leave the SVG cards available immediately after input. Register preview
+  // observers when the main thread is idle and resolve models on intersection.
+  requestIdleCallback(() => {
+    if (version !== generation) return
+    for (const card of container.querySelectorAll<HTMLElement>('.item, .arch-item')) observer?.observe(card)
+  }, {timeout:120})
 }

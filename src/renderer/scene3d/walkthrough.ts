@@ -34,6 +34,7 @@ export class Walkthrough {
   private enteringWalkFullscreen = false
   private joy = {x:0, y:0, id:null as number | null}
   private eul = new THREE.Euler(0,0,0,'YXZ')
+  private forward = new THREE.Vector3()
   private keys: Record<string, boolean> = {}
   touchWalk = false
 
@@ -239,19 +240,22 @@ export class Walkthrough {
     if (!this.hooks.walking()) return;
     if (!this.pointerWalking() && !this.touchWalk && !pad && !this.fullscreen()) return;
     if (pad && (pad.yaw || pad.pitch)) this.rotateWalkView(pad.yaw * 2.4 * dt, pad.pitch * 1.75 * dt);
-    const sp = (this.keys.ShiftLeft || this.keys.ShiftRight || pad?.run ? 2.6 : 1.4) * dt, fwd = new THREE.Vector3();
-    this.hooks.camera().getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-    const right = new THREE.Vector3(-fwd.z, 0, fwd.x), mv = new THREE.Vector3();
-    if (this.keys.KeyW || this.keys.ArrowUp) mv.add(fwd); if (this.keys.KeyS || this.keys.ArrowDown) mv.sub(fwd);
-    if (this.keys.KeyD || this.keys.ArrowRight) mv.add(right); if (this.keys.KeyA || this.keys.ArrowLeft) mv.sub(right);
-    if (this.touchWalk){ mv.addScaledVector(fwd, -this.joy.y).addScaledVector(right, this.joy.x); }
-    if (pad){ mv.addScaledVector(fwd, pad.forward).addScaledVector(right, pad.strafe); }
-    const mag = Math.min(1, mv.length());        // 摇杆推得越远走得越快
-    if (mag < .05) return;
-    mv.normalize().multiplyScalar(sp * mag);
-    const p = this.hooks.camera().position;
-    if (!this.hooks.blocked(p.x + mv.x, p.z)) p.x += mv.x;
-    if (!this.hooks.blocked(p.x, p.z + mv.z)) p.z += mv.z;
+    const forward = Number(!!(this.keys.KeyW || this.keys.ArrowUp)) - Number(!!(this.keys.KeyS || this.keys.ArrowDown)) +
+      (this.touchWalk ? -this.joy.y : 0) + (pad?.forward ?? 0);
+    const strafe = Number(!!(this.keys.KeyD || this.keys.ArrowRight)) - Number(!!(this.keys.KeyA || this.keys.ArrowLeft)) +
+      (this.touchWalk ? this.joy.x : 0) + (pad?.strafe ?? 0);
+    const magnitude = Math.hypot(forward,strafe);
+    if (magnitude < .05) return;
+    const camera = this.hooks.camera();
+    const direction = camera.getWorldDirection(this.forward);
+    direction.y = 0;
+    direction.normalize();
+    const step = (this.keys.ShiftLeft || this.keys.ShiftRight || pad?.run ? 2.6 : 1.4) * dt / Math.max(1,magnitude);
+    const dx = (direction.x*forward - direction.z*strafe) * step;
+    const dz = (direction.z*forward + direction.x*strafe) * step;
+    const p = camera.position;
+    if (!this.hooks.blocked(p.x + dx, p.z)) p.x += dx;
+    if (!this.hooks.blocked(p.x, p.z + dz)) p.z += dz;
   }
   syncWalkTexts(){
     const t = COARSE

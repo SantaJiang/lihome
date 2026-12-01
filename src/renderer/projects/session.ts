@@ -180,6 +180,7 @@ export async function closeProject(){
   await flush()
   try {
     if (app?.is3D()) await app.setView('2d')
+    window.View3D?.releaseScene()
   } catch {}
   desktop().notifyProjectState(false)
   document.body.classList.add('pj-mode')

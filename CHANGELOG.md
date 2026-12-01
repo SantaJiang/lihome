@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.4 — 2026-12-01
+
+- Coalesce pointer input and update affected furniture during dragging. Reuse plan graphics during panning and editing.
+- Shorten desktop 2D and 3D transitions. Reuse scene geometry and shadows, and batch opaque furniture meshes to reduce draw calls during orbit and walkthrough.
+- Preserve the project search cursor while filtering. Load gallery thumbnails and asset previews as they come into view.
+- Run four end-to-end smoke tests in routine CI, with full Web and desktop regression suites available separately.
+
 ## 1.2.3 — 2026-11-30
 
 - Show live wall clearances in all four directions when dragging furniture in 3D, with measurement lines in the scene and a fixed readout.

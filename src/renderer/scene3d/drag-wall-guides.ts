@@ -5,6 +5,7 @@ import { wallAxisLabel, wallDirections, type MountClearances, type WallDistance 
 
 export class DragWallGuides {
   readonly group = new Group()
+  readonly labelGroup = new Group()
   private readonly vertices = new BufferAttribute(new Float32Array(6*6*3),3).setUsage(DynamicDrawUsage)
   private readonly lines = new LineSegments(
     new BufferGeometry().setAttribute('position',this.vertices),
@@ -37,7 +38,8 @@ export class DragWallGuides {
     host.append(this.readout)
     this.lines.frustumCulled = false
     this.lines.renderOrder = 20
-    this.group.add(this.lines,...this.labels)
+    this.group.add(this.lines)
+    this.labelGroup.add(...this.labels)
     this.clear()
   }
 

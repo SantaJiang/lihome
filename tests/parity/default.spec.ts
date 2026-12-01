@@ -5,7 +5,7 @@ let pair: Pair
 test.beforeEach(async ({ browser }) => { pair = await openPair(browser) })
 test.afterEach(async () => { await closePair(pair) })
 
-test('default 2D plan is identical', async () => {
+test('default 2D plan is identical', { tag: '@smoke' }, async () => {
   await expectSnapshotEqual(pair, 'default')
   const shots = await shotPair(pair)
   expect(pixelDiffRatio(shots.ref, shots.app)).toBeLessThan(0.001)

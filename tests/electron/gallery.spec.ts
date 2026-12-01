@@ -99,6 +99,17 @@ test('sample project has 13 rooms and can be renamed, duplicated and deleted', a
     await ctx.page.waitForTimeout(500)
     expect(await ctx.page.locator('.pj-card b').first().textContent()).toContain('我的样板间')
 
+    const search = ctx.page.locator('#pjSearch')
+    await search.fill('样间')
+    await expect(ctx.page.locator('.pj-card')).toHaveCount(0)
+    await search.press('ArrowLeft')
+    await ctx.page.keyboard.insertText('板')
+    await expect(search).toHaveValue('样板间')
+    await expect(search).toBeFocused()
+    await expect(ctx.page.locator('.pj-card')).toHaveCount(1)
+    await search.fill('')
+
+
     // duplicate
     await ctx.page.locator(`[data-act="dup"][data-id="${ids[0]}"]`).click()
     await ctx.page.waitForTimeout(600)

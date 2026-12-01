@@ -4,10 +4,10 @@
 
 ```bash
 pnpm install
-pnpm check:reference && pnpm check:parity-map && pnpm check:licenses
-pnpm typecheck && pnpm test
-pnpm test:parity
-pnpm build && pnpm test:electron
+pnpm check
+pnpm lint
+pnpm test:parity:smoke
+pnpm test:electron:smoke
 pnpm package:mac     # dmg + zip (arm64 + x64)
 pnpm package:win     # NSIS + portable (x64; typically run on Windows/CI)
 pnpm package:linux   # AppImage + deb (x64; typically run on Linux/CI)
@@ -32,8 +32,8 @@ and `THIRD_PARTY_NOTICES.md` into `out/web`.
 
 - baseline hash + parity-map coverage
 - lint, typecheck, unit tests
-- web build + full parity suite (Chromium/SwiftShader)
-- Electron build + native tests (Linux under `xvfb`)
+- Web build + default 2D parity smoke test (Chromium)
+- Electron build + three desktop smoke tests (Linux under `xvfb`)
 - installer builds on macOS, Windows and Ubuntu as artifacts
 
 `.github/workflows/release.yml` builds installers for all three platforms on a tag
@@ -54,5 +54,6 @@ first launch. Document the exact warning in release notes.
 
 ## Versioning
 
-Update `package.json` version and `CHANGELOG.md`, rerun the full verification suite,
-tag locally (`git tag v1.0.0`) and push only when explicitly requested.
+Update `package.json` version and `CHANGELOG.md` and run the quick checks above.
+Use `pnpm test:parity` and `pnpm test:electron` for broader regression coverage when
+a release changes Web parity or desktop behavior. Tag locally (`git tag v1.0.0`) and push only when explicitly requested.

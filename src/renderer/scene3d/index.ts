@@ -2,6 +2,7 @@ import { externalClippedMaterial, onExternalModelLoad, releaseExternalModel, ren
 import { catalogCards, templateRef } from '../core/asset-library'
 import type { Furniture, LibItem, View3DAPI } from '../core/types'
 import { DEFAULT_STOREY_HEIGHT, type Level, type Point, type Rect } from '../../shared/project'
+import { batchFurniture } from './batch-furniture'
 import { buildCatalogModel } from './catalog-models'
 import { occlusionSamples, WallOcclusion } from './wall-occlusion'
 import { carveCabinetRecesses, carveSinkOpening } from './cabinet-recesses'
@@ -18,6 +19,7 @@ import { WORLD_ORIGIN } from '../core/env'
 import { getLevel, getLevels, getProject } from '../core/shell'
 import { walkStart } from '../core/walk-start'
 import { Walkthrough } from './walkthrough'
+import { PointerFrame } from '../core/pointer-frame'
 import { effectiveFloorHoles } from '../core/levels'
 import { wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
@@ -60,16 +62,22 @@ const opt = {cut:FULL_CUT, furn:true, labels:true, night:false, hour:10, mode:'o
 let inited = false, active = false, raf = 0;
 let cameraMotion: SceneCamera;
 let picking: ScenePicking;
-let frameDirty = true;
+let frameDirty = true, selectionBoundsDirty = true;
 function invalidateFrame(){ frameDirty = true; }
+function invalidateShadows(){
+  renderer.shadowMap.needsUpdate = true;
+  selectionBoundsDirty = true;
+  invalidateFrame();
+}
 let renderer: THREE.WebGLRenderer, labelRenderer: CSS2DRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, orbit: OrbitControls;
 let hemi: THREE.HemisphereLight, sun: THREE.DirectionalLight, ground: THREE.Mesh<THREE.PlaneGeometry,THREE.MeshStandardMaterial>;
 let glassMat: THREE.MeshPhysicalMaterial, wallMat: THREE.MeshStandardMaterial, capMat: THREE.MeshStandardMaterial, frameMat: THREE.MeshStandardMaterial;
 let archFloor: THREE.Group, archUp: THREE.Group, furnG: THREE.Group, labelG: THREE.Group, lampG: THREE.Group;
+const furnitureModels = new Map<string,THREE.Object3D>();
 let colliders: Rect[] = [], selKey: string | null = null, selHelper: THREE.BoxHelper | null = null;
 let dragWallGuides: DragWallGuides | undefined;
 let furnitureGuidesActive = false, architectureGuideKey = '', guideRevision = 0;
-const auxG = new THREE.Group();
+const auxG = new THREE.Group(), labelScene = new THREE.Scene();
 const wallOcclusion = new WallOcclusion();
 let wallOcclusionDirty = true;
 let allFloorsOn = false, activeElevM = 0;
@@ -86,11 +94,12 @@ const doors: SceneDoor[] = [];
 
 /* ======================= 初始化 ======================= */
 function init(){
-  if (inited) return; inited = true;
+  if (inited) return;
   renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(SW(), SH());
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   renderer.localClippingEnabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   host.prepend(renderer.domElement);
@@ -124,9 +133,11 @@ function init(){
 
   archFloor = new THREE.Group(); archUp = new THREE.Group(); furnG = new THREE.Group(); labelG = new THREE.Group(); lampG = new THREE.Group();
   auxG.visible = false;
-  scene.add(archFloor, archUp, furnG, labelG, lampG, auxG);
+  scene.add(archFloor, archUp, furnG, lampG, auxG);
+  labelScene.add(labelG);
   dragWallGuides = new DragWallGuides(host);
   scene.add(dragWallGuides.group);
+  labelScene.add(dragWallGuides.labelGroup);
 
   const cv = renderer.domElement;
   picking = new ScenePicking(cv,camera,scene,furnG,archUp,archFloor,glassMat,{
@@ -139,7 +150,7 @@ function init(){
     origin:() => [OX,OY], isFaded:object => wallOcclusion.isFaded(object)
   });
   let downAt: {id:number; x:number; y:number; moved:boolean} | null = null, look: {id:number; x:number; y:number} | null = null;
-  cv.addEventListener('webglcontextrestored', invalidateFrame);
+  cv.addEventListener('webglcontextrestored', invalidateShadows);
   cv.addEventListener('pointerdown', e => {
     if (!window.desktop || e.isPrimary && e.button === 0){
       downAt = {id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
@@ -163,7 +174,7 @@ function init(){
   let fdrag: {id:string; pid:number; sx:number; sy:number; ox:number; oy:number; before:string;
     initial:Furniture; moved:boolean; targetMode:DragMode | null; candidate:Furniture | null; error?:string;
     allowFreePlacement:boolean; copy:boolean; copyItem:Furniture | null; copyReady:boolean;
-    wallOutlines:Point[][]; grabHeight:number} | null = null;
+    wallOutlines:Point[][]; grabHeight:number; movingIds:Set<string>} | null = null;
   host.addEventListener('pointerdown', e => {
     if (e.target !== cv || !e.isPrimary || (window.desktop && e.button !== 0) || cameraMotion.animating || opt.mode !== 'orbit' || placementTool() || placingLibraryAsset()) return;
     const h = picking.pick(e), f = h?.fid && getF(h.fid);
@@ -181,7 +192,7 @@ function init(){
       before:snap(), initial:{...f}, moved:false, targetMode, candidate:null,
       allowFreePlacement:targetMode === 'surface' && !requiresPlacement(f.type) && f.placement?.kind !== 'surface',
       copy:!!window.desktop && (e.metaKey || e.ctrlKey), copyItem:null, copyReady:false,
-      wallOutlines:wallDistanceOutlines(),
+      wallOutlines:wallDistanceOutlines(), movingIds:attachedFurnitureIds(f.id),
       grabHeight:h?.point ? h.point.y * 1000 - activeElevM * 1000 - (mount?.bottom ?? 0) : 0
     };
     orbit.enabled = false; cameraMotion.stopFlight(); cv.setPointerCapture(e.pointerId);
@@ -195,7 +206,6 @@ function init(){
     invalidateFrame();
     fdrag.moved = true; cv.style.cursor = 'grabbing';
     furnitureGuidesActive = true;
-    const g = groundAt(e.clientX, e.clientY);
     if (fdrag.targetMode){
       const hit = picking.placementAt(f,e.clientX,e.clientY,fdrag.targetMode,fdrag.grabHeight,
         f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement.wallId : undefined);
@@ -204,11 +214,15 @@ function init(){
       showPlacementPreview(fdrag.candidate);
       if (fdrag.candidate || !fdrag.allowFreePlacement){
         if (fdrag.candidate) showDragWallDistances(fdrag.candidate);
-        else if (g) showDragWallDistances({...f,cx:g.x-fdrag.ox,cy:g.y-fdrag.oy,placement:undefined});
-        else dragWallGuides?.clear();
+        else {
+          const point = groundAt(e.clientX,e.clientY);
+          if (point) showDragWallDistances({...f,cx:point.x-fdrag.ox,cy:point.y-fdrag.oy,placement:undefined});
+          else dragWallGuides?.clear();
+        }
         return;
       }
     }
+    const g = groundAt(e.clientX,e.clientY);
     if (!g){ dragWallGuides?.clear(); return; }
     [f.cx, f.cy] = snapMove(f, g.x - fdrag.ox, g.y - fdrag.oy,e.shiftKey);
     if (fdrag.copy){
@@ -219,14 +233,16 @@ function init(){
     }
     if (!window.desktop){
       showDragWallDistances(f);
-      furnG.children.find(o => o.userData.fid === f.id)?.position.set(wx(f.cx), 0, wz(f.cy));
+      furnitureModels.get(f.id)?.position.set(wx(f.cx), 0, wz(f.cy));
+      invalidateShadows();
       return;
     }
     const ctx = currentPlacements();
     showDragWallDistances(f,ctx);
-    for (const node of furnG.children){
-      const item = ctx.furniture.get(node.userData.fid);
-      if (item){
+    invalidateShadows();
+    for (const id of fdrag.movingIds){
+      const item = ctx.furniture.get(id), node = furnitureModels.get(id);
+      if (item && node){
         const pose = resolvedPlacement(item,ctx);
         node.position.set(wx(pose.cx), pose.kind === 'pending' ? PENDING_PREVIEW_LIFT : M(pose.base), wz(pose.cy));
         node.rotation.y = -pose.rot * Math.PI/180;
@@ -241,12 +257,15 @@ function init(){
     dragWallGuides?.show(distances,activeElevM + M(pose.base) + .045,OX,OY,
       window.desktop ? mountClearances(f,ctx) : null,activeElevM,true);
   }
+  const furnitureMoves = new PointerFrame(updateFurnitureDrag);
   cv.addEventListener('pointermove', e => {
     if (!fdrag || e.pointerId !== fdrag.pid || (!fdrag.moved && Math.hypot(e.clientX-fdrag.sx,e.clientY-fdrag.sy) < TAP)) return;
-    updateFurnitureDrag(e);
+    if (e.pointerType === 'mouse') furnitureMoves.queue(e);
+    else updateFurnitureDrag(e);
   });
   const endF = (e: Pick<PointerEvent, 'pointerId' | 'type'> & Partial<Pick<PointerEvent,'clientX' | 'clientY' | 'shiftKey'>>) => {
     if (!fdrag || e.pointerId !== fdrag.pid) return;
+    furnitureMoves.flush(e.pointerId);
     const cancel = e.type !== 'pointerup';
     if (fdrag.moved && !cancel && fdrag.targetMode && e.clientX !== undefined && e.clientY !== undefined){
       updateFurnitureDrag({clientX:e.clientX,clientY:e.clientY,shiftKey:!!e.shiftKey});
@@ -307,6 +326,7 @@ function init(){
   new ResizeObserver(resizeView).observe(host);
   walkthrough.bind();
   bindUI();
+  inited = true;
 }
 
 const viewportSize = new THREE.Vector2();
@@ -1663,6 +1683,20 @@ function buildPlacedModel(f: Furniture, ctx: PlacementContext | null, ceiling: n
   return group;
 }
 
+function attachedFurnitureIds(id: string){
+  const children = new Map<string,string[]>();
+  for (const item of state.furniture){
+    if (item.placement?.kind !== 'surface') continue;
+    const host = item.placement.hostId;
+    const attached = children.get(host);
+    if (attached) attached.push(item.id);
+    else children.set(host,[item.id]);
+  }
+  const ids = new Set([id]);
+  for (const host of ids) for (const child of children.get(host) ?? []) ids.add(child);
+  return ids;
+}
+
 const applianceBays = new Set(['applianceniche','ovencavity','dishwasherbay','fridgehousing']);
 const cabinetHosts = new Set(['counter','island','cabinet','wallcab','cornerbasecab','pantrypullout','ovencol','platehutch']);
 
@@ -1687,13 +1721,18 @@ function buildFurnitureModels(items: Furniture[],ctx: PlacementContext | null,ce
     const host = byId.get(hostId);
     if (host) carveSinkOpening(host,model,...bowl,singleSinkDeck);
   }
+  if (window.desktop) for (const model of models) batchFurniture(model);
   return models;
 }
 
 function buildFurn(){
   clearGroup(furnG);
   const ctx = window.desktop ? currentPlacements() : null;
-  for (const model of buildFurnitureModels(state.furniture,ctx,storeyMetres(),true)) furnG.add(model);
+  furnitureModels.clear();
+  for (const model of buildFurnitureModels(state.furniture,ctx,storeyMetres(),true)){
+    furnG.add(model);
+    furnitureModels.set(model.userData.fid,model);
+  }
   furnG.scale.y = 1; furnG.position.y = 0; selKey = null;
   if (furnG.children.length){
     _furnBox.setFromObject(furnG);
@@ -1808,7 +1847,7 @@ function bindClip(group: THREE.Group, plane: THREE.Plane, id: string, on: boolea
 }
 function applyGrow(){
   if (!inited) return;
-  invalidateFrame();
+  invalidateShadows();
   archUp.scale.y = furnG.scale.y = 1;
   const wallTop = cutHeight();
   const wallOn = grow < 1, furnOn = furnGrow < 1;
@@ -1825,7 +1864,7 @@ function applyGrow(){
 
 /* ======================= 日照 / 夜景 ======================= */
 function applyLight(){
-  invalidateFrame();
+  invalidateShadows();
   const t = (opt.hour - 6) / 12, az = Math.PI * (.15 + t*.7), el = Math.sin(Math.PI*t) * 1.05 + .15, warm = 1 - Math.sin(Math.PI*t);
   sun.position.set(Math.cos(az)*18, Math.sin(el)*20 + 3, -Math.sin(az)*10 + 8); sun.target.position.set(0, 0, 0);
   sun.color.setHSL(.09, .5 + warm*.4, .92 - warm*.12);
@@ -1855,15 +1894,21 @@ function flyToRoom(id: string){
 async function enter(){
   init(); active = true;
   resizeView();
-  sync(true);
-  opt.mode = 'orbit'; orbit.enabled = false; showLabels(false); syncWallOcclusionButton();
+  sync();
+  for (const door of doors){
+    // Demo doors start open on entry.
+    door.open = true;
+    door.cur = door.a1;
+    door.pivot.rotation.y = door.cur;
+  }
+  opt.mode = 'orbit'; updateModeObjects(); orbit.enabled = false; showLabels(false); syncWallOcclusionButton();
   const A = planPose(), B = isoFrom(A);
   grow = 0; furnGrow = 0; applyGrow(); cameraMotion.set(A);
   stage.classList.add('animating');
   startLoop(); renderer.render(scene, camera);
   stage.classList.add('is3d');                       // 交叉淡入：此刻 3D 画面与 2D 平面完全重合
-  await wait(420);
-  await cameraMotion.animate(1700, t => {
+  await wait(window.desktop ? 200 : 420);
+  await cameraMotion.animate(window.desktop ? 650 : 1700, t => {
     cameraMotion.tween(A, B, ease(clamp01(t/.85)));
     grow = ease(clamp01((t - .1)/.55));
     furnGrow = ease(clamp01((t - .45)/.5));
@@ -1882,20 +1927,30 @@ async function exit(){
   }
   cameraMotion.stopFlight(); orbit.enabled = false; showLabels(false); stage.classList.add('animating');
   const A = cameraMotion.current(), B = planPose();
-  await cameraMotion.animate(1300, t => {
+  await cameraMotion.animate(window.desktop ? 530 : 1300, t => {
     cameraMotion.tween(A, B, ease(clamp01((t - .1)/.9)));
     furnGrow = 1 - ease(clamp01(t/.45));
     grow = 1 - ease(clamp01((t - .2)/.6));
     applyGrow();
   });
   stage.classList.remove('is3d');                    // 此刻 3D 已压平为正俯视，与 2D 重合后淡出
-  await wait(450);
+  await wait(window.desktop ? 200 : 450);
   active = false; cancelAnimationFrame(raf); raf = 0;
   stage.classList.remove('animating');
-  clearGroup(furnG); clearGroup(auxG);
+  clearGroup(auxG);
   if (selHelper){ scene.remove(selHelper); selHelper.dispose(); selHelper = null; }
   selKey = null;
   grow = furnGrow = 1; applyGrow();
+}
+
+function releaseScene(){
+  if (!inited || active) return;
+  invalidateWallOcclusion();
+  for (const group of [archFloor,archUp,lampG,furnG,auxG]) clearGroup(group);
+  furnitureModels.clear();
+  doors.length = 0;
+  colliders = [];
+  sigArch = sigFurn = sigLabels = '';
 }
 
 /* ======================= 选择 / 拾取 ======================= */
@@ -1932,8 +1987,8 @@ function updateSel(){
     invalidateFrame();
     selKey = key;
     if (selHelper){ scene.remove(selHelper); selHelper.dispose(); selHelper = null; }
-    const g = key && furnG.children.find(g => g.userData.fid === key);
-    if (g){ selHelper = new THREE.BoxHelper(g, 0xb5653a); scene.add(selHelper); }
+    const g = furnitureModels.get(key);
+    if (g){ selHelper = new THREE.BoxHelper(g, 0xb5653a); scene.add(selHelper); selectionBoundsDirty = true; }
   }
 }
 
@@ -1959,7 +2014,7 @@ function setMode(m: SceneMode){
   opt.mode = m;
   if (m !== 'orbit') wallOcclusion.restore();
   syncWallOcclusionButton();
-  if (window.desktop) for (const node of furnG.children) if (node.userData.pending) node.visible = m !== 'walk'; syncModeBtns();
+  syncModeBtns();
   if (m === 'walk'){
     window.select?.(null);
     if (opt.cut !== FULL_CUT){ opt.cut = FULL_CUT; syncCutBtns(); sync(); }
@@ -1979,8 +2034,14 @@ function setMode(m: SceneMode){
     walkthrough.stopWalk(); orbit.enabled = true;
     orbit.target.set(0, 0, 0); cameraMotion.flyTo(isoWhole());
   }
+  invalidateShadows();
   showLabels(opt.labels && m === 'orbit');
-  archUp.traverse(o => { if (o.userData.walkOnly) o.visible = m === 'walk'; });
+  updateModeObjects();
+}
+function updateModeObjects(){
+  const walking = opt.mode === 'walk';
+  if (window.desktop) for (const node of furnitureModels.values()) if (node.userData.pending) node.visible = !walking;
+  archUp.traverse(o => { if (o.userData.walkOnly) o.visible = walking; });
 }
 function blocked(x: number,z: number,r = .22){
   for (const [x0, z0, x1, z1] of colliders) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return true;
@@ -2018,7 +2079,7 @@ function bindUI(){
     const k = b.dataset.t;
     if (k !== 'furn' && k !== 'labels' && k !== 'night') return;
     opt[k] = !opt[k]; b.classList.toggle('on', opt[k]);
-    if (k === 'furn'){ furnG.visible = opt.furn; if (!opt.furn && ui.sel?.kind === 'furn') window.select?.(null); }
+    if (k === 'furn'){ invalidateShadows(); furnG.visible = opt.furn; if (!opt.furn && ui.sel?.kind === 'furn') window.select?.(null); }
     if (k === 'labels') showLabels(opt.labels && opt.mode === 'orbit' && !cameraMotion.animating);
     if (k === 'night') applyLight();
   });
@@ -2029,7 +2090,7 @@ function bindUI(){
     button.onclick = () => {
       invalidateFrame();
       opt.wallOcclusion = !opt.wallOcclusion;
-      if (!opt.wallOcclusion) wallOcclusion.restore();
+      if (!opt.wallOcclusion && wallOcclusion.restore()) invalidateShadows();
       syncWallOcclusionButton();
     };
     $('#toggles3d').append(button);
@@ -2060,12 +2121,14 @@ function advanceDoors(dt: number){
 function loop(){
   raf = requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), .05), now = performance.now();
+  const oldShadows = wallOcclusion.shadowRevision;
   if (!cameraMotion.update(now)){
     if (opt.mode === 'orbit') orbit.update();
     else walkthrough.stepWalk(dt);
   }
-  if (advanceDoors(dt)) invalidateFrame();
+  if (advanceDoors(dt)) invalidateShadows();
   if (updateWallOcclusion(dt,now)) invalidateFrame();
+  if (wallOcclusion.shadowRevision !== oldShadows) renderer.shadowMap.needsUpdate = true;
   updateSel();
   updateArchitectureGuides();
   // Keep polling controls and gamepads, but submit a frame only when the scene changes.
@@ -2076,10 +2139,14 @@ function loop(){
   renderedRotation.copy(camera.quaternion);
   if (selHelper){
     selHelper.visible = furnGrow >= 1;
-    if (selHelper.visible) selHelper.update();
+    if (selHelper.visible && selectionBoundsDirty){
+      furnG.updateWorldMatrix(true,false);
+      selHelper.update();
+    }
   }
+  selectionBoundsDirty = false;
   renderer.render(scene, camera);
-  labelRenderer.render(scene, camera);
+  labelRenderer.render(labelScene, camera);
 }
 
 function shot(){
@@ -2100,7 +2167,9 @@ function relang(){ walkthrough.syncWalkTexts(); syncWallOcclusionButton(); if (i
 
 let assetRefresh = 0;
 onExternalModelLoad(ref => {
-  if (!active || assetRefresh || !(state.furniture.some(item => item.assetRef === ref) ||
+  const affectsActive = state.furniture.some(item => item.assetRef === ref);
+  if (affectsActive) sigFurn = '';
+  if (!active || assetRefresh || !(affectsActive ||
       allFloorsOn && getLevels().some(level => level.plan.furniture.some(item => item.assetRef === ref)))) return;
   assetRefresh = requestAnimationFrame(() => {
     assetRefresh = 0;
@@ -2108,8 +2177,9 @@ onExternalModelLoad(ref => {
   });
 });
 
-window.View3D = {enter, exit, relang, sync:() => sync(), shot, groundAt, placementAt, showPlacementPreview, flyToRoom:id => active && !cameraMotion.animating && flyToRoom(id), walking:() => active && opt.mode === 'walk', setAllFloors, allFloors:() => allFloorsOn};
+export const view3D: View3DAPI = {enter, exit, releaseScene, relang, sync:() => sync(), shot, groundAt, placementAt, showPlacementPreview, flyToRoom:id => active && !cameraMotion.animating && flyToRoom(id), walking:() => active && opt.mode === 'walk', setAllFloors, allFloors:() => allFloorsOn};
 
+window.View3D = view3D;
 
 type PlanPoint3D = [number,number,number];
 if (window.desktop && new URLSearchParams(location.search).get('e2e')){

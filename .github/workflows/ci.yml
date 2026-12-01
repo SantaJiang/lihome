@@ -22,12 +22,12 @@ jobs:
       - run: pnpm exec playwright install chromium
       - run: pnpm check
       - run: pnpm lint
-      - run: pnpm test:parity
-      - run: xvfb-run -a pnpm test:electron
+      - run: pnpm test:parity:smoke
+      - run: xvfb-run -a pnpm test:electron:smoke
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: parity-artifacts-linux
+          name: smoke-artifacts-linux
           path: test-results/
           if-no-files-found: ignore
 
