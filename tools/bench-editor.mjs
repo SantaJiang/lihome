@@ -54,12 +54,38 @@ try {
       window.benchDraws = () => [...samples.values()].reduce((total, count) => total + count, 0)
       return window.__floorcraft.state.furniture.length
     })
+    async function sampleTransition(){
+      await page.evaluate(() => {
+        const stage = document.querySelector('#stage')
+        const intervals = []
+        let last = null
+        window.benchTransition = new Promise(resolve => {
+          function sample(now){
+            if (stage.classList.contains('animating') && !window.View3D.testAnimationDone()){
+              if (last !== null) intervals.push(now - last)
+              last = now
+            } else if (last !== null){
+              resolve(intervals)
+              return
+            }
+            requestAnimationFrame(sample)
+          }
+          requestAnimationFrame(sample)
+        })
+      })
+    }
+    async function transitionStats(){
+      const intervals = await page.evaluate(() => window.benchTransition)
+      return { samples:intervals.length, over25Ms:intervals.filter(ms => ms > 25).length, ...summary(intervals) }
+    }
+    await sampleTransition()
     const enterStart = performance.now()
     await page.locator('#viewSeg [data-view="3d"]').click()
     await page.waitForFunction(() => document.querySelector('#stage').classList.contains('is3d'))
     const first3DMs = performance.now() - enterStart
     await page.waitForFunction(() => window.View3D.testAnimationDone() && !document.body.classList.contains('busy'))
     const first3DInteractiveMs = performance.now() - enterStart
+    const enterMotionFrameMs = await transitionStats()
     const frameSamples = async (motion, frames = 90) => page.evaluate(async ({ motion, frames }) => {
       const samples = [], begin = window.benchDraws()
       let last = await new Promise(requestAnimationFrame)
@@ -96,10 +122,12 @@ try {
     await page.locator('#walkExit').evaluate(button => button.click())
     await page.waitForFunction(() => window.View3D.testAnimationDone())
 
+    await sampleTransition()
     const exitStart = performance.now()
     await page.locator('#viewSeg [data-view="2d"]').click()
     await page.waitForFunction(() => !document.querySelector('#stage').classList.contains('is3d') && !document.body.classList.contains('busy'))
     const exit3DInteractiveMs = performance.now() - exitStart
+    const exitMotionFrameMs = await transitionStats()
     const enterAgain = performance.now()
     await page.locator('#viewSeg [data-view="3d"]').click()
     await page.waitForFunction(() => document.querySelector('#stage').classList.contains('is3d'))
@@ -155,7 +183,7 @@ try {
       if (!moved) throw new Error('Benchmark did not drag furniture')
       return { frameIntervals, samples }
     })
-    const report = { target, startupMs, first3DMs, first3DInteractiveMs, repeat3DMs, exit3DInteractiveMs, sceneFurniture: scene, librarySearchMs: summary(search),
+    const report = { target, startupMs, first3DMs, first3DInteractiveMs, repeat3DMs, exit3DInteractiveMs, enterMotionFrameMs, exitMotionFrameMs, sceneFurniture: scene, librarySearchMs: summary(search),
       orbitFrameMs: summary(orbit.samples), orbitCallsPerSample: orbit.drawCalls / orbit.samples.length,
       rotationFrameMs: summary(rotating.samples), rotationCallsPerSample: rotating.drawCalls / rotating.samples.length,
       walkFrameMs: summary(walkSamples), walkCallsPerSample: walkCalls / walkSamples.length,

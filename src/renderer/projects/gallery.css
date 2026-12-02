@@ -181,8 +181,3 @@ aside.lib:has(#libItems) #lib3d{flex:0 0 auto;max-height:35%;overflow:auto}
 .asset-context-menu{position:fixed;z-index:200;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:0 6px 20px #241b1826}
 .asset-context-menu button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:5px;background:none;padding:7px 11px}
 .asset-context-menu button:hover,.asset-context-menu button:focus-visible{background:#d3bcab55;outline:none}
-
-/* Match the desktop 2D / 3D camera transition. */
-#stage #plan{transition:opacity .2s ease,transform .2s ease}
-#stage #view3d{transition:opacity .2s ease,visibility 0s linear .2s}
-#stage.is3d #view3d{transition:opacity .2s ease}

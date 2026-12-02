@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.5 — 2026-12-02
+
+- Restore the original pace of desktop 2D and 3D transitions. Prepare 3D meshes and materials before the first camera move to reduce long frames.
+
 ## 1.2.4 — 2026-12-01
 
 - Coalesce pointer input and update affected furniture during dragging. Reuse plan graphics during panning and editing.

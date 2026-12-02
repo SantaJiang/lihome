@@ -1862,6 +1862,13 @@ function applyGrow(){
   lampG.visible = grow > .99;
 }
 
+function setGrowth(walls: number, furniture: number){
+  if (grow === walls && furnGrow === furniture) return;
+  grow = walls;
+  furnGrow = furniture;
+  applyGrow();
+}
+
 /* ======================= 日照 / 夜景 ======================= */
 function applyLight(){
   invalidateShadows();
@@ -1892,6 +1899,7 @@ function flyToRoom(id: string){
 
 /* ======================= 进入 / 退出 3D ======================= */
 async function enter(){
+  const coldRenderer = !inited;
   init(); active = true;
   resizeView();
   sync();
@@ -1903,16 +1911,28 @@ async function enter(){
   }
   opt.mode = 'orbit'; updateModeObjects(); orbit.enabled = false; showLabels(false); syncWallOcclusionButton();
   const A = planPose(), B = isoFrom(A);
-  grow = 0; furnGrow = 0; applyGrow(); cameraMotion.set(A);
+  if (coldRenderer && window.desktop){
+    // Upload meshes and prepare clipped and settled materials while 2D is still visible.
+    cameraMotion.set(B);
+    renderer.setScissor(0,0,1,1);
+    renderer.setScissorTest(true);
+    try {
+      setGrowth(.96,.96);
+      renderer.render(scene,camera);
+      setGrowth(1,1);
+      renderer.render(scene,camera);
+    } finally {
+      renderer.setScissorTest(false);
+    }
+  }
+  setGrowth(0,0); cameraMotion.set(A);
   stage.classList.add('animating');
   startLoop(); renderer.render(scene, camera);
   stage.classList.add('is3d');                       // 交叉淡入：此刻 3D 画面与 2D 平面完全重合
-  await wait(window.desktop ? 200 : 420);
-  await cameraMotion.animate(window.desktop ? 650 : 1700, t => {
+  await wait(420);
+  await cameraMotion.animate(1700, t => {
     cameraMotion.tween(A, B, ease(clamp01(t/.85)));
-    grow = ease(clamp01((t - .1)/.55));
-    furnGrow = ease(clamp01((t - .45)/.5));
-    applyGrow();
+    setGrowth(ease(clamp01((t - .1)/.55)),ease(clamp01((t - .45)/.5)));
   });
   orbit.enabled = true; showLabels(opt.labels);
   stage.classList.remove('animating');
@@ -1927,14 +1947,12 @@ async function exit(){
   }
   cameraMotion.stopFlight(); orbit.enabled = false; showLabels(false); stage.classList.add('animating');
   const A = cameraMotion.current(), B = planPose();
-  await cameraMotion.animate(window.desktop ? 530 : 1300, t => {
+  await cameraMotion.animate(1300, t => {
     cameraMotion.tween(A, B, ease(clamp01((t - .1)/.9)));
-    furnGrow = 1 - ease(clamp01(t/.45));
-    grow = 1 - ease(clamp01((t - .2)/.6));
-    applyGrow();
+    setGrowth(1 - ease(clamp01((t - .2)/.6)),1 - ease(clamp01(t/.45)));
   });
   stage.classList.remove('is3d');                    // 此刻 3D 已压平为正俯视，与 2D 重合后淡出
-  await wait(window.desktop ? 200 : 450);
+  await wait(450);
   active = false; cancelAnimationFrame(raf); raf = 0;
   stage.classList.remove('animating');
   clearGroup(auxG);
