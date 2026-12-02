@@ -428,3 +428,121 @@ test('3D furniture drag keeps all four wall clearances visible and updates their
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('a raised microwave moves with the pointer and guides during a 3D drag', async () => {
+  const dir = mkdtempSync(join(tmpdir(),'lihome-raised-drag-'))
+  const app = await electron.launch({
+    cwd:process.cwd(), args:process.platform === 'linux' ? ['--no-sandbox','.'] : ['.'],
+    env:{...process.env,FLOORCRAFT_USER_DATA:dir,FLOORCRAFT_E2E:'editor'}
+  })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForFunction(() => !!window.__floorcraft)
+    await page.locator('#pjBack').click()
+    await page.locator('#pjNewBtn').click()
+    await page.locator('#pjConfirm').click()
+    await page.locator('#archGuideRect').click()
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('微波炉')
+    await page.locator('.item[data-type="microwave"]').click()
+    await page.locator('#fFloorClearance').fill('1300')
+    await page.locator('#fFloorClearance').blur()
+    const microwave = await selected(page)
+    const {cx,cy,id} = microwave
+
+    // Verify the same free move in plan view before testing the live 3D model.
+    await drag(page,await canvasPoint(page,cx,cy),await canvasPoint(page,cx-600,cy))
+    const start = await selected(page)
+    expect(start.cx).toBeLessThan(cx-500)
+    expect(start.floorClearance).toBe(1300)
+
+    await page.locator('[data-view="3d"]').click()
+    await ready3D(page)
+    await page.evaluate(({cx,cy}) =>
+      (window.View3D as any).testCamera([cx+1600,6300,cy+3200],[cx+400,1000,cy]),start)
+    const targetX = start.cx+900
+    const from = await worldPoint(page,start.cx,1600,start.cy)
+    const to = await worldPoint(page,targetX,1600,start.cy)
+    const modelsAt = (x: number) => page.evaluate(([x,z]) =>
+      (window.View3D as any).testFurnitureAlong([x,1750,z],[x,1250,z]) as string[],[x,start.cy])
+    expect(await modelsAt(start.cx)).toContain(id)
+    await page.mouse.move(from.x,from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x,to.y,{steps:8})
+    await expect(page.locator('#drag-wall-clearances')).toBeVisible()
+    await expect.poll(() => modelsAt(targetX)).toContain(id)
+    expect(await modelsAt(start.cx)).not.toContain(id)
+    expect((await furniture(page,id)).cx).toBeCloseTo(targetX,-2)
+    expect(await bounds(page,id)).toEqual({bottom:1300,top:1600})
+    await page.mouse.up()
+    expect(await modelsAt(targetX)).toContain(id)
+    expect((await furniture(page,id)).floorClearance).toBe(1300)
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('offset countertop appliances, ceiling fixtures and IKEA furniture follow their visible 3D grab point', async () => {
+  const dir = mkdtempSync(join(tmpdir(),'lihome-mounted-drag-'))
+  const app = await electron.launch({
+    cwd:process.cwd(), args:process.platform === 'linux' ? ['--no-sandbox','.'] : ['.'],
+    env:{...process.env,FLOORCRAFT_USER_DATA:dir,FLOORCRAFT_E2E:'editor'}
+  })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForFunction(() => !!window.__floorcraft)
+    await page.locator('#pjBack').click()
+    await page.locator('#pjNewBtn').click()
+    await page.locator('#pjConfirm').click()
+    await page.locator('#archGuideRect').click()
+    const shelf = await page.evaluate(async () => {
+      const { active } = await window.desktop!.assets.list()
+      const record = active.find(record => record.packId === 'lihome.ikea' && record.item.id === 'kallax-2x2')
+      if (!record || record.item.kind !== 'object') throw new Error('KALLAX model missing')
+      const [w,d,height] = record.item.dimensions
+      return {id:'kallax',type:'asset-'+record.ref,assetRef:record.ref,name:record.item.zh,
+        cx:1950,cy:1550,w,d,height,rot:0,color:record.item.color,floorClearance:450}
+    })
+    const items: Furniture[] = [
+      {id:'counter',type:'counter',name:'Counter',cx:-2000,cy:0,w:2200,d:900,rot:0,color:'#846d55'},
+      {id:'fryer',type:'airfryer',name:'Air fryer',cx:-2450,cy:0,w:330,d:390,rot:0,color:'#758586',
+        floorClearance:600,placement:{kind:'surface',hostId:'counter',x:-450,y:0,rot:0}},
+      {id:'projector',type:'projector',name:'Projector',cx:800,cy:0,w:420,d:320,rot:0,color:'#919394',
+        floorClearance:-650,placement:{kind:'ceiling'}},
+      shelf
+    ]
+    await page.evaluate(furniture => {
+      const editor = window.__floorcraft as any
+      editor.state.furniture = furniture
+      editor.renderAll()
+    },items)
+    await page.locator('[data-view="3d"]').click()
+    await ready3D(page)
+
+    for (const item of items.slice(1)){
+      const {cx,cy,id} = item
+      const before = await bounds(page,id)
+      const targetX = cx+600
+      await page.evaluate(({cx,cy}) =>
+        (window.View3D as any).testCamera([cx+1600,6700,cy+3200],[cx+300,1100,cy]),item)
+      const from = await worldPoint(page,cx,before.top,cy)
+      const to = await worldPoint(page,targetX,before.top,cy)
+      await page.mouse.click(from.x,from.y)
+      expect((await selected(page)).id).toBe(id)
+      await page.mouse.down()
+      await page.mouse.move(to.x,to.y,{steps:8})
+      await expect(page.locator('#drag-wall-clearances')).toBeVisible()
+      await page.mouse.up()
+      const moved = await furniture(page,id)
+      expect(moved.cx).toBeCloseTo(targetX,-2)
+      expect(moved.cy).toBeCloseTo(cy,-2)
+      expect(moved.placement?.kind).toBe(item.placement?.kind)
+      expect(moved.floorClearance).toBe(item.floorClearance)
+      expect(await bounds(page,id)).toEqual(before)
+    }
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})

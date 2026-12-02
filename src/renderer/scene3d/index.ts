@@ -21,10 +21,11 @@ import { walkStart } from '../core/walk-start'
 import { Walkthrough } from './walkthrough'
 import { PointerFrame } from '../core/pointer-frame'
 import { deferLibraryPreviews } from '../plan/library-previews'
+import { furnitureMoveTarget } from '../plan/furniture-drag'
 import { effectiveFloorHoles } from '../core/levels'
 import { wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
-import { canRecess, canUseSurface, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, requiresPlacement, resolvedPlacement, usesCeiling, usesWorktopHeight, type PlacementContext } from '../core/placement'
+import { canRecess, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, requiresPlacement, resolvedPlacement, usesWorktopHeight, type PlacementContext } from '../core/placement'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
@@ -52,7 +53,6 @@ let structureGeometry = new StructureGeometry(WORLD_ORIGIN);
 let OX = WORLD_ORIGIN[0], OY = WORLD_ORIGIN[1];       // 户型中心放在世界原点
 // The full-wall button retains the reference data-cut value. Its geometry uses the active storey height.
 const FULL_CUT = 2.8, FOV = 45;
-const PENDING_PREVIEW_LIFT = .04;
 const storeyMetres = (level = getLevel()) => level.storeyHeight / 1000;
 const cutHeight = (level = getLevel()) => opt.cut === FULL_CUT ? storeyMetres(level) : Math.min(opt.cut, storeyMetres(level));
 const wx = (x: number) => (x - OX) / 1000, wz = (y: number) => (y - OY) / 1000, M = (v: number) => v / 1000;
@@ -176,17 +176,19 @@ function init(){
   let fdrag: {id:string; pid:number; sx:number; sy:number; ox:number; oy:number; before:string;
     initial:Furniture; moved:boolean; targetMode:DragMode | null; candidate:Furniture | null; error?:string;
     allowFreePlacement:boolean; copy:boolean; copyItem:Furniture | null; copyReady:boolean;
-    wallOutlines:Point[][]; grabHeight:number; movingIds:Set<string>} | null = null;
+    wallOutlines:Point[][]; grabHeight:number; planeY?:number; movingIds:Set<string>} | null = null;
   host.addEventListener('pointerdown', e => {
     if (e.target !== cv || !e.isPrimary || (window.desktop && e.button !== 0) || cameraMotion.animating || opt.mode !== 'orbit' || placementTool() || placingLibraryAsset()) return;
     const h = picking.pick(e), f = h?.fid && getF(h.fid);
     if (!f) return;
     const selected = ui.sel?.kind === 'furn' && ui.sel.id === f.id;
     if (window.desktop && !selected) return;
-    const g = groundAt(e.clientX, e.clientY);
+    const targetMode = window.desktop ? furnitureMoveTarget(f) : null;
+    const freeAboveFloor = window.desktop && !targetMode && resolvedPlacement(f,currentPlacements()).base > 0;
+    const offsetSurface = targetMode === 'surface' && f.placement?.kind === 'surface' && !!f.floorClearance;
+    const planeY = freeAboveFloor || offsetSurface || targetMode === 'ceiling' ? h.point?.y : undefined;
+    const g = picking.groundAt(e.clientX,e.clientY,planeY);
     const mount = f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement : undefined;
-    const targetMode = window.desktop ? (mount ? mount.kind :
-      usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null) : null;
     if (!g && !targetMode) return;
     if (!selected) window.select?.({kind:'furn', id:f.id});
     fdrag = {
@@ -194,7 +196,7 @@ function init(){
       before:snap(), initial:{...f}, moved:false, targetMode, candidate:null,
       allowFreePlacement:targetMode === 'surface' && !requiresPlacement(f.type) && f.placement?.kind !== 'surface',
       copy:!!window.desktop && (e.metaKey || e.ctrlKey), copyItem:null, copyReady:false,
-      wallOutlines:wallDistanceOutlines(), movingIds:attachedFurnitureIds(f.id),
+      wallOutlines:wallDistanceOutlines(), planeY, movingIds:attachedFurnitureIds(f.id),
       grabHeight:h?.point ? h.point.y * 1000 - activeElevM * 1000 - (mount?.bottom ?? 0) : 0
     };
     orbit.enabled = false; cameraMotion.stopFlight(); cv.setPointerCapture(e.pointerId);
@@ -210,21 +212,18 @@ function init(){
     furnitureGuidesActive = true;
     if (fdrag.targetMode){
       const hit = picking.placementAt(f,e.clientX,e.clientY,fdrag.targetMode,fdrag.grabHeight,
-        f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement.wallId : undefined);
+        f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement.wallId : undefined,
+        fdrag.planeY === undefined ? undefined : {planeY:fdrag.planeY,ox:fdrag.ox,oy:fdrag.oy});
       fdrag.candidate = hit.furniture;
       fdrag.error = hit.error;
       showPlacementPreview(fdrag.candidate);
       if (fdrag.candidate || !fdrag.allowFreePlacement){
         if (fdrag.candidate) showDragWallDistances(fdrag.candidate);
-        else {
-          const point = groundAt(e.clientX,e.clientY);
-          if (point) showDragWallDistances({...f,cx:point.x-fdrag.ox,cy:point.y-fdrag.oy,placement:undefined});
-          else dragWallGuides?.clear();
-        }
+        else dragWallGuides?.clear();
         return;
       }
     }
-    const g = groundAt(e.clientX,e.clientY);
+    const g = picking.groundAt(e.clientX,e.clientY,fdrag.planeY);
     if (!g){ dragWallGuides?.clear(); return; }
     [f.cx, f.cy] = snapMove(f, g.x - fdrag.ox, g.y - fdrag.oy,e.shiftKey);
     if (fdrag.copy){
@@ -245,7 +244,7 @@ function init(){
       const item = ctx.furniture.get(id), node = furnitureModels.get(id);
       if (item && node){
         const pose = resolvedPlacement(item,ctx);
-        const moved = moveFurnitureModel(node,wx(pose.cx),pose.kind === 'pending' ? PENDING_PREVIEW_LIFT : M(pose.base),
+        const moved = moveFurnitureModel(node,wx(pose.cx),M(pose.base),
           wz(pose.cy),-pose.rot * Math.PI/180);
         if (moved) furnitureModelKeys.delete(node);
       }
@@ -1389,7 +1388,8 @@ function buildFurniture(f: Furniture, ceiling = storeyMetres(), pose: ReturnType
   // model's floor plane to the working surface; other items use their mesh span.
   const mounted = ['surface','wall','ceiling','recess'].includes(pose?.kind ?? '');
   const pending = pose?.kind === 'pending';
-  if (desktop && !external && (mounted || pending || f.height !== undefined || f.type === 'ksinksingle')){
+  const looseSink = pose?.kind === 'floor' && (f.type === 'ksink' || f.type === 'ksinksingle');
+  if (desktop && !external && (mounted || pending || looseSink || f.height !== undefined || f.type === 'ksinksingle')){
     const bounds = new THREE.Box3().setFromObject(g,true);
     if (!bounds.isEmpty()){
       const ceilingMount = pose?.kind === 'ceiling';
@@ -1399,8 +1399,8 @@ function buildFurniture(f: Furniture, ceiling = storeyMetres(), pose: ReturnType
       const nativeHeight = worktop ? M(defaultFurnitureHeight(f,ceiling*1000)) - (mounted ? bounds.min.y : 0) : bounds.max.y-bounds.min.y;
       const requested = M(furnitureHeight(f,ceiling*1000));
       const ratio = (f.height !== undefined || pose?.kind === 'wall') && nativeHeight > .0001 ? requested/nativeHeight : 1;
-      const y = f.type === 'ksinksingle' ? (mounted ? 0 : .862)-singleSinkDeck*ratio
-        : ceilingMount ? M(ceilingItemHeight(f)) : mounted || pending ? 0 : anchor;
+      const y = f.type === 'ksinksingle' && !looseSink ? (mounted ? 0 : .862)-singleSinkDeck*ratio
+        : ceilingMount ? M(ceilingItemHeight(f)) : mounted || pending || looseSink ? 0 : anchor;
       for (const piece of g.children){
         piece.position.y += y/ratio-anchor;
         if (rearMount) piece.position.z += -d/2-bounds.min.z;
@@ -1488,7 +1488,7 @@ function buildLevelMassing(level: Level, group: THREE.Group){
   } else {
     structureGeometry.buildCustom(shell,group,cutHeight(level),cuts,structureMaterials());
   }
-  for (const model of buildFurnitureModels(level.plan.furniture,ctx,storeyMetres(level),false)) group.add(model);
+  for (const model of buildFurnitureModels(level.plan.furniture,ctx,storeyMetres(level))) group.add(model);
 }
 
 function buildAllFloorsAux(){
@@ -1661,28 +1661,16 @@ function updateWallOcclusion(dt: number,now: number){
   return wallOcclusion.update(camera,dt,now);
 }
 
-const pendingMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.26, depthWrite:false});
 const placementPreviewMaterial = new THREE.MeshBasicMaterial({color:0xb5653a, transparent:true, opacity:.48, depthWrite:false});
 function tintPlacementPreview(model: THREE.Group){
   model.traverse(o => { if (o instanceof THREE.Mesh){ o.material = placementPreviewMaterial; o.castShadow = false; } });
 }
 
-function buildPlacedModel(f: Furniture, ctx: PlacementContext | null, ceiling: number, showPending: boolean,
+function buildPlacedModel(f: Furniture, ctx: PlacementContext | null, ceiling: number,
   pose = ctx && resolvedPlacement(f,ctx)){
-  if (pose?.kind !== 'pending') return buildFurniture(pose ? {...f,...pose} : f,ceiling,pose);
-  if (!showPending) return null;
-  const group = new THREE.Group();
-  // Keep the real silhouette and sizing even before a support has been chosen.
-  const preview = buildFurniture({...f,...pose},ceiling,pose);
-  group.position.copy(preview.position).setY(PENDING_PREVIEW_LIFT);
-  group.rotation.copy(preview.rotation);
-  preview.position.set(0,0,0); preview.rotation.set(0,0,0);
-  delete preview.userData.fid;
-  tintPlacementPreview(preview);
-  const marker = new THREE.Mesh(new THREE.BoxGeometry(M(Math.max(160,f.w)),.035,M(Math.max(160,f.d))),pendingMaterial);
-  group.add(marker,preview);
-  group.userData.fid = f.id; group.userData.pending = true; group.visible = opt.mode !== 'walk';
-  return group;
+  const model = buildFurniture(pose ? {...f,...pose} : f,ceiling,pose);
+  if (pose?.kind === 'pending') model.userData.pending = true;
+  return model;
 }
 
 function moveFurnitureModel(node: THREE.Object3D,x: number,y: number,z: number,yaw: number){
@@ -1711,12 +1699,11 @@ function attachedFurnitureIds(id: string){
 const applianceBays = new Set(['applianceniche','ovencavity','dishwasherbay','fridgehousing']);
 const cabinetHosts = new Set(['counter','island','cabinet','wallcab','cornerbasecab','pantrypullout','ovencol','platehutch']);
 
-function buildFurnitureModels(items: Furniture[],ctx: PlacementContext | null,ceiling: number,showPending: boolean){
+function buildFurnitureModels(items: Furniture[],ctx: PlacementContext | null,ceiling: number){
   const cabinets = [], bays = [], models = [], sinks = [];
   const byId = new Map();
   for (const f of items){
-    const model = buildPlacedModel(f,ctx,ceiling,showPending);
-    if (!model) continue;
+    const model = buildPlacedModel(f,ctx,ceiling);
     models.push(model);
     if (!ctx || model.userData.pending) continue;
     const dimensions = {model,width:M(f.w),depth:M(f.d),height:M(defaultFurnitureHeight(f,ceiling*1000))};
@@ -1747,7 +1734,7 @@ function buildFurn(){
   let models: THREE.Group[];
   if (!ctx || needsSharedCuts || !uniqueIds){
     clearGroup(furnG);
-    models = buildFurnitureModels(items,ctx,ceiling,true);
+    models = buildFurnitureModels(items,ctx,ceiling);
   } else {
     // Keep meshes and GPU buffers for furniture that didn't change.
     const retained = new Set<THREE.Object3D>();
@@ -1759,7 +1746,7 @@ function buildFurn(){
         retained.add(previous);
         return previous;
       }
-      const model = buildPlacedModel(item,ctx,ceiling,true,pose)!;
+      const model = buildPlacedModel(item,ctx,ceiling,pose);
       batchFurniture(model);
       furnitureModelKeys.set(model,key);
       return model;
@@ -2101,7 +2088,6 @@ function setMode(m: SceneMode){
 }
 function updateModeObjects(){
   const walking = opt.mode === 'walk';
-  if (window.desktop) for (const node of furnitureModels.values()) if (node.userData.pending) node.visible = !walking;
   archUp.traverse(o => { if (o.userData.walkOnly) o.visible = walking; });
 }
 function blocked(x: number,z: number,r = .22){
@@ -2215,15 +2201,13 @@ function loop(){
 
 function shot(){
   const name = tr('户型装修方案', 'floor-plan-design') + '-3D.png';
-  const markers = window.desktop ? furnG.children.filter(o => o.visible && o.userData.pending) : [];
   const overlays = (window.desktop ? [placementPreview,selHelper,dragWallGuides?.group] : [dragWallGuides?.group])
     .filter((o): o is THREE.Group | THREE.BoxHelper => !!o?.visible);
-  const hidden = [...markers,...overlays];
-  hidden.forEach(o => o.visible = false);
+  overlays.forEach(o => o.visible = false);
   // The export may hide overlays or run before the next scheduled frame.
   renderer.render(scene,camera);
   renderer.domElement.toBlob(b => { if (b) void download(name, b); },'image/png');
-  hidden.forEach(o => o.visible = true);
+  overlays.forEach(o => o.visible = true);
   invalidateFrame();
 }
 
@@ -2308,8 +2292,6 @@ if (window.desktop && new URLSearchParams(location.search).get('e2e')){
           if (!source || !visibleToPlacement(source)) return 0;
           const model = source.clone();
           model.applyMatrix4(furnG.matrixWorld);
-          // The awaiting-placement footprint is an editor affordance, not a model.
-          model.children.find(o => o instanceof THREE.Mesh && o.material === pendingMaterial)?.removeFromParent();
           const bounds = new THREE.Box3().setFromObject(model,true);
           if (bounds.isEmpty()) return 0;
           const center = bounds.getCenter(new THREE.Vector3());

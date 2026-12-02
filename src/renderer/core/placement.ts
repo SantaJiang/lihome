@@ -1,6 +1,5 @@
 import { DEFAULT_STOREY_HEIGHT, type Furniture, type FurniturePlacement, type Level, type Point, type ProjectDoc, type Rect, type WallSeg } from '../../shared/project'
 import { arcInfo, normalAt, openingRange, pointAt, pointInPolygon, projectToWall, tangentAt, wallLength } from './wall-geometry'
-import { allApplianceTypes } from './appliances'
 import { modelHeights } from './catalog'
 import { DEMO_WALL_RECTS } from './data'
 import { effectiveFloorHoles } from './levels'
@@ -24,7 +23,7 @@ const wallTypes = new Set([
   'floatingshelf', 'wallrails', 'pegboard', 'entryhooks', 'breakfastbar',
   'wallfaucet', 'showerhead', 'bibcock', 'showermixer'
 ])
-const ceilingTypes = new Set(['ceilingpendant', 'projector', 'bathheater', 'accassette', 'islandhood'])
+const ceilingTypes = new Set(['ceilingpendant', 'projector', 'bathheater', 'accassette', 'islandhood', 'ceilingbeam'])
 
 const topHeights: Record<string, number> = {
   tvstand: 500, nightstand: 500, floornightstand: modelHeights.get('floornightstand')! * 1000, desk: 745, cabinet: 850, coffeetable: 400,
@@ -159,13 +158,14 @@ export interface PlacementContext {
   rooms: Level['shell']['rooms']
 }
 
-/** Appliances can be lifted off their normal support. Wall/recess items use placement.bottom instead. */
+/** Wall and recessed items store their height directly in placement.bottom. */
 function withFloorClearance(f: Furniture, ctx: PlacementContext, pose: Pose): Pose {
   const offset = f.floorClearance
-  if (!allApplianceTypes.has(f.type) || pose.kind === 'wall' || pose.kind === 'recess' ||
-      !Number.isFinite(offset) || offset === 0) return pose
-  const height = pose.kind === 'ceiling' ? ceilingItemHeight(f) : furnitureHeight(f, ctx.ceiling)
-  const base = Math.max(0, Math.min(pose.base + offset!, ctx.ceiling - height))
+  if (offset === undefined || !Number.isFinite(offset) || offset === 0 ||
+      pose.kind === 'wall' || pose.kind === 'recess') return pose
+  const max = pose.kind === 'ceiling' ? ctx.ceiling - ceilingItemHeight(f)
+    : pose.kind === 'surface' ? ctx.ceiling - furnitureHeight(f, ctx.ceiling) : Infinity
+  const base = Math.max(0, Math.min(pose.base + offset, max))
   return base === pose.base ? pose : { ...pose, base }
 }
 
@@ -317,13 +317,16 @@ function overlapsHole(pts: Point[], [x0,y0,x1,y1]: Rect): boolean {
 }
 
 export function ceilingFits(f: Furniture, ctx: PlacementContext): boolean {
+  if (f.type === 'ceilingbeam') return ceilingItemHeight(f) <= ctx.ceiling
   const pts = corners(f.cx,f.cy,f.w,f.d,f.rot)
   return ctx.ceiling >= ceilingItemHeight(f) && ctx.rooms.some(r => r.counted !== false &&
     [[f.cx,f.cy] as Point,...pts].every(pt => pointInPolygon(pt,r.poly))) && !ctx.ceilingHoles.some(h => overlapsHole(pts,h))
 }
 
 export function resolvedPlacement(f: Furniture, ctx: PlacementContext, ancestors = new Set<string>()): Pose {
-  const fallback: Pose = { cx:f.cx, cy:f.cy, rot:f.rot, base:0, kind:requiresPlacement(f.type) ? 'pending' : 'floor' }
+  // Loose sinks retain the counter-height defaults used by older projects.
+  const baseOnFloor = f.type === 'ksink' ? 862 : f.type === 'ksinksingle' ? 682 : 0
+  const fallback: Pose = { cx:f.cx, cy:f.cy, rot:f.rot, base:baseOnFloor, kind:requiresPlacement(f.type) ? 'pending' : 'floor' }
   const p = f.placement
   if (!p) return withFloorClearance(f,ctx,usesCeiling(f.type) && ceilingFits(f,ctx)
     ? { ...fallback, base:ctx.ceiling - ceilingItemHeight(f), kind:'ceiling' } : fallback)

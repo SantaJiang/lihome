@@ -135,7 +135,7 @@ describe('furniture placement', () => {
     }
   })
 
-  it('lifts appliances only when a floor clearance is set, leaving other items and wall mounts alone', () => {
+  it('applies clearance to furniture and appliances while wall mounts use their own bottom', () => {
     const level = makeLevel('1F',emptyShell())
     const fridge = furniture('fridgebottom',0,0,700,700)
     const wardrobe = furniture('wardrobe',1400,0,1800,630)
@@ -153,8 +153,12 @@ describe('furniture placement', () => {
     wardrobe.floorClearance = 240
     microwave.floorClearance = 150
     expect(resolvedPlacement(fridge,ctx)).toMatchObject({kind:'floor',base:240})
-    expect(resolvedPlacement(wardrobe,ctx).base).toBe(0)
+    expect(resolvedPlacement(wardrobe,ctx).base).toBe(240)
     expect(resolvedPlacement(microwave,ctx)).toMatchObject({kind:'surface',base:1010})
+    counter.floorClearance = 180
+    expect(resolvedPlacement(microwave,ctx)).toMatchObject({kind:'surface',base:1190})
+    microwave.placement = {kind:'pending'}
+    expect(resolvedPlacement(microwave,ctx)).toMatchObject({kind:'pending',base:150})
 
     const tv = furniture('tv',1150,100,1450,80)
     level.plan.furniture.push(tv)

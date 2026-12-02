@@ -55,13 +55,30 @@ test('every furniture card and architectural object renders a model in the 3D ed
     // The fixture imports the renderer's placement rules in the Node test worker.
     const mockMedia = !globalThis.matchMedia
     if (mockMedia) globalThis.matchMedia = () => ({matches:false}) as MediaQueryList
-    const [rules, { DEMO_PROJECT }] = await Promise.all([
-      import('../../src/renderer/core/placement'), import('../../src/renderer/core/shell')
+    const [rules, { DEMO_PROJECT }, { furnitureMoveTarget }] = await Promise.all([
+      import('../../src/renderer/core/placement'), import('../../src/renderer/core/shell'),
+      import('../../src/renderer/plan/furniture-drag')
     ]).finally(() => { if (mockMedia) Reflect.deleteProperty(globalThis,'matchMedia') })
     const { canUseSurface, canUseWall, ceilingFits, placementContext, resolvedPlacement, usesCeiling } = rules
     const supports: Furniture[] = []
     const mounted: Furniture[] = []
     const placements = placementContext(DEMO_PROJECT,DEMO_PROJECT.levels[0])
+    const bounds = (items: Furniture[]) => page.evaluate(ids =>
+      ids.map(id => (window.View3D as any).testFurnitureBounds(id,true) as {bottom:number;top:number}),
+    items.map(({id}) => id))
+    const initial = await bounds(assets)
+    const raised = assets.map(item => ({...item,
+      floorClearance: resolvedPlacement(item,placements).kind === 'ceiling' ? -137 : 137}))
+    expect(raised.filter(item => item.floorClearance > 0 && furnitureMoveTarget(item) !== null)
+      .map(item => item.name)).toEqual([])
+    await page.evaluate(items => {
+      const editor = window.__floorcraft as {state: {furniture: Furniture[]}; renderAll(): void}
+      editor.state.furniture = items
+      editor.renderAll()
+    },raised)
+    const adjusted = await bounds(raised)
+    expect(raised.flatMap(({type,name,floorClearance},i) => adjusted[i].bottom-initial[i].bottom === floorClearance &&
+      adjusted[i].top-initial[i].top === floorClearance ? [] : [{type,name,before:initial[i],after:adjusted[i]}])).toEqual([])
     for (const asset of assets){
       if (canUseWall(asset.type)){
         const item: Furniture = {...asset,id:asset.id+'-wall'}
@@ -328,7 +345,7 @@ test('countertops, fixtures and the floor headboard respect exact heights, and 3
   }
 })
 
-test('appliances start on the floor and only gain clearance from the inspector', async () => {
+test('furniture and pending appliances follow clearance edits from the inspector', async () => {
   const ctx = await launch()
   try {
     const { page } = ctx
@@ -349,11 +366,25 @@ test('appliances start on the floor and only gain clearance from the inspector',
 
     await page.locator('#libSearch').fill('衣柜')
     await page.locator('.item[data-type="wardrobe"]').first().click()
-    await expect(page.locator('#fFloorClearance')).toHaveCount(0)
+    await expect(page.locator('#fFloorClearance')).toHaveValue('0')
+    await page.locator('#fFloorClearance').fill('200')
+    await page.locator('#fFloorClearance').blur()
+    const wardrobe = await page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string)
+
+    await page.locator('#libSearch').fill('微波炉')
+    await page.locator('.item[data-type="microwave"]').click()
+    await expect(page.locator('[data-placement-status]')).toHaveAttribute('data-placement-status','pending')
+    const microwave = await page.evaluate(() => (window.__floorcraft as any).ui.sel.id as string)
 
     await page.locator('[data-view="3d"]').click()
     await page.waitForFunction(() => !document.body.classList.contains('busy') && (window.View3D as any).testAnimationDone())
-    expect((await page.evaluate(id => (window.View3D as any).testFurnitureBounds(id), id)) as {bottom:number}).toEqual({bottom:240,top:2040})
+    const bounds = (id: string) => page.evaluate(id => (window.View3D as any).testFurnitureBounds(id),id)
+    expect(await bounds(id)).toEqual({bottom:240,top:2040})
+    expect(await bounds(wardrobe)).toMatchObject({bottom:200})
+    expect(await bounds(microwave)).toEqual({bottom:0,top:300})
+    await page.locator('#fFloorClearance').fill('1300')
+    await page.locator('#fFloorClearance').blur()
+    expect(await bounds(microwave)).toEqual({bottom:1300,top:1600})
     expect(ctx.errors).toEqual([])
   } finally {
     await ctx.app.close()
@@ -361,7 +392,7 @@ test('appliances start on the floor and only gain clearance from the inspector',
   }
 })
 
-test('all 30 IKEA entries have distinct renderable GLBs and exact placed dimensions', async () => {
+test('all 30 IKEA entries render distinct GLBs at their requested dimensions and clearance', async () => {
   const ctx = await launch()
   const { page } = ctx
   try {
@@ -380,13 +411,19 @@ test('all 30 IKEA entries have distinct renderable GLBs and exact placed dimensi
     await expect(page.locator(firstCard).locator('svg')).toHaveCount(1)
     await expect(page.locator(firstCard).locator('img.lib-preview')).toHaveCount(0)
     expect(await preview(page,firstCard)).toBe(thumbs.values().next().value)
+    await page.locator(firstCard).click()
+    await expect(page.locator('#fFloorClearance')).toHaveValue('0')
+    await page.locator('#fFloorClearance').fill('175')
+    await page.locator('#fFloorClearance').blur()
+    await expect(page.locator('#fFloorClearance')).toHaveValue('175')
 
     const items = await page.evaluate(async () => {
       const { active } = await window.desktop!.assets.list()
       const records = active.filter(record => record.packId === 'lihome.ikea')
       return records.flatMap(({ref,item},i) => item.kind === 'object' ? [{
         id:'ikea-'+i, type:'asset-'+ref, assetRef:ref, name:item.zh, w:item.dimensions[0], d:item.dimensions[1],
-        height:item.dimensions[2], color:item.color, cx:-4000+2500*(i%8), cy:-4000+3000*Math.floor(i/8), rot:0
+        height:item.dimensions[2], color:item.color, cx:-4000+2500*(i%8), cy:-4000+3000*Math.floor(i/8), rot:0,
+        floorClearance:175
       }] : [])
     })
     await page.evaluate(furniture => {
@@ -398,7 +435,7 @@ test('all 30 IKEA entries have distinct renderable GLBs and exact placed dimensi
     await page.locator('[data-view="3d"]').click()
     await page.waitForFunction(() => !document.body.classList.contains('busy') && (window.View3D as any).testAnimationDone())
     const bounds = await page.evaluate(ids => ids.map(id => (window.View3D as any).testFurnitureBounds(id,true)),items.map(i=>i.id))
-    expect(bounds).toEqual(items.map(item => ({bottom:0,top:item.height,width:item.w,depth:item.d})))
+    expect(bounds).toEqual(items.map(item => ({bottom:175,top:175+item.height,width:item.w,depth:item.d})))
     expect(ctx.errors).toEqual([])
   } finally {
     await ctx.app.close()
