@@ -107,6 +107,40 @@ try {
     await page.waitForTimeout(650)
     const idle = await frameSamples('idle', 60)
 
+    const dragStart = await page.evaluate(() => {
+      const item = window.__floorcraft.state.furniture.find(f => f.type === 'sofa')
+      window.select({kind:'furn',id:item.id})
+      window.View3D.testCamera([item.cx+600,7600,item.cy+900],[item.cx,0,item.cy])
+      return window.View3D.testProjection(item.cx,550,item.cy)
+    })
+    await page.waitForTimeout(250)
+    await page.mouse.move(dragStart.x,dragStart.y)
+    await page.mouse.down()
+    const drag3D = await page.evaluate(async start => {
+      const canvas = document.querySelector('#view3d canvas')
+      const sofa = window.__floorcraft.state.furniture.find(f => f.type === 'sofa')
+      const originalX = sofa.cx
+      const frame = () => new Promise(requestAnimationFrame)
+      let missedFirstFrame = 0
+      const samples = 12
+      for (let i = 0; i < samples; i++){
+        await frame()
+        const before = window.benchDraws()
+        canvas.dispatchEvent(new PointerEvent('pointermove', {
+          pointerId:1, pointerType:'mouse', clientX:start.x+12+(i%2)*10, clientY:start.y, shiftKey:true
+        }))
+        await frame()
+        if (window.benchDraws() === before) missedFirstFrame++
+        await frame()
+      }
+      if (sofa.cx === originalX) throw new Error('Benchmark did not move the 3D furniture')
+      const beforeRelease = performance.now()
+      canvas.dispatchEvent(new PointerEvent('pointerup', {pointerId:1,pointerType:'mouse'}))
+      return { samples, missedFirstFrame, releaseWorkMs:performance.now()-beforeRelease }
+    },dragStart)
+    await page.mouse.up()
+
+
     await page.locator('#modes3d [data-mode="walk"]').click()
     await page.locator('#walkOverlay').click()
     await page.waitForFunction(() => document.pointerLockElement || document.querySelector('#joy').style.display === 'block')
@@ -183,7 +217,7 @@ try {
       if (!moved) throw new Error('Benchmark did not drag furniture')
       return { frameIntervals, samples }
     })
-    const report = { target, startupMs, first3DMs, first3DInteractiveMs, repeat3DMs, exit3DInteractiveMs, enterMotionFrameMs, exitMotionFrameMs, sceneFurniture: scene, librarySearchMs: summary(search),
+    const report = { target, startupMs, first3DMs, first3DInteractiveMs, repeat3DMs, exit3DInteractiveMs, enterMotionFrameMs, exitMotionFrameMs, drag3D, sceneFurniture: scene, librarySearchMs: summary(search),
       orbitFrameMs: summary(orbit.samples), orbitCallsPerSample: orbit.drawCalls / orbit.samples.length,
       rotationFrameMs: summary(rotating.samples), rotationCallsPerSample: rotating.drawCalls / rotating.samples.length,
       walkFrameMs: summary(walkSamples), walkCallsPerSample: walkCalls / walkSamples.length,

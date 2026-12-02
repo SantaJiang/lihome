@@ -76,17 +76,18 @@ for (const [x,y,z,intensity] of [[1,7,5,1.9],[-4,3,-4,.9]]) {
   scene.add(light)
 }
 
-export async function renderLibraryPreview(asset: PreviewAsset): Promise<string> {
+export async function renderLibraryPreview(asset: PreviewAsset, canRender: () => boolean): Promise<string | undefined> {
   const object = Array.isArray(asset) ? undefined : desktopArchitectureObjects.get(asset.key)
   const tuple = Array.isArray(asset) ? asset : object
   const record = tuple && catalogCards.get(tuple)
   if (record?.item.kind === 'object' && record.item.model && !await loadExternalModel(record.ref)) {
     throw new Error('Could not load model preview')
   }
+  if (!canRender()) return
   const model = Array.isArray(asset) ? furniturePreviewModel(asset) : architectureModel(asset)
   const type = tuple?.[0] ?? (asset as ArchAsset).key
   try {
-    return renderModelPreview(model,type)
+    return encodePreview(drawModelPreview(model,type))
   } finally {
     model.traverse(node => {
       releaseExternalModel(node)
@@ -97,7 +98,23 @@ export async function renderLibraryPreview(asset: PreviewAsset): Promise<string>
   }
 }
 
+function encodePreview(canvas: HTMLCanvasElement): Promise<string> {
+  return new Promise((resolve,reject) => {
+    canvas.toBlob(blob => {
+      if (!blob){ reject(new Error('Could not encode model preview')); return }
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
+  })
+}
+
 export function renderModelPreview(model: THREE.Group, type = '', showGround = false): string {
+  return drawModelPreview(model,type,showGround).toDataURL()
+}
+
+function drawModelPreview(model: THREE.Group, type: string, showGround = false) {
   if (!renderer){
     renderer = new THREE.WebGLRenderer({alpha:true, antialias:true})
     renderer.setSize(WIDTH,HEIGHT,false)
@@ -141,7 +158,7 @@ export function renderModelPreview(model: THREE.Group, type = '', showGround = f
     Object.assign(camera,{ left:-halfHeight*aspect, right:halfHeight*aspect, top:halfHeight, bottom:-halfHeight, near:.01, far:35 })
     camera.updateProjectionMatrix()
     renderer.render(scene,camera)
-    return renderer.domElement.toDataURL()
+    return renderer.domElement
   } finally {
     scene.remove(model)
     model.position.copy(original)

@@ -1839,7 +1839,7 @@ svg.addEventListener('pointerdown', e => {
   svg.setPointerCapture(e.pointerId);
 });
 
-function movePointer(e: PointerEvent){
+function movePointer(e: PointerEvent, crossedThreshold = false){
   const pinching = planPinch.move(e);
   if (planPinch.active){
     if (pinching) applyView();
@@ -1903,7 +1903,7 @@ function movePointer(e: PointerEvent){
     view.x0 = drag.x0 - (e.clientX-drag.sx)/view.s; view.y0 = drag.y0 - (e.clientY-drag.sy)/view.s; applyView(true); return;
   }
   const original = getF(drag.id);
-  if (!original || (!drag.moved && !far)) return;
+  if (!original || (!drag.moved && !far && !crossedThreshold)) return;
   const candidate = updateFurnitureDrag(drag,original,p,e.shiftKey,{
     desktop:!!window.desktop, scale:view.s, wallSnap:ui.layers.wallSnap,
     clone:cloneFurniture, rotate:rotateFurniture, outlines:wallDistanceOutlines,
@@ -1918,10 +1918,12 @@ function movePointer(e: PointerEvent){
   renderSel();
 }
 
-const furnitureMoves = new PointerFrame(movePointer);
+const furnitureMoves = new PointerFrame(e => movePointer(e,true));
 svg.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse' && drag?.kind === 'move') furnitureMoves.queue(e);
-  else movePointer(e);
+  if (e.pointerType === 'mouse' && drag?.kind === 'move' && (drag.moved ||
+    furnitureMoves.queued || Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy) >= TAP)){
+    furnitureMoves.queue(e);
+  } else movePointer(e);
 });
 
 function onPointerEnd(e: PointerEvent){

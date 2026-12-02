@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.6 — 2026-12-02
+
+- Apply 3D drag input before drawing the frame and retain unchanged furniture meshes when edits finish. Keep fast reversals in 2D and 3D drag gestures responsive.
+- Prepare the wall and furniture clipping variants before the first camera move. Wait until interaction settles before updating externally loaded models or drawing asset previews.
+
 ## 1.2.5 — 2026-12-02
 
 - Restore the original pace of desktop 2D and 3D transitions. Prepare 3D meshes and materials before the first camera move to reduce long frames.

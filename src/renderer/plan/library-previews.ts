@@ -24,8 +24,19 @@ function cachePreview(key: string, url: string) {
     previewBytes -= content.length * 2
   }
 }
-let observer: IntersectionObserver | undefined
-let frame = 0
+let cancelSchedule: (() => void) | undefined
+let quietUntil = 0
+const inputQuietMs = 120
+
+export function deferLibraryPreviews(){
+  quietUntil = performance.now() + inputQuietMs
+}
+
+const passiveCapture = {passive:true,capture:true}
+if (window.desktop){
+  for (const event of ['pointerdown','wheel','scroll','keydown','input']) document.addEventListener(event,deferLibraryPreviews,passiveCapture)
+  document.addEventListener('pointermove',event => { if (event.buttons) deferLibraryPreviews() },passiveCapture)
+}
 let generation = 0
 let engine: Promise<typeof import('../scene3d/library-preview')> | undefined
 
@@ -34,11 +45,28 @@ function previewKey(asset: PreviewAsset) {
 }
 
 export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTMLElement) => PreviewAsset | undefined) {
-  observer?.disconnect()
-  cancelAnimationFrame(frame)
+  cancelSchedule?.()
   const queue = new Set<HTMLElement>()
   const cards = new Map<HTMLElement, { asset: PreviewAsset; fallback: SVGSVGElement; image?: HTMLImageElement }>()
   const version = ++generation
+  let idle = 0, retry = 0, drawing = false
+
+  function paused(){
+    return performance.now() < quietUntil || document.body.classList.contains('busy')
+  }
+
+  function schedule(){
+    if (version !== generation || !queue.size || idle || retry || drawing) return
+    if (paused()){
+      retry = window.setTimeout(() => { retry = 0; schedule() },Math.max(50,quietUntil-performance.now()))
+      return
+    }
+    idle = requestIdleCallback(deadline => {
+      idle = 0
+      if (paused() || (!deadline.didTimeout && deadline.timeRemaining() < 6)) schedule()
+      else void draw()
+    }, {timeout:250})
+  }
 
   function paint(card: HTMLElement, url: string){
     const state = cards.get(card)!
@@ -58,10 +86,8 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
 
   async function draw(){
     const card = queue.values().next().value
-    if (!card) {
-      frame = 0
-      return
-    }
+    if (!card) return
+    drawing = true
     queue.delete(card)
     const state = cards.get(card)
     try {
@@ -72,20 +98,23 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
         else {
           const { renderLibraryPreview } = await (engine ??= import('../scene3d/library-preview'))
           if (version === generation && cards.get(card) === state){
-            const url = await renderLibraryPreview(state.asset)
-            cachePreview(key,url)
-            if (version === generation && cards.get(card) === state) paint(card,url)
+            const current = () => version === generation && cards.get(card) === state
+            const url = await renderLibraryPreview(state.asset,() => current() && !paused())
+            if (url){
+              cachePreview(key,url)
+              if (current()) paint(card,url)
+            } else if (current()) queue.add(card)
           }
         }
       }
     } catch {
       // The SVG remains available and scrolling back can retry the preview.
     }
-    if (version === generation) frame = queue.size ? requestAnimationFrame(draw) : 0
+    drawing = false
+    schedule()
   }
 
-  frame = 0
-  observer = new IntersectionObserver(entries => {
+  const observer = new IntersectionObserver(entries => {
     if (version !== generation) return
     for (const entry of entries){
       const card = entry.target as HTMLElement
@@ -103,13 +132,19 @@ export function showLibraryPreviews(container: HTMLElement, assetFor: (card: HTM
         cards.delete(card)
       }
     }
-    if (queue.size && !frame) frame = requestAnimationFrame(draw)
+    schedule()
   }, { root:container, rootMargin:'120px 0px' })
 
   // Leave the SVG cards available immediately after input. Register preview
   // observers when the main thread is idle and resolve models on intersection.
-  requestIdleCallback(() => {
+  const register = requestIdleCallback(() => {
     if (version !== generation) return
-    for (const card of container.querySelectorAll<HTMLElement>('.item, .arch-item')) observer?.observe(card)
+    for (const card of container.querySelectorAll<HTMLElement>('.item, .arch-item')) observer.observe(card)
   }, {timeout:120})
+  cancelSchedule = () => {
+    observer.disconnect()
+    cancelIdleCallback(register)
+    if (idle) cancelIdleCallback(idle)
+    if (retry) clearTimeout(retry)
+  }
 }

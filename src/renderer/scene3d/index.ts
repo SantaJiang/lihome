@@ -20,6 +20,7 @@ import { getLevel, getLevels, getProject } from '../core/shell'
 import { walkStart } from '../core/walk-start'
 import { Walkthrough } from './walkthrough'
 import { PointerFrame } from '../core/pointer-frame'
+import { deferLibraryPreviews } from '../plan/library-previews'
 import { effectiveFloorHoles } from '../core/levels'
 import { wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
@@ -63,6 +64,7 @@ let inited = false, active = false, raf = 0;
 let cameraMotion: SceneCamera;
 let picking: ScenePicking;
 let frameDirty = true, selectionBoundsDirty = true;
+let furnitureMoves: PointerFrame;
 function invalidateFrame(){ frameDirty = true; }
 function invalidateShadows(){
   renderer.shadowMap.needsUpdate = true;
@@ -73,7 +75,7 @@ let renderer: THREE.WebGLRenderer, labelRenderer: CSS2DRenderer, scene: THREE.Sc
 let hemi: THREE.HemisphereLight, sun: THREE.DirectionalLight, ground: THREE.Mesh<THREE.PlaneGeometry,THREE.MeshStandardMaterial>;
 let glassMat: THREE.MeshPhysicalMaterial, wallMat: THREE.MeshStandardMaterial, capMat: THREE.MeshStandardMaterial, frameMat: THREE.MeshStandardMaterial;
 let archFloor: THREE.Group, archUp: THREE.Group, furnG: THREE.Group, labelG: THREE.Group, lampG: THREE.Group;
-const furnitureModels = new Map<string,THREE.Object3D>();
+const furnitureModels = new Map<string,THREE.Group>();
 let colliders: Rect[] = [], selKey: string | null = null, selHelper: THREE.BoxHelper | null = null;
 let dragWallGuides: DragWallGuides | undefined;
 let furnitureGuidesActive = false, architectureGuideKey = '', guideRevision = 0;
@@ -233,19 +235,19 @@ function init(){
     }
     if (!window.desktop){
       showDragWallDistances(f);
-      furnitureModels.get(f.id)?.position.set(wx(f.cx), 0, wz(f.cy));
-      invalidateShadows();
+      const node = furnitureModels.get(f.id);
+      if (node) moveFurnitureModel(node,wx(f.cx),0,wz(f.cy),node.rotation.y);
       return;
     }
     const ctx = currentPlacements();
     showDragWallDistances(f,ctx);
-    invalidateShadows();
     for (const id of fdrag.movingIds){
       const item = ctx.furniture.get(id), node = furnitureModels.get(id);
       if (item && node){
         const pose = resolvedPlacement(item,ctx);
-        node.position.set(wx(pose.cx), pose.kind === 'pending' ? PENDING_PREVIEW_LIFT : M(pose.base), wz(pose.cy));
-        node.rotation.y = -pose.rot * Math.PI/180;
+        const moved = moveFurnitureModel(node,wx(pose.cx),pose.kind === 'pending' ? PENDING_PREVIEW_LIFT : M(pose.base),
+          wz(pose.cy),-pose.rot * Math.PI/180);
+        if (moved) furnitureModelKeys.delete(node);
       }
     }
   }
@@ -257,9 +259,9 @@ function init(){
     dragWallGuides?.show(distances,activeElevM + M(pose.base) + .045,OX,OY,
       window.desktop ? mountClearances(f,ctx) : null,activeElevM,true);
   }
-  const furnitureMoves = new PointerFrame(updateFurnitureDrag);
+  furnitureMoves = new PointerFrame(updateFurnitureDrag,false);
   cv.addEventListener('pointermove', e => {
-    if (!fdrag || e.pointerId !== fdrag.pid || (!fdrag.moved && Math.hypot(e.clientX-fdrag.sx,e.clientY-fdrag.sy) < TAP)) return;
+    if (!fdrag || e.pointerId !== fdrag.pid || (!fdrag.moved && !furnitureMoves.queued && Math.hypot(e.clientX-fdrag.sx,e.clientY-fdrag.sy) < TAP)) return;
     if (e.pointerType === 'mouse') furnitureMoves.queue(e);
     else updateFurnitureDrag(e);
   });
@@ -1665,8 +1667,8 @@ function tintPlacementPreview(model: THREE.Group){
   model.traverse(o => { if (o instanceof THREE.Mesh){ o.material = placementPreviewMaterial; o.castShadow = false; } });
 }
 
-function buildPlacedModel(f: Furniture, ctx: PlacementContext | null, ceiling: number, showPending: boolean){
-  const pose = ctx && resolvedPlacement(f,ctx);
+function buildPlacedModel(f: Furniture, ctx: PlacementContext | null, ceiling: number, showPending: boolean,
+  pose = ctx && resolvedPlacement(f,ctx)){
   if (pose?.kind !== 'pending') return buildFurniture(pose ? {...f,...pose} : f,ceiling,pose);
   if (!showPending) return null;
   const group = new THREE.Group();
@@ -1681,6 +1683,15 @@ function buildPlacedModel(f: Furniture, ctx: PlacementContext | null, ceiling: n
   group.add(marker,preview);
   group.userData.fid = f.id; group.userData.pending = true; group.visible = opt.mode !== 'walk';
   return group;
+}
+
+function moveFurnitureModel(node: THREE.Object3D,x: number,y: number,z: number,yaw: number){
+  const position = node.position;
+  if (position.x === x && position.y === y && position.z === z && node.rotation.y === yaw) return false;
+  position.set(x,y,z);
+  node.rotation.y = yaw;
+  invalidateShadows();
+  return true;
 }
 
 function attachedFurnitureIds(id: string){
@@ -1725,11 +1736,41 @@ function buildFurnitureModels(items: Furniture[],ctx: PlacementContext | null,ce
   return models;
 }
 
+const furnitureModelKeys = new WeakMap<THREE.Group,string>();
+
 function buildFurn(){
-  clearGroup(furnG);
-  const ctx = window.desktop ? currentPlacements() : null;
+  const ctx = window.desktop ? currentPlacements() : null, ceiling = storeyMetres();
+  const items = state.furniture;
+  const needsSharedCuts = items.some(item => applianceBays.has(item.type) ||
+    item.type === 'ksinksingle' && item.placement?.kind === 'surface');
+  const uniqueIds = new Set(items.map(item => item.id)).size === items.length;
+  let models: THREE.Group[];
+  if (!ctx || needsSharedCuts || !uniqueIds){
+    clearGroup(furnG);
+    models = buildFurnitureModels(items,ctx,ceiling,true);
+  } else {
+    // Keep meshes and GPU buffers for furniture that didn't change.
+    const retained = new Set<THREE.Object3D>();
+    models = items.map(item => {
+      const pose = resolvedPlacement(item,ctx);
+      const key = JSON.stringify([item,pose,ceiling,OX,OY]);
+      const previous = furnitureModels.get(item.id);
+      if (previous && furnitureModelKeys.get(previous) === key){
+        retained.add(previous);
+        return previous;
+      }
+      const model = buildPlacedModel(item,ctx,ceiling,true,pose)!;
+      batchFurniture(model);
+      furnitureModelKeys.set(model,key);
+      return model;
+    });
+    for (const model of furnG.children){
+      if (!retained.has(model)) clearGroup(model as THREE.Group);
+    }
+    furnG.clear();
+  }
   furnitureModels.clear();
-  for (const model of buildFurnitureModels(state.furniture,ctx,storeyMetres(),true)){
+  for (const model of models){
     furnG.add(model);
     furnitureModels.set(model.userData.fid,model);
   }
@@ -1918,6 +1959,8 @@ async function enter(){
     renderer.setScissorTest(true);
     try {
       setGrowth(.96,.96);
+      renderer.render(scene,camera);
+      setGrowth(1,.96);
       renderer.render(scene,camera);
       setGrowth(1,1);
       renderer.render(scene,camera);
@@ -2138,6 +2181,8 @@ function advanceDoors(dt: number){
 
 function loop(){
   raf = requestAnimationFrame(loop);
+  // Apply the latest drag input before submitting this frame.
+  furnitureMoves.flush();
   const dt = Math.min(clock.getDelta(), .05), now = performance.now();
   const oldShadows = wallOcclusion.shadowRevision;
   if (!cameraMotion.update(now)){
@@ -2163,6 +2208,7 @@ function loop(){
     }
   }
   selectionBoundsDirty = false;
+  if (window.desktop) deferLibraryPreviews();
   renderer.render(scene, camera);
   labelRenderer.render(labelScene, camera);
 }
@@ -2184,15 +2230,27 @@ function shot(){
 function relang(){ walkthrough.syncWalkTexts(); syncWallOcclusionButton(); if (inited){ buildLabels(); invalidateFrame(); } }
 
 let assetRefresh = 0;
+function refreshLoadedModels(){
+  assetRefresh = 0;
+  if (!active) return;
+  if (stage.classList.contains('animating') || furnitureGuidesActive){
+    assetRefresh = requestAnimationFrame(refreshLoadedModels);
+    return;
+  }
+  sync(false,true);
+}
 onExternalModelLoad(ref => {
-  const affectsActive = state.furniture.some(item => item.assetRef === ref);
+  let affectsActive = false;
+  for (const item of state.furniture){
+    if (item.assetRef !== ref) continue;
+    affectsActive = true;
+    const model = furnitureModels.get(item.id);
+    if (model) furnitureModelKeys.delete(model);
+  }
   if (affectsActive) sigFurn = '';
   if (!active || assetRefresh || !(affectsActive ||
       allFloorsOn && getLevels().some(level => level.plan.furniture.some(item => item.assetRef === ref)))) return;
-  assetRefresh = requestAnimationFrame(() => {
-    assetRefresh = 0;
-    if (active) sync(false,true);
-  });
+  assetRefresh = requestAnimationFrame(refreshLoadedModels);
 });
 
 export const view3D: View3DAPI = {enter, exit, releaseScene, relang, sync:() => sync(), shot, groundAt, placementAt, showPlacementPreview, flyToRoom:id => active && !cameraMotion.animating && flyToRoom(id), walking:() => active && opt.mode === 'walk', setAllFloors, allFloors:() => allFloorsOn};
