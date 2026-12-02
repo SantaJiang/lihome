@@ -47,7 +47,7 @@ import type { GroundPoint, LayerKey, LibItem, Selection, Tool, View3DAPI } from 
 import { $, svg } from './dom'
 import { PlanPinch } from './pointer-view'
 import { PointerFrame } from '../core/pointer-frame'
-import { updateFurnitureDrag, type CanvasDrag, type MoveFurnitureDrag, type PlacementTarget } from './furniture-drag'
+import { furnitureMoveTarget, updateFurnitureDrag, type CanvasDrag, type MoveFurnitureDrag, type PlacementTarget } from './furniture-drag'
 import { WallDrag, wallDragKind } from './wall-drag'
 import { customOpeningsSVG, customWallsSVG, legacyDimensionsSVG, legacyOpeningsSVG, legacyWallsSVG, ptsAttr } from './structure-svg'
 import { FurnitureLayer, type FurnitureDrawing } from './furniture-layer'
@@ -1817,9 +1817,7 @@ svg.addEventListener('pointerdown', e => {
     const f = getF(t.closest<HTMLElement>('[data-fid]')?.dataset.fid ?? '');
     if (!f) return;
     if (ui.sel?.id !== f.id) select({kind:'furn', id:f.id});
-    const mount = f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement : null;
-    const targetMode = window.desktop ? (mount ? mount.kind :
-      usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null) : null;
+    const targetMode = window.desktop ? furnitureMoveTarget(f) : null;
     const allowFreePlacement = targetMode === 'surface' && !requiresPlacement(f.type) && f.placement?.kind !== 'surface';
     drag = {kind:'move', id:f.id, sx:e.clientX, sy:e.clientY, ox:p.x-f.cx, oy:p.y-f.cy, before:snap(),
       initial:{...f}, moved:false, targetMode, allowFreePlacement, copy:!!window.desktop && (e.metaKey || e.ctrlKey),

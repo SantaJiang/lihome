@@ -1,5 +1,6 @@
 import type { Furniture, MeasurePoint, Point } from '../../shared/project'
 import { snapMove } from '../core/geometry'
+import { canUseSurface, usesCeiling } from '../core/placement'
 import type { beginResize } from '../core/resize-snap'
 
 type Start = { sx: number; sy: number; moved: boolean }
@@ -8,6 +9,15 @@ type Resize = ReturnType<typeof beginResize>
 export type PlacementTarget = 'wall' | 'recess' | 'ceiling' | 'surface'
 type TargetError = 'target' | 'fit' | 'arc'
 type Target = { furniture: Furniture | null; error?: TargetError }
+
+export function furnitureMoveTarget(f: Furniture): PlacementTarget | null {
+  const kind = f.placement?.kind
+  if (kind === 'wall' || kind === 'recess' || kind === 'surface' || kind === 'ceiling') return kind
+  // An explicit lift positions an unsupported item in free space.
+  if ((f.floorClearance ?? 0) > 0) return null
+  if (usesCeiling(f.type)) return 'ceiling'
+  return canUseSurface(f.type) ? 'surface' : null
+}
 
 export type MoveFurnitureDrag = FurnitureStart & {
   kind: 'move'

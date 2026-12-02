@@ -21,10 +21,11 @@ import { walkStart } from '../core/walk-start'
 import { Walkthrough } from './walkthrough'
 import { PointerFrame } from '../core/pointer-frame'
 import { deferLibraryPreviews } from '../plan/library-previews'
+import { furnitureMoveTarget } from '../plan/furniture-drag'
 import { effectiveFloorHoles } from '../core/levels'
 import { wallOutline } from '../core/wall-geometry'
 import { state, ui, view, getF, snap, commit, currentPlacements } from '../core/state'
-import { canRecess, canUseSurface, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, requiresPlacement, resolvedPlacement, usesCeiling, usesWorktopHeight, type PlacementContext } from '../core/placement'
+import { canRecess, ceilingItemHeight, defaultFurnitureHeight, footprint, furnitureHeight, placementContext, requiresPlacement, resolvedPlacement, usesWorktopHeight, type PlacementContext } from '../core/placement'
 import { area, snapMove } from '../core/geometry'
 import { COARSE, TAP } from '../core/env'
 import { tr, nm } from '../core/i18n'
@@ -175,17 +176,18 @@ function init(){
   let fdrag: {id:string; pid:number; sx:number; sy:number; ox:number; oy:number; before:string;
     initial:Furniture; moved:boolean; targetMode:DragMode | null; candidate:Furniture | null; error?:string;
     allowFreePlacement:boolean; copy:boolean; copyItem:Furniture | null; copyReady:boolean;
-    wallOutlines:Point[][]; grabHeight:number; movingIds:Set<string>} | null = null;
+    wallOutlines:Point[][]; grabHeight:number; planeY?:number; movingIds:Set<string>} | null = null;
   host.addEventListener('pointerdown', e => {
     if (e.target !== cv || !e.isPrimary || (window.desktop && e.button !== 0) || cameraMotion.animating || opt.mode !== 'orbit' || placementTool() || placingLibraryAsset()) return;
     const h = picking.pick(e), f = h?.fid && getF(h.fid);
     if (!f) return;
     const selected = ui.sel?.kind === 'furn' && ui.sel.id === f.id;
     if (window.desktop && !selected) return;
-    const g = groundAt(e.clientX, e.clientY);
+    const targetMode = window.desktop ? furnitureMoveTarget(f) : null;
+    const lifted = window.desktop && !targetMode && resolvedPlacement(f,currentPlacements()).base > 0;
+    const planeY = lifted ? h.point?.y : undefined;
+    const g = picking.groundAt(e.clientX,e.clientY,planeY);
     const mount = f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement : undefined;
-    const targetMode = window.desktop ? (mount ? mount.kind :
-      usesCeiling(f.type) ? 'ceiling' : canUseSurface(f.type) ? 'surface' : null) : null;
     if (!g && !targetMode) return;
     if (!selected) window.select?.({kind:'furn', id:f.id});
     fdrag = {
@@ -193,7 +195,7 @@ function init(){
       before:snap(), initial:{...f}, moved:false, targetMode, candidate:null,
       allowFreePlacement:targetMode === 'surface' && !requiresPlacement(f.type) && f.placement?.kind !== 'surface',
       copy:!!window.desktop && (e.metaKey || e.ctrlKey), copyItem:null, copyReady:false,
-      wallOutlines:wallDistanceOutlines(), movingIds:attachedFurnitureIds(f.id),
+      wallOutlines:wallDistanceOutlines(), planeY, movingIds:attachedFurnitureIds(f.id),
       grabHeight:h?.point ? h.point.y * 1000 - activeElevM * 1000 - (mount?.bottom ?? 0) : 0
     };
     orbit.enabled = false; cameraMotion.stopFlight(); cv.setPointerCapture(e.pointerId);
@@ -223,7 +225,7 @@ function init(){
         return;
       }
     }
-    const g = groundAt(e.clientX,e.clientY);
+    const g = picking.groundAt(e.clientX,e.clientY,fdrag.planeY);
     if (!g){ dragWallGuides?.clear(); return; }
     [f.cx, f.cy] = snapMove(f, g.x - fdrag.ox, g.y - fdrag.oy,e.shiftKey);
     if (fdrag.copy){

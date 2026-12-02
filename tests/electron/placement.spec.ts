@@ -428,3 +428,57 @@ test('3D furniture drag keeps all four wall clearances visible and updates their
     rmSync(dir,{recursive:true,force:true})
   }
 })
+
+test('a raised microwave moves with the pointer and guides during a 3D drag', async () => {
+  const dir = mkdtempSync(join(tmpdir(),'lihome-raised-drag-'))
+  const app = await electron.launch({
+    cwd:process.cwd(), args:process.platform === 'linux' ? ['--no-sandbox','.'] : ['.'],
+    env:{...process.env,FLOORCRAFT_USER_DATA:dir,FLOORCRAFT_E2E:'editor'}
+  })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForFunction(() => !!window.__floorcraft)
+    await page.locator('#pjBack').click()
+    await page.locator('#pjNewBtn').click()
+    await page.locator('#pjConfirm').click()
+    await page.locator('#archGuideRect').click()
+    await page.locator('[data-libtab="furn"]').click()
+    await page.locator('#libSearch').fill('微波炉')
+    await page.locator('.item[data-type="microwave"]').click()
+    await page.locator('#fFloorClearance').fill('1300')
+    await page.locator('#fFloorClearance').blur()
+    const microwave = await selected(page)
+    const {cx,cy,id} = microwave
+
+    // Verify the same free move in plan view before testing the live 3D model.
+    await drag(page,await canvasPoint(page,cx,cy),await canvasPoint(page,cx-600,cy))
+    const start = await selected(page)
+    expect(start.cx).toBeLessThan(cx-500)
+    expect(start.floorClearance).toBe(1300)
+
+    await page.locator('[data-view="3d"]').click()
+    await ready3D(page)
+    await page.evaluate(({cx,cy}) =>
+      (window.View3D as any).testCamera([cx+1600,6300,cy+3200],[cx+400,1000,cy]),start)
+    const targetX = start.cx+900
+    const from = await worldPoint(page,start.cx,1600,start.cy)
+    const to = await worldPoint(page,targetX,1600,start.cy)
+    const modelsAt = (x: number) => page.evaluate(([x,z]) =>
+      (window.View3D as any).testFurnitureAlong([x,1750,z],[x,1250,z]) as string[],[x,start.cy])
+    expect(await modelsAt(start.cx)).toContain(id)
+    await page.mouse.move(from.x,from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x,to.y,{steps:8})
+    await expect(page.locator('#drag-wall-clearances')).toBeVisible()
+    await expect.poll(() => modelsAt(targetX)).toContain(id)
+    expect(await modelsAt(start.cx)).not.toContain(id)
+    expect((await furniture(page,id)).cx).toBeCloseTo(targetX,-2)
+    expect(await bounds(page,id)).toEqual({bottom:1300,top:1600})
+    await page.mouse.up()
+    expect(await modelsAt(targetX)).toContain(id)
+    expect((await furniture(page,id)).floorClearance).toBe(1300)
+  } finally {
+    await app.close()
+    rmSync(dir,{recursive:true,force:true})
+  }
+})

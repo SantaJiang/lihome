@@ -144,15 +144,15 @@ export class ScenePicking {
     return invalid;
   }
 
-  groundAt(x: number,y: number): GroundPoint | null {
+  groundAt(x: number,y: number,planeY?: number): GroundPoint | null {
     if (!this.hooks.active()) return null;
     const r = this.canvas.getBoundingClientRect(), hit = new THREE.Vector3();
     this.ptr.set((x - r.left)/r.width*2 - 1, -(y - r.top)/r.height*2 + 1);
     this.ray.setFromCamera(this.ptr, this.camera);
-    this.ground0.constant = -this.hooks.elevation();
+    this.ground0.constant = -(planeY ?? this.hooks.elevation());
     if (!this.ray.ray.intersectPlane(this.ground0, hit) || hit.distanceTo(this.camera.position) > 60) return null;
     // 视线先碰到墙体（或飘窗台）时，落点取碰到的位置，而不是穿过墙落到看不见的墙后
-    const wall = this.ray.intersectObjects([this.archUp, this.archFloor], true).find(h => (!(h.object instanceof THREE.Mesh) || h.object.material !== this.glassMat) && h.object.visible &&
+    const wall = planeY === undefined && this.ray.intersectObjects([this.archUp, this.archFloor], true).find(h => (!(h.object instanceof THREE.Mesh) || h.object.material !== this.glassMat) && h.object.visible &&
       (!window.desktop || !this.hooks.isFaded(h.object)));
     if (wall && wall.distance < hit.distanceTo(this.camera.position) - .01) hit.set(wall.point.x, this.hooks.elevation(), wall.point.z);
     const px = (v: THREE.Vector3) => new THREE.Vector2(v.x*r.width/2, v.y*r.height/2), a = px(hit.clone().project(this.camera));
