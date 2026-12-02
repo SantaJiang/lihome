@@ -55,8 +55,9 @@ test('every furniture card and architectural object renders a model in the 3D ed
     // The fixture imports the renderer's placement rules in the Node test worker.
     const mockMedia = !globalThis.matchMedia
     if (mockMedia) globalThis.matchMedia = () => ({matches:false}) as MediaQueryList
-    const [rules, { DEMO_PROJECT }] = await Promise.all([
-      import('../../src/renderer/core/placement'), import('../../src/renderer/core/shell')
+    const [rules, { DEMO_PROJECT }, { furnitureMoveTarget }] = await Promise.all([
+      import('../../src/renderer/core/placement'), import('../../src/renderer/core/shell'),
+      import('../../src/renderer/plan/furniture-drag')
     ]).finally(() => { if (mockMedia) Reflect.deleteProperty(globalThis,'matchMedia') })
     const { canUseSurface, canUseWall, ceilingFits, placementContext, resolvedPlacement, usesCeiling } = rules
     const supports: Furniture[] = []
@@ -68,6 +69,8 @@ test('every furniture card and architectural object renders a model in the 3D ed
     const initial = await bounds(assets)
     const raised = assets.map(item => ({...item,
       floorClearance: resolvedPlacement(item,placements).kind === 'ceiling' ? -137 : 137}))
+    expect(raised.filter(item => item.floorClearance > 0 && furnitureMoveTarget(item) !== null)
+      .map(item => item.name)).toEqual([])
     await page.evaluate(items => {
       const editor = window.__floorcraft as {state: {furniture: Furniture[]}; renderAll(): void}
       editor.state.furniture = items

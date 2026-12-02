@@ -1,6 +1,6 @@
 import type { Furniture, MeasurePoint, Point } from '../../shared/project'
 import { snapMove } from '../core/geometry'
-import { canUseSurface, usesCeiling } from '../core/placement'
+import { canUseSurface, ceilingFits, surfaceTarget, usesCeiling, type PlacementContext } from '../core/placement'
 import type { beginResize } from '../core/resize-snap'
 
 type Start = { sx: number; sy: number; moved: boolean }
@@ -17,6 +17,15 @@ export function furnitureMoveTarget(f: Furniture): PlacementTarget | null {
   if ((f.floorClearance ?? 0) > 0) return null
   if (usesCeiling(f.type)) return 'ceiling'
   return canUseSurface(f.type) ? 'surface' : null
+}
+
+export function horizontalPlacement(f: Furniture, ctx: PlacementContext, point: Point, mode: 'surface' | 'ceiling'): Target {
+  if (mode === 'ceiling'){
+    const candidate: Furniture = {...f,cx:point[0],cy:point[1],placement:{kind:'ceiling'}}
+    return ceilingFits(candidate,ctx) ? {furniture:candidate} : {furniture:null,error:'fit'}
+  }
+  const {placement,onSurface} = surfaceTarget(f,ctx,point)
+  return {furniture:placement ? {...f,placement} : null,error:onSurface ? 'fit' : 'target'}
 }
 
 export type MoveFurnitureDrag = FurnitureStart & {

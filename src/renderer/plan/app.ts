@@ -1,7 +1,7 @@
 import { WALLS, WALL_IDS, WINS, DOORS, SLIDES, ROOMS, MATS, LIB, ARCH_LIB as LEGACY_ARCH_LIB, type ArchAsset, F, R, uid } from '../core/data'
 import { defaultState, fixState } from '../core/defaults'
 import { state, ui, view, undoStack, redoStack, snap, snapProject, commit, mutate, undo as undoState, redo as redoState, getF, replaceState, currentPlacements, syncPlacements } from '../core/state'
-import { canRecess, canUseSurface, canUseWall, ceilingFits, defaultFurnitureHeight, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, requiresPlacement, resolvedPlacement, surfaceTarget, usesCeiling, usesWorktopHeight, wallPlacement, type PlacementContext } from '../core/placement'
+import { canRecess, canUseSurface, canUseWall, ceilingFits, defaultFurnitureHeight, footprint, furnitureHeight, placementHeightFits, reanchorDemoMounts, recessPlacement, requiresPlacement, resolvedPlacement, usesCeiling, usesWorktopHeight, wallPlacement, type PlacementContext } from '../core/placement'
 import { area, perim, bbox, aabb, fmt, norm, snapMove, snapPoint, snapRects, pushOut } from '../core/geometry'
 import { COARSE, TAP, PX_MM, BOUNDS, narrow } from '../core/env'
 import { applyLevel, convertLegacyShell, getLevel, getProject, setProjectDoc } from '../core/shell'
@@ -47,7 +47,7 @@ import type { GroundPoint, LayerKey, LibItem, Selection, Tool, View3DAPI } from 
 import { $, svg } from './dom'
 import { PlanPinch } from './pointer-view'
 import { PointerFrame } from '../core/pointer-frame'
-import { furnitureMoveTarget, updateFurnitureDrag, type CanvasDrag, type MoveFurnitureDrag, type PlacementTarget } from './furniture-drag'
+import { furnitureMoveTarget, horizontalPlacement, updateFurnitureDrag, type CanvasDrag, type MoveFurnitureDrag, type PlacementTarget } from './furniture-drag'
 import { WallDrag, wallDragKind } from './wall-drag'
 import { customOpeningsSVG, customWallsSVG, legacyDimensionsSVG, legacyOpeningsSVG, legacyWallsSVG, ptsAttr } from './structure-svg'
 import { FurnitureLayer, type FurnitureDrawing } from './furniture-layer'
@@ -808,13 +808,7 @@ function recessOnPlan(f: Furniture,p: MeasurePoint){
 }
 
 function targetOnPlan(f: Furniture,p: MeasurePoint): ReturnType<View3DAPI['placementAt']>{
-  const ctx = currentPlacements();
-  if (usesCeiling(f.type)){
-    const candidate: Furniture = {...f,cx:p.x,cy:p.y,placement:{kind:'ceiling'}};
-    return {furniture:ceilingFits(candidate,ctx) ? candidate : null,error:'fit'};
-  }
-  const {placement,onSurface} = surfaceTarget(f,ctx,[p.x,p.y]);
-  return {furniture:placement ? {...f,placement} : null,error:onSurface ? 'fit' : 'target'};
+  return horizontalPlacement(f,currentPlacements(),[p.x,p.y],usesCeiling(f.type) ? 'ceiling' : 'surface');
 }
 
 function furnitureDragTarget(f: Furniture,p: MeasurePoint,d: MoveFurnitureDrag): ReturnType<View3DAPI['placementAt']>{

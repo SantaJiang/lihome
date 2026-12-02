@@ -184,8 +184,9 @@ function init(){
     const selected = ui.sel?.kind === 'furn' && ui.sel.id === f.id;
     if (window.desktop && !selected) return;
     const targetMode = window.desktop ? furnitureMoveTarget(f) : null;
-    const lifted = window.desktop && !targetMode && resolvedPlacement(f,currentPlacements()).base > 0;
-    const planeY = lifted ? h.point?.y : undefined;
+    const freeAboveFloor = window.desktop && !targetMode && resolvedPlacement(f,currentPlacements()).base > 0;
+    const offsetSurface = targetMode === 'surface' && f.placement?.kind === 'surface' && !!f.floorClearance;
+    const planeY = freeAboveFloor || offsetSurface || targetMode === 'ceiling' ? h.point?.y : undefined;
     const g = picking.groundAt(e.clientX,e.clientY,planeY);
     const mount = f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement : undefined;
     if (!g && !targetMode) return;
@@ -211,17 +212,14 @@ function init(){
     furnitureGuidesActive = true;
     if (fdrag.targetMode){
       const hit = picking.placementAt(f,e.clientX,e.clientY,fdrag.targetMode,fdrag.grabHeight,
-        f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement.wallId : undefined);
+        f.placement?.kind === 'wall' || f.placement?.kind === 'recess' ? f.placement.wallId : undefined,
+        fdrag.planeY === undefined ? undefined : {planeY:fdrag.planeY,ox:fdrag.ox,oy:fdrag.oy});
       fdrag.candidate = hit.furniture;
       fdrag.error = hit.error;
       showPlacementPreview(fdrag.candidate);
       if (fdrag.candidate || !fdrag.allowFreePlacement){
         if (fdrag.candidate) showDragWallDistances(fdrag.candidate);
-        else {
-          const point = groundAt(e.clientX,e.clientY);
-          if (point) showDragWallDistances({...f,cx:point.x-fdrag.ox,cy:point.y-fdrag.oy,placement:undefined});
-          else dragWallGuides?.clear();
-        }
+        else dragWallGuides?.clear();
         return;
       }
     }
